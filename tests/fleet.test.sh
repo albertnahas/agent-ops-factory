@@ -645,6 +645,10 @@ for l in ("boss", "ops", "fix", "digest", "orphan", "rogue", "a"):
 text = "## Registry\n\n| Loop | Job | Parent | Delivers to | Handle |\n|---|---|---|---|---|\n| ops | j | boss |  | opsy |\n| fix | j | opsy | opsy |  |\n"
 print(f.recast(text, "ops", {"Handle": "lead"}, rename=("opsy", "lead")).split("\n")[-2])
 PY
+R2=$AGENT_OPS_DIR/parentreg; mkdir -p "$R2"
+printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Parent | Delivers to | Role |\n|---|---|---|---|---|---|---|---|---|---|\n| boss | P | cloud | routine:boss | daily | | | you | | chief |\n| digest | P | cloud | routine:digest | daily | | | boss | you | |\n' > "$R2/REGISTRY.md"
+echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"out\": \"$R2/out\", \"registry\": \"$R2/REGISTRY.md\"}" > "$R2.json"
+expect "the page's rows carry parent and delivers_to" "FLEET_CONFIG=$R2.json python3 fleet/fleet.py >/dev/null && jq -e '[.rows[] | select(.loop == \"digest\" or .loop == \"boss\") | [.loop, .parent, .delivers_to]] | sort == [[\"boss\", \"you\", null], [\"digest\", \"boss\", \"you\"]]' $R2/out/loops.json >/dev/null"
 expect "Parent sets all three links, a handle resolves, and Delivers to rides along" "diff <(python3 $H/parent.py) - <<'EOF'
 boss you you you you None | None | None
 ops boss boss boss boss None | None | None
