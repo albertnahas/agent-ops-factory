@@ -97,6 +97,8 @@ Anything else goes in a report or on the dashboard's waiting list, where you rea
 - **Steered by** (the Supervisor column): who writes its Orders, the file that says what it works on now.
 - **Escalates to**: where it sends anything that needs a person.
 
+**Parent** joins all three in one cell, and it's the registry's column from now on: the one loop that reads a loop, writes its Orders and takes its escalations, so the fleet is a tree. A loop can be a child and a parent at once. The chief of staff's Parent is `you`, and it's the only one. A registry with a Parent column reads all three links from it; one without keeps the three old columns working. **Delivers to** (`you`) is separate: it marks a loop whose output you consume yourself, a digest, a draft, a decision only you make. The product comes straight to you while the Parent still owns the loop's health, Orders and escalations.
+
 Give one loop Role `chief`, usually the run that works your queue, your chief of staff. From then on it's the only loop that messages you. Every other loop escalates to it, or to its project's manager, which escalates to the chief of staff. The chief of staff batches what reaches it, answers what it can, and sends you what's left in one message. A blank Escalates to follows that route, so most rows stay empty.
 
 **Break-glass.** A few things can't wait for the next chief of staff run: money at risk, production down, a security problem. The loops and services that watch for those go in the registry's Break-glass table, each with its reason, and they may message you directly. The table is the audit. If a row's reason no longer holds, delete it.

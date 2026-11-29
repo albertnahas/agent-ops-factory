@@ -698,6 +698,9 @@ def links(registry, services, glass, bad=(), health=False):
     service or you, readers that only lead round loops (a cycle, or one nobody reads), and you on a loop with a supervisor loop.
     Returns (loops, break-glass reasons by name, issues that belong to no one loop: the `bad` rows tables() left out
     and Break-glass rows that name nothing, and warnings: more than FAN_IN loops read straight by you)."""
+    # Parent: the one loop (or you, for the chief) that reads this loop, writes its Orders and takes its escalations. A
+    # registry with the column reads it for all three; one without keeps the three columns it replaced
+    registry = [{**r, **dict.fromkeys(("Read by", "Supervisor", "Escalates to"), r["Parent"].strip())} if "Parent" in r else r for r in registry]
     named = [(r["Loop"], r["Job"]) for r in registry] + [(r["Service"], r["Job"]) for r in services]
     alias = {k: n for n, j in named for k in (j, j.partition(":")[2]) if k} | {n: n for n, _ in named}
     cell = lambda r, k: r.get(k, "").strip()
@@ -736,7 +739,9 @@ def links(registry, services, glass, bad=(), health=False):
                        "supervisor": resolve(cell(r, "Supervisor")) if cell(r, "Supervisor") else None,
                        "role": roles[r["Loop"]], "break_glass": reasons.get(r["Loop"]),
                        "escalates_to": resolve(cell(r, "Escalates to")) if cell(r, "Escalates to") else default(r["Loop"]),
-                       "escalates_default": not cell(r, "Escalates to"), "moves": cell(r, "Moves") or None, **faces[r["Loop"]]} for r in registry}
+                       "escalates_default": not cell(r, "Escalates to"), "moves": cell(r, "Moves") or None,
+                       "parent": resolve(cell(r, "Parent")) if cell(r, "Parent") else None,
+                       "delivers_to": resolve(cell(r, "Delivers to")) if cell(r, "Delivers to") else None, **faces[r["Loop"]]} for r in registry}
     def cycles(key, what):
         """loop -> what is wrong with its `key` chain, or None. Each loop is walked once."""
         fate, said = {}, {}  # loop -> (the cycle's first loop, the cycle drawn from it) or None; loop -> its issue
@@ -1198,7 +1203,7 @@ def check(md=None):
 def recast(text, loop, values, rename=None):
     """The registry text with the Registry row whose Loop is `loop` set to `values` ({column: cell}), adding a column the
     table lacks at its end, and, with `rename` (old, new), each Read by, Supervisor, Escalates to and break-glass Who that
-    names the old handle naming the new one. None when no row is that loop. Rows it touches are written out again, | in a
+    names the old handle naming the new one (Parent and Delivers to too). None when no row is that loop. Rows it touches are written out again, | in a
     cell as \\|; the rest stay as written."""
     out, hit = text.split("\n"), []
     def edit(heading, fn, add=()):
@@ -1218,7 +1223,7 @@ def recast(text, loop, values, rename=None):
     refs = lambda r, cols: {**r, **{c: ", ".join(map(same, r[c].split(","))) for c in cols if r.get(c)}}
     def row(r):
         if r.get("Loop") == loop: r.update(values); hit.append(1)
-        return refs(r, ("Read by", "Checked by", "Supervisor", "Escalates to"))
+        return refs(r, ("Parent", "Read by", "Checked by", "Supervisor", "Escalates to", "Delivers to"))
     edit("Registry", row, values)
     if rename: edit("Break-glass", lambda r: refs(r, ("Who",)))
     return "\n".join(out) if hit else None
