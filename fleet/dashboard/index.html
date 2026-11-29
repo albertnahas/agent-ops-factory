@@ -544,6 +544,7 @@ const REL = {
   read: ['eye', 'Read by', 'reads its output and checks it worked'], reads: ['eye', 'Reads', 'it reads their output and checks it worked'],
   steer: ['compass', 'Steered by', 'writes its Orders, what to work on next'], steers: ['compass', 'Steers', 'it writes their Orders'],
   esc: ['siren', 'Escalates to', 'gets what needs a person'], escs: ['siren', 'Takes escalations from', 'it gets what they can\'t settle alone'],
+  parent: ['user', 'Parent', 'reads its output, writes its Orders and gets what needs a person'], children: ['user', 'Parent of', 'it reads their output, writes their Orders and gets what they can\'t settle alone'],
   moves: ['target', 'Moves', 'the input in its project\'s brief it should push'],
 };
 /* a relation's icon: its label shows on hover and focus, and a tap shows it on touch (no hover there). Escape hides it */
@@ -1225,16 +1226,25 @@ const metaOf = (label) => { const l = dash.data('loops'); const m = l.status ===
    config feeds one. Cost and pass rate show only once a ledger feeds them. */
 const health = () => metaOf('Mode') === 'health';
 const ledger = () => { const l = dash.data('loops'); return l.status === 'ok' && l.data.some((r) => r.cost != null || r.checks); };
+/* the page's link, after the #: the pane it's on and project=<name>, so a refresh or a shared link opens the same view */
+const unhash = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };
+/* a host may hand the link back encoded as one piece; split it only once & and = show, then decode each value */
+const LINK = Object.fromEntries((/[&=]/.test(location.hash) ? location.hash.slice(1) : unhash(location.hash.slice(1))).split('&').filter(Boolean)
+  .map((x) => x.includes('=') ? x.split(/=(.*)/s).slice(0, 2).map(unhash) : ['pane', x]));
+const link = (pane = FX.pane, project = dash.params().project) =>
+  dash.setLink([pane !== 'factory' && pane, project && 'project=' + encodeURIComponent(project)].filter(Boolean).join('&') || null);
+const pickProject = (project) => { dash.setParams({project}); link(FX.pane, project); };
+if (LINK.project) dash.setParams({project: LINK.project});
 const go = (pane) => {
   document.querySelectorAll('.fx-pane').forEach((p) => { p.hidden = p.id !== pane; });
   document.querySelectorAll('.fx-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pane === pane)));
-  dash.setLink(pane === 'factory' ? null : pane);
+  FX.pane = pane; link(pane);
 };
 const fxRoot = document.querySelector('.fx');
 [0, 1, 2, 3, 4, 5].forEach((i) => fxRoot.style.setProperty('--fx-c' + i, dash.colors[i]));
 document.querySelectorAll('.fx-tab').forEach((t) => t.addEventListener('click', () => go(t.dataset.pane)));
 /* old links: #talk and #feeds open Feeds, #waiting opens Needs you, anything else the Factory */
-const hash = location.hash.slice(1);
+const hash = LINK.pane || '';
 if (['feeds', 'talk'].includes(hash)) go('feeds');
 if (hash === 'waiting') setTimeout(() => openSheet({kind: 'needs'})); /* after the scripts, which set only what any script may */
 const about = document.getElementById('about-btn');
@@ -1252,7 +1262,7 @@ dash.draw('scope', (sel) => {
   const projects = [...all].filter((p) => p !== 'General').sort((a, b) => a.localeCompare(b));
   sel.replaceChildren(new Option('All projects', ''), ...(all.has('General') ? [new Option('General')] : []), ...projects.map((p) => new Option(p)));
   sel.value = project;
-  sel.onchange = () => dash.setParams({project: sel.value});
+  sel.onchange = () => pickProject(sel.value);
 });
 /* the one status line: how the loops are, and what waits on you; both open Needs you */
 dash.draw('status', (box) => {
@@ -1398,16 +1408,21 @@ if (!FX.layer) {
   let v = null; try { v = JSON.parse(localStorage.getItem(VIEW)); } catch (e) { /* storage blocked: the default stands */ }
   FX.layer = LAYERS.includes(v && v.layer) ? v.layer : 'esc'; FX.problems = !!(v && v.problems);
 }
+/* a registry with a Parent column is a tree: one link per loop, so one kind of line and no choice of lines */
+const tree = () => (dash.data('loops').data || []).some((r) => r.parent);
+const layerNow = () => tree() ? 'esc' : FX.layer;
 const saveView = () => { try { localStorage.setItem(VIEW, JSON.stringify({layer: FX.layer, problems: FX.problems})); } catch (e) { /* not remembered */ } };
 const LAYER_HELP = {
   check: 'Read by: who reads each loop\'s output after it runs, and passes on what the loop missed.',
   sup: 'Steered by: the supervisor that writes a loop\'s Orders, the file that says what it works on now: its tests, priorities and read dates.',
   esc: 'Escalates to: where a loop sends what needs a person. It climbs to the chief of staff, the only one that messages you.',
+  parent: 'Parent: the one loop that reads each loop, writes its Orders and takes what needs a person. It climbs to the chief of staff, the only one that messages you.',
 };
 const showLayer = () => {
-  document.querySelectorAll('#layer-help').forEach((e) => { e.textContent = LAYER_HELP[FX.layer]; });
+  document.querySelectorAll('#layer-help').forEach((e) => { e.textContent = LAYER_HELP[tree() ? 'parent' : FX.layer]; });
+  document.querySelectorAll('.fx-seg').forEach((e) => { e.hidden = tree(); });
   document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layer === FX.layer)));
-  document.querySelectorAll('#factory-graph').forEach((g) => LAYERS.forEach((k) => g.classList.toggle('hide-' + k, k !== FX.layer)));
+  document.querySelectorAll('#factory-graph').forEach((g) => LAYERS.forEach((k) => g.classList.toggle('hide-' + k, k !== layerNow())));
 };
 document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => { b.onclick = () => { FX.layer = b.dataset.layer; saveView(); showLayer(); }; });
 showLayer();
@@ -1445,7 +1460,7 @@ const nodeParas = (g, id) => {
   const reads = g.ins(id).map((e) => fname(g.nodes.get(e.from)));
   const label = (k) => k === 'you' ? 'you' : g.nodes.has(k) ? fname(g.nodes.get(k)) : k;
   if (n.kind === 'you') { say(g.doors.length + (g.doors.length === 1 ? ' path reaches' : ' paths reach') + ' you: ' + g.doors.map((k) => label(k) + (g.nodes.get(k).glass ? ' (break-glass: ' + g.nodes.get(k).glass + ')' : '')).join(', ') + '. You read ' + reads.length + ' loops\' output yourself.'); return out; }
-  if (n.kind === 'nobody') { say(reads.length + (reads.length === 1 ? ' loop runs' : ' loops run') + ' with no one reading their output: ' + reads.join(', ') + '. Give each a Read by in the registry.'); return out; }
+  if (n.kind === 'nobody') { say(reads.length + (reads.length === 1 ? ' loop runs' : ' loops run') + ' with no one reading their output: ' + reads.join(', ') + '. Give each a ' + (tree() ? 'Parent' : 'Read by') + ' in the registry.'); return out; }
   if (n.kind === 'ext') say(n.service ? 'A service, not a loop: the registry doesn\'t say who reads its output.' : 'Not in the registry, so who reads its output is unknown.');
   if (n.kind === 'ext' && n.glass) say('Break-glass: ' + n.glass + '. May message you directly.');
   if (reads.length) say('Reads ' + reads.join(', ') + '.');
@@ -1456,7 +1471,8 @@ const nodeParas = (g, id) => {
 const loopWho = (r) => {
   const g = factoryGraph(dash.data('loops').data, false, {project: ''}), id = r.loop, box = section('who', 'Works with');
   const label = (k) => k === YOU || k === 'you' ? 'you' : g.nodes.has(k) ? fname(g.nodes.get(k)) : k;
-  const links = new Map(), add = (k, ids) => ids.forEach((x) => (links.get(x) || links.set(x, []).get(x)).push(k));
+  const one = tree() && {read: 'parent', steer: 'parent', esc: 'parent', reads: 'children', steers: 'children', escs: 'children'};
+  const links = new Map(), add = (k, ids) => ids.forEach((x) => { const ks = links.get(x) || links.set(x, []).get(x), kk = one ? one[k] : k; if (!ks.includes(kk)) ks.push(kk); });
   add('read', g.outs(id).map((e) => e.to).filter((t) => t !== NOBODY));
   add('steer', r.supervisor && r.supervisor !== id ? [person(r.supervisor)] : []);
   add('esc', r.escalates_to ? [person(r.escalates_to)] : []);
@@ -1465,7 +1481,7 @@ const loopWho = (r) => {
   add('escs', g.escs.filter((e) => e.to === id).map((e) => e.from));
   /* what it answers to, then what it looks after: the same icons, so the two lists keep the direction apart */
   const row = (ks, name) => { const li = el('li'), marks = el('span', 'fx-ris'); marks.append(...ks.map(relIcon)); li.append(marks, name); return li; };
-  [['Answers to', ['read', 'steer', 'esc']], ['Looks after', ['reads', 'steers', 'escs']]].forEach(([title, kinds]) => {
+  [['Answers to', ['read', 'steer', 'esc', 'parent']], ['Looks after', ['reads', 'steers', 'escs', 'children']]].forEach(([title, kinds]) => {
     const ul = el('ul', 'fx-rels');
     links.forEach((ks, k) => { const mine = ks.filter((x) => kinds.includes(x)); if (mine.length) ul.append(row(mine, k === YOU ? el('b', '', 'You') : who(k) || el('span', '', label(k)))); });
     if (title === 'Answers to' && r.moves) ul.append(row(['moves'], el('span', '', r.moves)));
@@ -1475,7 +1491,7 @@ const loopWho = (r) => {
   });
   const via = (p) => p.slice(1, -1).map(label), route = g.route(id), ladder = g.ladder(id), up = ladder[ladder.length - 1] === 'you' ? via(ladder) : null;
   const ways = (p) => p.join(', then ');
-  if (!g.outs(id).some((e) => e.to !== NOBODY)) box.append(el('p', 'warn', 'Nobody reads its output. Give it a Read by in the registry.'));
+  if (!g.outs(id).some((e) => e.to !== NOBODY)) box.append(el('p', 'warn', 'Nobody reads its output. Give it a ' + (tree() ? 'Parent' : 'Read by') + ' in the registry.'));
   else if (!route) box.append(el('p', 'warn', 'Its output never reaches you: the loops that read it stop before you.'));
   else if (route.length > 2) box.append(fact('user', 'Its output reaches you through ' + ways(via(route)) + '.'));
   if (up && up.length && ways(up) !== ways(route ? via(route) : [])) box.append(fact('user', 'Its escalations reach you through ' + ways(up) + '.'));
@@ -1521,7 +1537,7 @@ const routeList = (box, g) => {
   keys.forEach((k) => {
     const ns = under.get(k).sort((a, b) => URGENT.includes(b.row.status) - URGENT.includes(a.row.status) || shortName(a.row.loop).localeCompare(shortName(b.row.loop)));
     const t = g.nodes.get(k), sec = el('section', 'fx-route' + (k === NOBODY ? ' gap' : '')), head = el('h3', 'fx-group'), name = el('span');
-    const title = k === YOU ? 'You read these' : k === NOBODY ? 'Nobody reads these' : 'Read by ' + fname(t), path = k === YOU || k === NOBODY ? null : g.route(k);
+    const title = k === YOU ? (tree() ? 'Under you' : 'You read these') : k === NOBODY ? (tree() ? 'No parent' : 'Nobody reads these') : (tree() ? 'Under ' : 'Read by ') + fname(t), path = k === YOU || k === NOBODY ? null : g.route(k);
     name.append(el('bdi', '', title), el('small', '', String(ns.length)));
     head.append(name, el('span', 'via', path ? '→ ' + path.slice(1).map((x) => fname(g.nodes.get(x))).join(' → ') : ''));
     if (t && t.kind === 'loop') { head.classList.add('tap'); head.tabIndex = 0; head.setAttribute('role', 'button');
@@ -1540,7 +1556,7 @@ const routeList = (box, g) => {
 dash.draw('factory', (box) => {
   const l = dash.data('loops');
   box.replaceChildren(); box.classList.remove('trace');
-  LAYERS.forEach((k) => box.classList.toggle('hide-' + k, k !== FX.layer));
+  LAYERS.forEach((k) => box.classList.toggle('hide-' + k, k !== layerNow()));
   if (!box.clientWidth) return; /* its tab is hidden: the runtime draws it again when the tab opens and the width changes */
   if (l.status !== 'ok') return failed(box, 'loop list', l.status);
   /* a big fleet on All projects is too many chips for one page: it offers its projects, the most problems first, and a
@@ -1550,7 +1566,7 @@ dash.draw('factory', (box) => {
     const picks = el('div', 'fx-acts'), bad = (rs) => rs.filter(problem).length;
     [...groupBy(real, (r) => r.scope)].sort(([a, ra], [b, rb]) => bad(rb) - bad(ra) || a.localeCompare(b)).forEach(([p, rs]) => {
       const b = el('button', 'fx-btn', p + ' · ' + (bad(rs) ? bad(rs) + ' with a problem' : rs.length + ' loops')); b.type = 'button';
-      b.onclick = () => dash.setParams({project: p}); picks.append(b);
+      b.onclick = () => pickProject(p); picks.append(b);
     });
     box.append(picks); return;
   }
@@ -1973,6 +1989,7 @@ dash.onData(() => {
   document.querySelectorAll('#factory-note').forEach((e) => { e.hidden = !big; });
   document.querySelectorAll('.fx-flayers').forEach((e) => { e.hidden = big; });
   document.querySelectorAll('[data-sups]').forEach((e) => { e.hidden = !g || !g.sups.length; });
+  showLayer();
   document.querySelectorAll('#legend-glass').forEach((e) => { e.hidden = !g || !g.glass.length; });
   peek();
   /* what this page wrote or undid, once the store agrees */
