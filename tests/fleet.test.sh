@@ -426,12 +426,21 @@ for f in ("loops.json", "waiting.json", "changes.json", "questions.json", "talk.
 json.dump({"at": dt.datetime.fromtimestamp(t).isoformat(), "blobs": {"loops": 1, "waiting": 1, "changes": 1, "questions": 1, "talk": 1},
            "page": hashlib.sha256(open("fleet/dashboard/index.html", "rb").read()).hexdigest()}, open(f"{d}/receipt.json", "w"))
 json.dump({"at": dt.datetime.fromtimestamp(t).astimezone().isoformat(), "routines": [], "tasks": []}, open(f"{d}/cloud.json", "w"))
+json.dump([], open(f"{d}/actions.json", "w")); json.dump({}, open(f"{d}/applied.json", "w"))
 P
 sync() { AGENT_OPS_DIR=$O FLEET_CONFIG=$O/fleet.json python3 fleet/sync_check.py > "$O/said" 2>&1; }
 expect "a receipt from the second the data was written passes" "sync"
 jq '.kit_pull = "fatal: Not possible to fast-forward"' "$O/fleet/receipt.json" > "$O/r" && cp "$O/fleet/receipt.json" "$O/r0" && mv "$O/r" "$O/fleet/receipt.json"
 expect "a failed kit pull in the receipt fails the check" "! sync && grep -q \"kit didn't update: fatal\" $O/said"
 mv "$O/r0" "$O/fleet/receipt.json"
+old=$(python3 -c "import datetime as dt; print((dt.datetime.now().astimezone() - dt.timedelta(hours=25)).isoformat())")
+cp "$O/fleet/actions.json" "$O/a0" && echo "[{\"id\": \"x1\", \"key\": \"k\", \"action\": \"dismiss\", \"at\": \"$old\"}]" > "$O/fleet/actions.json"
+expect "an action row over 24 hours old that this run didn't apply fails the check" "! sync && grep -q 'waited over 24 hours' $O/said"
+echo '{"x1": {"status": "stale", "at": "now"}}' > "$O/fleet/applied.json"
+expect "one this run applied passes" "sync"
+rm "$O/fleet/actions.json"
+expect "a run with no Apply step fails the check" "! sync && grep -q \"Apply step didn't run\" $O/said"
+mv "$O/a0" "$O/fleet/actions.json"
 jq -c '.rows = [{"loop": "a", "schedule": ["0 6 * * *"]}]' "$O/fleet/loops.json" > "$O/l" && mv "$O/l" "$O/fleet/loops.json" && touch -t "$(date -v-1M +%Y%m%d%H%M 2>/dev/null || date -d '1 minute ago' +%Y%m%d%H%M)" "$O/fleet/loops.json"
 expect "the sync check fails on a cell that isn't a scalar" "! sync && grep -q \"isn't a scalar\" $O/said"
 
@@ -517,5 +526,55 @@ cp -R "$H" "$H.reg" && printf '## Registry\n\n| Loop | Project | Runtime | Job |
 sed -i.bak "s|$H|$H.reg|g" "$H.reg/fleet.json" "$H.reg/bin/"* && AGENT_OPS_DIR="$H.reg" PATH="$H.reg/bin:$PATH" python3 fleet/fleet.py >/dev/null
 expect "with a registry, an old log still means silent" "jq -e '.rows[] | select(.loop == \"weekly\") | .status == \"silent\"' $H.reg/fleet/loops.json >/dev/null"
 expect "health: the page is titled Loop health" "grep -q '<title>Loop health</title>' $H/fleet/dashboard.html"
+
+# --apply: the dashboard's actions on a queue in a git repo with a remote. Made-up lines; the owner here is "You"
+A=$AGENT_OPS_DIR/apply; git init -q --bare "$A.git" && git clone -q "$A.git" "$A" 2>/dev/null
+for c in "user.name t" "user.email t@t" "commit.gpgsign false"; do git -C "$A" config $c; done
+cat > "$A/QUEUE.md" <<'EOF'
+# Queue
+due | kind | item | owner | next action | done when | source
+2026-12-01 | press | Renew the domain | You | renew it | renewed | agent
+2026-12-02 | decision | Pick a price \| or two | You | decide | decided | founder
+2026-12-03 | ops | The chief's own line | chief | work it | done | agent
+| 2026-12-04 | ops | A line written as a table row | You | do it | done | agent |
+EOF
+printf '# Done log\ndate | kind | item | outcome\n' > "$A/DONE.md"
+git -C "$A" add -A && git -C "$A" commit -qm queue && git -C "$A" push -q origin HEAD 2>/dev/null
+echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"out\": \"$A-out\", \"waiting\": {\"queue\": {\"path\": \"$A/QUEUE.md\", \"owner\": \"You\"}}}" > "$A.json"
+FLEET_CONFIG=$A.json python3 fleet/fleet.py >/dev/null
+python3 - "$A" <<'P'
+import hashlib, json, sys
+a = sys.argv[1]; q = open(f"{a}/QUEUE.md").read().split("\n"); key = lambda n: hashlib.sha256(q[n].strip().encode()).hexdigest()
+act = lambda i, k, action, at, **x: {"id": i, "key": k, "action": action, "at": f"2026-11-29T09:{at:02d}:00+01:00", **x}
+json.dump([act("x1", key(2), "extend", 1, to="2026-12-05"), act("x2", key(3), "dismiss", 2), act("x3", key(4), "dismiss", 3),
+           act("x4", "f" * 64, "extend", 4, to="2026-12-09"), act("x5", key(5), "delete", 5), act("x6", key(5), "extend", 6, to="2026-02-30"),
+           act("x7", key(5), "dismiss", 7, note="hi"), act("x8", key(5), "extend", 8, to="2026-12-10"), act("x9", key(2), "dismiss", 9)],
+          open(f"{a}/actions.json", "w"))
+json.dump([act(f"c{i:02d}", "e" * 64, "dismiss", i) for i in range(22)], open(f"{a}/many.json", "w"))
+P
+key() { python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].strip().encode()).hexdigest())' "$1"; }
+expect "a queue line you own carries its key, the sha256 of the line, and what the page may do to it" \
+  "jq -e --arg k '$(key "$(sed -n 3p "$A/QUEUE.md")")' '[.rows[] | select(.key == \$k)] | length == 1 and .[0].acts == \"dismiss extend\"' $A-out/waiting.json >/dev/null"
+expect "only lines you own carry one" "jq -e '[.rows[] | select(.key)] | length == 3' $A-out/waiting.json >/dev/null"
+apply() { FLEET_CONFIG=$A.json FLEET_NOW=2026-11-29T10:00:00 python3 fleet/fleet.py --apply "$1" > "$A/res.json" 2> "$A/err"; }
+expect "--apply applies, and names each action's result" "apply $A/actions.json && jq -e 'with_entries(.value |= .status) == {x1: \"applied\", x2: \"applied\", x3: \"stale\", x4: \"stale\", x5: \"invalid\", x6: \"invalid\", x7: \"invalid\", x8: \"applied\", x9: \"stale\"} and .x1.key and .x1.to == \"2026-12-05\" and (.x5 | keys) == [\"at\", \"status\"]' $A/res.json >/dev/null"
+expect "extend rewrites the due cell only, a table row's too; dismiss takes the line out; the rest stays as written" "diff - $A/QUEUE.md <<'EOF'
+# Queue
+due | kind | item | owner | next action | done when | source
+2026-12-05 | press | Renew the domain | You | renew it | renewed | agent
+2026-12-03 | ops | The chief's own line | chief | work it | done | agent
+| 2026-12-10 | ops | A line written as a table row | You | do it | done | agent |
+EOF"
+expect "dismiss moves the line to DONE.md as dropped by the founder, a | in a cell as /" \
+  "[ \"\$(tail -1 $A/DONE.md)\" = '2026-11-29 | decision | Pick a price / or two | dropped by the founder from the dashboard' ]"
+expect "the chief's counts and the heartbeat's skip it" "python3 -c \"
+import re, sys; l = open('$A/DONE.md').read().splitlines()[-1]
+f, p = l.split('|', 3), [x.strip() for x in l.split('|')]
+sys.exit(not (len(f) == 4 and re.match(r'moot|merged into|dropped|superseded', f[3].strip(), re.I) and len(p) == 4 and re.search(r'moot|merged into|dropped|superseded|already merged', p[3], re.I)))\""
+expect "the change is committed and pushed, the tree clean" "[ -z \"\$(git -C $A status --porcelain -- QUEUE.md DONE.md)\" ] && git -C $A.git log -1 --format=%s | grep -q '3 actions from the dashboard'"
+expect "at most 20 actions a run, the oldest first" "apply $A/many.json && jq -e 'keys | length == 20 and .[0] == \"c00\" and .[-1] == \"c19\"' $A/res.json >/dev/null"
+expect "nothing to do does nothing" "echo '[]' > $A/none.json && apply $A/none.json && jq -e '. == {}' $A/res.json >/dev/null"
+cp "$A/QUEUE.md" "$A/q0" && git -C "$A" remote set-url origin "$A/gone.git"
+expect "a repo it can't bring up to date: nothing applied, no results, a failing exit" "! apply $A/actions.json && [ ! -s $A/res.json ] && cmp -s $A/q0 $A/QUEUE.md && grep -q 'up to date' $A/err"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

@@ -5,7 +5,7 @@ other and you) and <out>/dashboard.html (all three, drawn).
 Sources: the registry file, launchd plists, your crontab, the run ledger, <out>/cloud.json (Claude routines and
 desktop tasks, written by the claude.ai sync in fleet/SYNC.md), and optionally a queue file, GitHub PRs and decision memos.
 fleet/README.md says how each status is decided."""
-import datetime as dt, functools, glob, json, math, os, plistlib, re, shlex, shutil, statistics, subprocess, sys, urllib.parse
+import datetime as dt, fcntl, functools, glob, hashlib, json, math, os, plistlib, re, shlex, shutil, statistics, subprocess, sys, time, urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -1048,6 +1048,17 @@ def memo_items(owner, repo, path, cfg):
                           "action": "mark each row's decision", "due": None})
     return items
 
+def queue_cells(line):
+    """A queue line's 7 cells; [] for a dated line without them; None for prose, the header or a separator."""
+    f = cells(line, outer=False)
+    f = f[1:-1] if len(f) == 9 and not f[0] and not f[-1] else f  # written as a markdown table
+    if len(f) != 7 and not re.match(r"\|?\s*\d{4}-\d\d-\d\d", line.strip()) or f[0].lower() == "due": return None
+    return f if len(f) == 7 else []
+
+# What the dashboard can do to a queue line you own, which it names by the sha256 of the line as written
+ACTS, APPLY_CAP = ("dismiss", "extend"), 20
+line_key = lambda line: hashlib.sha256(line.strip().encode()).hexdigest()
+
 def waiting(now, of, issues=()):
     """Everything waiting on you, what's wrong in the registry too."""
     cfg = C["waiting"]
@@ -1055,17 +1066,16 @@ def waiting(now, of, issues=()):
               "due": None} for i in issues]
     q = cfg.get("queue")
     for line in lines(Path(q["path"]).expanduser()) if q else []:
-        f = cells(line, outer=False)
-        f = f[1:-1] if len(f) == 9 and not f[0] and not f[-1] else f  # written as a markdown table
-        if len(f) != 7 and not re.match(r"\|?\s*\d{4}-\d\d-\d\d", line.strip()) or f[0].lower() == "due": continue  # prose, header, separator
-        if len(f) != 7:
+        f = queue_cells(line)
+        if f is None: continue
+        if not f:
             items.append({"kind": "Queue", "source": "Queue", "tag": "To do", "title": "A queue line that can't be read",
                           "item": line.strip(), "action": "give it the 7 cells (a | in a cell is \\|)", "where": "queue",
                           "link": q.get("link"), "due": None})
         elif f[3].lower() == q["owner"].lower():
             items.append({"kind": "Queue", "source": "Queue", "item": f[2], "action": f[4], "where": f"queue ({f[1]})",
                           "tag": "Decision" if f[1] == "decision" or f[4].lower().startswith(("decide", "pick")) else "To do",
-                          "link": q.get("link"), "due": f[0]})
+                          "link": q.get("link"), "due": f[0], "key": line_key(line), "acts": " ".join(ACTS)})
     gh = cfg.get("github")
     if gh and GH:
         res = subprocess.run([GH, "search", "prs", "--owner", gh["owner"], "--label", gh.get("label", "founder"), "--state", "open",
@@ -1079,10 +1089,69 @@ def waiting(now, of, issues=()):
         if gh.get("memo_roots"):
             for repo, paths in sorted(checkouts(gh["owner"], tuple(gh["memo_roots"])).items()):
                 items += memo_items(gh["owner"], repo, paths[0], gh)
-    keys = ["title", "tag", "source", "kind", "item", "action", "where", "link", "due", "since"]
+    keys = ["title", "tag", "source", "kind", "item", "action", "where", "link", "due", "since", "key", "acts"]
     return sorted(({**{k: i.get(k) for k in keys}, "title": i.get("title") or short(i["item"]),
                     **dict(zip(("project", "scope"), of(i.get("repo"))))} for i in items),
                   key=lambda i: (i["due"] or "9999", i["kind"]))
+
+# --- apply: the dashboard's actions on the queue
+
+def action_ok(a):
+    """An action row as the page writes it: these fields and no others, each of its kind."""
+    if not isinstance(a, dict) or set(a) != {"id", "key", "action", "at"} | ({"to"} if a.get("action") == "extend" else set()): return False
+    if not all(isinstance(v, str) for v in a.values()) or a["action"] not in ACTS or not re.fullmatch(r"[0-9a-f]{64}", a["key"]) or not when(a["at"]): return False
+    try: return a["action"] == "dismiss" or bool(re.fullmatch(r"\d{4}-\d\d-\d\d", a["to"]) and dt.date.fromisoformat(a["to"]))
+    except ValueError: return False
+
+def apply(actions):
+    """The dashboard's actions on the queue file, oldest first and at most APPLY_CAP a run: each names a line you own by its
+    key, the sha256 of the line. Extend rewrites the line's due cell; dismiss moves it to DONE.md beside it as dropped, which
+    the chief's counts skip. A key no line has is stale, never matched loosely. Inside the queue repo's ops-git lock: pull,
+    apply, commit the two files, push. Returns {id: {status, at}}, with key, action and to for a well-formed action, or
+    None when the repo couldn't be brought up to date, so nothing is applied."""
+    q = C["waiting"].get("queue")
+    todo = sorted((a for a in actions if isinstance(a, dict) and isinstance(a.get("id"), str)), key=lambda a: (str(a.get("at")), a["id"]))[:APPLY_CAP]
+    if not todo or not q: return {}
+    path = Path(q["path"]).expanduser(); done = Path(q.get("done", path.parent / "DONE.md")).expanduser()
+    git = lambda *a: subprocess.run(["git", "-C", str(path.parent), *a], capture_output=True, text=True)
+    top = git("rev-parse", "--show-toplevel").stdout.strip()
+    synced = bool(top and git("remote").stdout.strip())
+    if synced:  # the lock ops-git and the kit's heartbeat take, waiting up to 3 minutes for whoever has it
+        lock = (path.parent / git("rev-parse", "--git-path", "ops-git.lock").stdout.strip()).open("a")
+        for _ in range(180):
+            try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); break
+            except BlockingIOError: time.sleep(1)
+        else: return print("apply: the ops-git lock stayed taken for 3 minutes", file=sys.stderr)
+        if any((path.parent / git("rev-parse", "--git-path", r).stdout.strip()).exists() for r in ("rebase-merge", "rebase-apply")):
+            return print("apply: a rebase is open in the queue repo, left alone", file=sys.stderr)
+        b = git("branch", "--show-current").stdout.strip()  # the tracking ref, not FETCH_HEAD, as ops-git pulls
+        if git("fetch", "-q", "origin", b).returncode or git("rebase", "-q", "--autostash", f"origin/{b}").returncode:
+            git("rebase", "--abort"); return print("apply: couldn't bring the queue repo up to date", file=sys.stderr)
+    text = path.read_bytes().decode("utf-8").split("\n")  # strict: a file that doesn't decode is never rewritten
+    stamp, out, gone = clock().astimezone().isoformat(), {}, []
+    for a in todo:
+        if not action_ok(a): out[a["id"]] = {"status": "invalid", "at": stamp}; continue
+        n = next((i for i, line in enumerate(text) if line_key(line) == a["key"] and (f := queue_cells(line))
+                  and f[3].lower() == q["owner"].lower()), None)
+        out[a["id"]] = {"status": "stale" if n is None else "applied", "at": stamp, **{k: a.get(k) for k in ("key", "action", "to")}}
+        if n is None: continue
+        if a["action"] == "extend":
+            text[n] = re.sub(r"^(\s*\|?\s*)[^|]*?(?=\s*\|)", lambda m: m.group(1) + a["to"], text[n], count=1)
+        else:
+            f = [c.replace("|", "/") for c in queue_cells(text.pop(n))]
+            gone.append(f"{clock():%Y-%m-%d} | {f[1]} | {f[2]} | dropped by the founder from the dashboard")
+    if any(r["status"] == "applied" for r in out.values()):
+        path.write_bytes("\n".join(text).encode())
+        if gone:
+            old = done.read_text() if done.exists() else "# Done log\ndate | kind | item | outcome\n"
+            done.write_text(old + ("" if old.endswith("\n") or not old else "\n") + "\n".join(gone) + "\n")
+        if synced:
+            files = [str(f.resolve()) for f in (path, done) if f.exists()]
+            n = sum(r["status"] == "applied" for r in out.values())
+            if git("add", "--", *files).returncode or git("commit", "-qm", f"fleet: {n} action{'s' * (n != 1)} from the dashboard", "--", *files).returncode \
+                    or git("push", "-q").returncode:
+                print("apply: applied and saved here, but not pushed; the next ops-git save pushes it", file=sys.stderr)
+    return out
 
 # --- weight: what every run loads, against its budget
 
@@ -1111,14 +1180,15 @@ def write(name, rows, meta):
     C["out"].mkdir(parents=True, exist_ok=True)
     (C["out"] / f"{name}.json").write_text(json.dumps({"rows": rows, "meta": meta}, indent=1, ensure_ascii=False) + "\n")
 
-def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ())):
-    """The same page the claude.ai dashboard runs, with a local stand-in for its runtime and the data inlined."""
+def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()), store=None):
+    """The same page the claude.ai dashboard runs, with a local stand-in for its runtime and the data inlined. `store`, a
+    test's saved rows ({actions: {id: row}, applied: {id: row}}), turns on the stand-in's db; see dashboard/local.js."""
     data = json.dumps({"loops": {"rows": rows, "meta": meta}, "waiting": {"rows": items, "meta": meta[:1]},
                        "changes": {"rows": list(changes), "meta": meta[:1]},
                        "questions": {"rows": list(questions[0]), "meta": list(questions[1])},
                        "talk": {"rows": list(heard[0]), "meta": list(heard[1])},
                        "look": json.loads((ROOT / "dashboard/look.json").read_text()),
-                       "params": json.loads((ROOT / "dashboard/params.json").read_text())}, ensure_ascii=False).replace("<", "\\u003c")  # no </script> or <!-- can end the script
+                       "params": json.loads((ROOT / "dashboard/params.json").read_text()), **({"store": store} if store else {})}, ensure_ascii=False).replace("<", "\\u003c")  # no </script> or <!-- can end the script
     page = (ROOT / "dashboard/index.html").read_text()
     shim = (ROOT / "dashboard/local.js").read_text()
     (C["out"] / "dashboard.html").write_text(
@@ -1127,6 +1197,10 @@ def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()
         f'<div id="dash-root">\n{page}\n</div>\n</body></html>\n')
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--apply"]:  # the dashboard's actions (fleet/SYNC.md's Apply step): a JSON list in, {id: result} out
+        res = apply(json.loads(Path(sys.argv[2]).read_text()))
+        if res is not None: print(json.dumps(res, indent=1))
+        sys.exit(res is None)
     if sys.argv[1:] == ["--check"]:  # registry only, for an outcome check: every "loop: issue" on one line, exit 1 if any;
         registry, services, glass, bad = tables()  # then each warning on its own line, which doesn't fail
         loops, _, loose, warn = links(registry, services, glass, bad)

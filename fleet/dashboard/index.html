@@ -137,6 +137,17 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-inset .fx-more { padding-left: 35px; }
 .fx-more-link { display: inline-flex; align-items: center; gap: 4px; }
 .fx-more p.warn { color: var(--color-warn); }
+/* acting on a waiting item: how many days to extend by beside Extend and Dismiss, and what waits to reach the queue */
+.fx-wact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fx-seg.fx-days { display: inline-flex; }
+.fx-days .fx-ltog { padding: 4px 9px; }
+.fx-box[data-kind="pending"] { --fx-accent: var(--color-warn); }
+.fx-box[data-kind="pending"] p, .fx-pend li { margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fx-box[data-kind="pending"] svg { flex: none; color: var(--color-fg-muted); }
+.fx-pend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--cds-font-size-caption); }
+.fx-pend li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-pend .fx-btn { flex: none; }
+.fx-pend li.warn { color: var(--color-warn); }
 /* the drawer's sections: each kind of fact its own accent; health and the goal take their tone's, and a tint of it */
 .fx-box { display: grid; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--fx-tint); border-left: 3px solid var(--fx-accent, var(--color-border-line)); color: var(--color-fg); }
 .fx-box .fx-sec { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
@@ -189,7 +200,7 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-sheet-bg { position: absolute; z-index: 20; background: rgb(0 0 0 / .3); }
 .fx-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); overflow-y: auto; padding-bottom: env(safe-area-inset-bottom, 0px); overscroll-behavior: contain; background: var(--fx-card); border-left: 1px solid var(--color-border-line);
   box-shadow: -8px 0 32px rgb(0 0 0 / .18); display: flex; flex-direction: column; }
-@media (prefers-reduced-motion: no-preference) { .fx-sheet { animation: fx-in 220ms cubic-bezier(.2, .8, .2, 1); } @keyframes fx-in { from { transform: translateX(24px); opacity: 0; } } }
+@media (prefers-reduced-motion: no-preference) { .fx-sheet.fx-opening { animation: fx-in 220ms cubic-bezier(.2, .8, .2, 1); } @keyframes fx-in { from { transform: translateX(24px); opacity: 0; } } }
 .fx-sheet > header { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
   padding: 12px 16px; background: color-mix(in srgb, var(--fx-card) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--color-border-line); }
 .fx-sheet h2 { margin: 0; font-size: var(--cds-font-size-heading); font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
@@ -426,7 +437,7 @@ textarea.fx-input { resize: vertical; }
   </section>
 
   <div class="fx-tip" role="tooltip" hidden></div>
-  <div data-draw="sheet" data-source="loops talk changes waiting questions"></div>
+  <div data-draw="sheet" data-source="loops talk changes waiting questions actions applied"></div>
 </div>
 
 <script>
@@ -444,12 +455,28 @@ const LABEL = {failing: 'Failing', silent: 'Silent', unregistered: 'Unregistered
 const TONE = {failing: 'bad', silent: 'bad', unregistered: 'warn', chronic: 'warn', stale: 'warn', 'no check': 'none', 'no runs yet': 'none',
   'no record': 'none', ran: 'ok', healthy: 'ok', paused: 'none', missing: 'warn', service: 'ok', 'one-off': 'none'};
 
+/* acting on a waiting item. A press writes an action row under ACTS_AT, {key, action, to?, at}, and fleet-sync's Apply step
+   (fleet/SYNC.md) carries it to the queue file, then writes its result under APPLIED_AT. Until it is applied the item shows
+   what was done, with an Undo; once applied it shows so until the rebuilt data lands, whose line has a new key. FX.mine holds
+   what this page wrote or undid until the store agrees: an action row, or null for one undone. */
+const ACTS_AT = 'data/fleet/actions', DAYS = [1, 3, 7, 14];
+FX.mine = FX.mine || new Map(); FX.days = FX.days || new Map();
+const actedOn = (actions, applied, mine = new Map()) => {
+  const by = new Map(), pend = new Map((actions || []).map((a) => [a.id, a]));
+  (applied || []).filter((a) => a.status === 'applied').forEach((a) => by.set(a.key, {...a, pending: false}));
+  mine.forEach((a, id) => { if (a) pend.set(id, a); else pend.delete(id); });
+  pend.forEach((a, id) => { if (typeof a.key === 'string') by.set(a.key, {...a, id, pending: true}); });
+  return by;
+};
+/* the waiting rows as the actions leave them: a dismissed item gone, an extended one due on its new date */
+const live = (rows, acts) => rows.filter((r) => !r.key || acts.get(r.key)?.action !== 'dismiss')
+  .map((r) => r.key && acts.get(r.key)?.action === 'extend' ? {...r, due: acts.get(r.key).to} : r);
 dash.calc('counts', {
   title: 'Loop counts',
   description: 'In the project picked at the top: loops running (registered, not paused), healthy, failing or silent, needing a look (failing, silent, unregistered, flaky, stale or missing, plus failing services), with no outcome check, items waiting on you, and those due within two days.',
-  inputs: ['loops', 'waiting'],
-  fn: (loops, waiting) => {
-    loops = scoped(loops, dash.params()); waiting = scoped(waiting, dash.params());
+  inputs: ['loops', 'waiting', 'actions', 'applied'],
+  fn: (loops, waiting, actions, applied) => {
+    loops = scoped(loops, dash.params()); waiting = live(scoped(waiting, dash.params()), actedOn(actions, applied));
     const real = loops.filter((r) => !['Service', 'One-off'].includes(r.project));
     const by = (...s) => real.filter((r) => s.includes(r.status)).length;
     const soon = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
@@ -1029,7 +1056,78 @@ const waitRow = (r, key) => {
     if (r.item && r.item !== r.title) more.append(el('p', '', r.item));
     if (r.action) { const p = el('p'); p.append(el('b', '', 'Your move: '), document.createTextNode(r.action)); more.append(p); }
     const a = linkBtn(r.link, r.tag === 'PR review' ? 'Open PR' : 'Open'); if (a) { const acts = el('div', 'fx-acts'); acts.append(a); more.append(acts); }
+    if (FX.db && r.key && String(r.acts || '').split(' ').includes('extend')) actControls(r, more);
   }, tone === 'none' ? null : tone);
+};
+const storeRows = (id) => { const d = dash.data(id); return d.status === 'ok' && Array.isArray(d.data) ? d.data : []; };
+const acted = () => actedOn(storeRows('actions'), storeRows('applied'), FX.mine);
+const localDay = (d = new Date()) => d.toLocaleDateString('en-CA'); /* YYYY-MM-DD, the reader's own day */
+const extendTo = (r, n) => {
+  const t = localDay(), due = /^\d{4}-\d\d-\d\d$/.test(r.due || '') && !isNaN(new Date(r.due + 'T12:00')) && r.due > t ? r.due : t;
+  const d = new Date(due + 'T12:00'); d.setDate(d.getDate() + n); return localDay(d);
+};
+const actWord = (a) => a.action === 'dismiss' ? 'Dismissed' : 'Due ' + dayMonth(a.to);
+/* a redraw from a press, focus put back on the control that now stands where the pressed one was */
+const redraw = (focus) => { dash.draw('sheet'); if (focus) document.querySelector('.fx-sheet ' + focus)?.focus({preventScroll: true}); };
+const write = (r, action, n) => {
+  const ref = FX.db.collection(ACTS_AT).doc(), row = {key: r.key, action, at: new Date().toISOString(), ...(action === 'extend' ? {to: extendTo(r, n)} : {})};
+  FX.mine.set(ref.id, row); FX.titles.set(r.key, r.title); FX.confirm = null; FX.unsaved = false;
+  redraw('[data-undo="' + ref.id + '"]');
+  ref.set(row).catch(() => { FX.mine.delete(ref.id); FX.unsaved = true; redraw(); });
+};
+const undo = (id) => {
+  const was = FX.mine.get(id); FX.mine.set(id, null); FX.unsaved = false; redraw();
+  FX.db.doc(ACTS_AT + '/' + id).delete().catch(() => { if (was) FX.mine.set(id, was); else FX.mine.delete(id); FX.unsaved = true; redraw(); });
+};
+FX.titles = FX.titles || new Map();
+const undoBtn = (id) => { const b = el('button', 'fx-btn'); b.type = 'button'; b.dataset.undo = id; b.append(icon('rotate', 14), 'Undo'); b.onclick = () => undo(id); return b; };
+/* Extend by 1, 3, 7 or 14 days (1 unless picked), or Dismiss; a decision dismissed asks once more, inline */
+const actControls = (r, more) => {
+  const a = acted().get(r.key), box = el('div', 'fx-wact');
+  if (a) {
+    const p = el('p', '', a.pending ? actWord(a) + ', waiting to reach the queue.' : 'In the queue now.');
+    more.append(p); if (a.pending) { box.append(undoBtn(a.id)); more.append(box); }
+    return;
+  }
+  if (FX.confirm === r.key) {
+    const yes = el('button', 'fx-btn'), no = el('button', 'fx-btn', 'Keep it');
+    yes.type = no.type = 'button'; yes.dataset.confirm = ''; yes.append(icon('x', 14), 'Drop it'); yes.onclick = () => write(r, 'dismiss');
+    no.onclick = () => { FX.confirm = null; redraw('[data-dismiss="' + r.key + '"]'); };
+    more.append(el('p', 'warn', 'Drops it with no decision taken.')); box.append(yes, no); more.append(box);
+    return;
+  }
+  const seg = el('div', 'fx-seg fx-days'), ext = el('button', 'fx-btn'), drop = el('button', 'fx-btn'), label = el('span');
+  seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Extend by');
+  const pick = () => FX.days.get(r.key) || DAYS[0];
+  const show = () => { label.textContent = 'Extend to ' + dayMonth(extendTo(r, pick())); seg.querySelectorAll('.fx-ltog').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.days === pick()))); };
+  DAYS.forEach((n) => { const b = el('button', 'fx-ltog', n + 'd'); b.type = 'button'; b.dataset.days = n; b.setAttribute('aria-label', n + (n === 1 ? ' day' : ' days'));
+    b.onclick = () => { FX.days.set(r.key, n); show(); }; seg.append(b); });
+  ext.type = drop.type = 'button'; ext.dataset.extend = ''; drop.dataset.dismiss = r.key;
+  ext.append(icon('calendar', 14), label); ext.onclick = () => write(r, 'extend', pick());
+  drop.append(icon('x', 14), 'Dismiss');
+  drop.onclick = () => { if (r.tag === 'Decision') { FX.confirm = r.key; redraw('[data-confirm]'); } else write(r, 'dismiss'); };
+  show(); box.append(seg, ext, drop); more.append(box);
+};
+/* what waits to reach the queue, each with its Undo, and any action the queue had changed under */
+const pendingBox = (box, rows) => {
+  const acts = [...acted().values()].filter((a) => a.pending).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+  const late = storeRows('applied').filter((a) => a.status === 'stale' || a.status === 'invalid');
+  if (!acts.length && !late.length && !FX.unsaved) return;
+  const b = el('div', 'fx-box'); b.dataset.kind = 'pending'; b.setAttribute('role', 'status');
+  if (FX.unsaved) b.append(el('p', 'warn', 'That wasn\u2019t saved. Try again.'));
+  if (acts.length) {
+    const t = new Date(acts[0].at), since = localDay(t) === localDay() ? '' : dayMonth(localDay(t)) + ' ';
+    const p = el('p'); p.append(icon('clock', 14), el('span', '', acts.length + (acts.length === 1 ? ' action' : ' actions') + ' waiting to reach the queue since '
+      + since + t.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})));
+    b.append(p);
+  }
+  const ul = el('ul', 'fx-pend'), title = (key) => rows.find((r) => r.key === key)?.title || FX.titles.get(key);
+  acts.forEach((a) => { const li = el('li'); li.append(el('span', '', actWord(a) + (title(a.key) ? ' · ' + title(a.key) : ''))); li.append(undoBtn(a.id)); ul.append(li); });
+  late.forEach((a) => { const li = el('li', 'warn'); li.append(icon('alert', 14), el('span', '', a.status === 'stale'
+    ? (a.action === 'extend' ? 'Extend to ' + dayMonth(a.to) : 'Dismiss') + (FX.titles.get(a.key) ? ' · ' + FX.titles.get(a.key) : '') + ': changed since you acted. Act again.'
+    : 'An action the queue couldn\u2019t read was dropped.')); ul.append(li); });
+  if (ul.childNodes.length) b.append(ul);
+  box.append(b);
 };
 const failed = (box, what, status) => { box.append(el(box.tagName === 'UL' ? 'li' : 'div', 'fx-empty', status === 'error' ? 'The ' + what + ' failed to load.' : 'Loading…')); };
 const countOf = (s) => { const c = dash.data('counts'); const r = c.status === 'ok' && c.data.find((x) => x.status === s); return r ? r.n : null; };
@@ -1701,12 +1799,13 @@ const needsBody = (box) => {
     }
   }
   if (w.status !== 'ok') return;
-  const mine = scoped(w.data);
+  const mine = live(scoped(w.data), acted());
+  if (mine.length) box.append(el('h3', 'fx-sec', mine.length + ' waiting on you'));
+  pendingBox(box, scoped(w.data));
   if (!mine.length) return;
   const groups = [['Due now', (d) => d <= 0], ['This week', (d) => d > 0 && d <= 7], ['Later', (d) => d > 7],
     ['PRs to review', (d, r) => isNaN(d) && r.tag === 'PR review'], ['To do, no date', (d, r) => isNaN(d) && r.tag === 'To do'],
     ['Open decisions, no date', (d, r) => isNaN(d) && r.tag === 'Decision'], ['Other, no date', (d, r) => isNaN(d) && !['PR review', 'To do', 'Decision'].includes(r.tag)]];
-  box.append(el('h3', 'fx-sec', mine.length + ' waiting on you'));
   groups.forEach(([name, test]) => {
     const rows = mine.filter((r) => test(dueIn(r), r));
     if (!rows.length) return;
@@ -1739,7 +1838,7 @@ dash.draw('sheet', (box) => {
   if (prev && FX.drawn) FX.drawn.top = prev.scrollTop;
   const fresh = !box.firstChild, held = box.contains(document.activeElement);
   box.replaceChildren();
-  const page = cur && SHEETS[cur.kind](cur);
+  const page = cur && SHEETS[cur.kind](cur), opening = FX.drawn !== cur; /* only a page newly shown slides in, not a redraw */
   FX.drawn = page ? cur : null;
   if (!page) return;
   const bg = el('div', 'fx-sheet-bg'), sheet = el('div', 'fx-sheet'), head = el('header'), title = el('div'), h = el('h2', '', page.title), x = el('button', 'fx-icon fx-close');
@@ -1752,6 +1851,7 @@ dash.draw('sheet', (box) => {
   title.append(h); if (page.sub) title.append(el('small', '', page.sub));
   head.append(title, x);
   const more = el('div', 'fx-more'); page.fill(more);
+  if (opening) sheet.classList.add('fx-opening');
   sheet.append(head, more); bg.append(sheet); box.append(bg);
   bg.onclick = (e) => { if (e.target === bg && e.detail < 2) closeSheet(); }; /* a double tap's second half lands here: it isn't a close */
   /* the backdrop covers the visible area (see seen) and scrolling through it is stopped; the drawer fills the backdrop's
@@ -1781,5 +1881,12 @@ dash.onData(() => {
   document.querySelectorAll('[data-sups]').forEach((e) => { e.hidden = !g || !g.sups.length; });
   document.querySelectorAll('#legend-glass').forEach((e) => { e.hidden = !g || !g.glass.length; });
   peek();
+  /* what this page wrote or undid, once the store agrees */
+  const a = dash.data('actions');
+  if (a.status === 'ok') { const ids = new Set(a.data.map((x) => x.id)); FX.mine.forEach((x, id) => { if (!!x === ids.has(id)) FX.mine.delete(id); }); }
+});
+/* the controls show only where a press can be saved: a db this view can run, for someone who may write it */
+if (window.claude) Promise.all([claude.use('db'), claude.use('user')]).then(async ([db, user]) => {
+  if (db && (await user?.canEdit()) !== false) { FX.db = db; dash.draw('sheet'); }
 });
 </script>

@@ -45,6 +45,52 @@ if (attention) {
 }
 await close();
 
+/* acting on a waiting item, with the test store only: Extend (1 day unless picked) shows the new date at once, before the
+   store has it; Undo takes it back; a decision's Dismiss asks once more; a dismissed item goes; what waits says since when;
+   a result the queue had changed under says to act again; an applied dismiss stays hidden */
+const acts = {offered: await page.evaluate(() => !!window.FLEET.store)};
+if (acts.offered) {
+  const rowSel = (t) => `.fx-sheet li:has(> .fx-row:has-text("${t}"))`;
+  const state = (t) => page.evaluate((t) => {
+    const li = [...document.querySelectorAll('.fx-sheet li')].find((x) => x.querySelector(':scope > .fx-row .t bdi')?.textContent === t), q = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
+    return {due: li?.querySelector('.r')?.textContent ?? null,
+      chips: li ? [...li.querySelectorAll('.fx-days .fx-ltog')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')) : [],
+      label: li?.querySelector('[data-extend]')?.textContent ?? null, confirm: li?.querySelector('p.warn')?.textContent ?? null,
+      titles: q('.fx-sheet .fx-row:not(.fx-lrow) .t bdi'), pending: document.querySelector('.fx-box[data-kind="pending"] > p:not(.warn)')?.textContent ?? null,
+      late: q('.fx-pend li.warn'), store: Object.values(FLEET.store.actions), saved: dash.data('actions').data.length, badge: document.querySelectorAll('.fx-pill')[1]?.querySelector('b')?.textContent ?? null};
+  }, t);
+  const day = (n, from) => page.evaluate(([n, from]) => { const t = new Date().toLocaleDateString('en-CA'), d = new Date((from > t ? from : t) + 'T12:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); }, [n, from]);
+  const settle = () => page.waitForTimeout(250); /* the stand-in store lands a write 100 ms after it resolves */
+  await page.click('.fx-pill'); await frames();
+  acts.first = await state('Renew the domain');
+  await page.click(rowSel('Renew the domain') + ' > .fx-row'); await frames();
+  acts.opened = await state('Renew the domain');
+  const due0 = await page.evaluate(() => FLEET.waiting.rows.find((r) => r.title === 'Renew the domain').due);
+  acts.want1 = await day(1, due0); acts.want3 = await day(3, due0);
+  await page.click(rowSel('Renew the domain') + ' [data-extend]');
+  acts.extended = await state('Renew the domain'); /* at once: the store hasn't the row yet */
+  await settle(); acts.extendedSaved = await state('Renew the domain');
+  await page.click('.fx-pend [data-undo]'); acts.undone = await state('Renew the domain');
+  await settle(); acts.undoneSaved = await state('Renew the domain');
+  await page.click(rowSel('Renew the domain') + ' .fx-days [data-days="3"]'); await page.click(rowSel('Renew the domain') + ' [data-extend]'); await settle();
+  acts.three = await state('Renew the domain');
+  await page.click('.fx-pend [data-undo]'); await settle();
+  await page.click(rowSel('Pick a price') + ' > .fx-row'); await frames();
+  await page.click(rowSel('Pick a price') + ' [data-dismiss]'); acts.asked = await state('Pick a price');
+  acts.askFocus = await page.evaluate(() => !!document.activeElement?.hasAttribute('data-confirm'));
+  await page.click(rowSel('Pick a price') + ' [data-confirm]'); await settle(); acts.dropped = await state('Pick a price');
+  await page.click(rowSel('Send the invoice') + ' > .fx-row'); await frames();
+  await page.click(rowSel('Send the invoice') + ' [data-dismiss]'); await settle(); acts.two = await state('Send the invoice');
+  const wide = () => page.evaluate(() => Math.max(document.body.scrollWidth - document.body.clientWidth,
+    ...[...document.querySelectorAll('.fx-sheet *')].map((e) => e.getBoundingClientRect().right - innerWidth)));
+  acts.overflow = await wide();
+  if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/waiting-actions.png'});
+  const size = page.viewportSize(); await page.setViewportSize({width: 1280, height: 900}); await frames();
+  acts.deskOverflow = await wide();
+  await page.setViewportSize(size); await frames();
+  await close();
+}
+
 /* the loop form, from New loop: its fields in order, then a prompt from filling every field one way (text "v-<id>", a
    longtext "a" and "b" on two lines, a repeat "x" and "y", each choice's first option, numbers left at their default) */
 const fill = () => page.evaluate(() => {
@@ -255,4 +301,4 @@ if (improver.rows) {
 }
 ms.overflow = await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth);
 await browser.close();
-console.log(JSON.stringify({every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, evals, waiting}));
+console.log(JSON.stringify({every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, evals, waiting, acts}));
