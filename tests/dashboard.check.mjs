@@ -60,7 +60,8 @@ if (acts.offered) {
       late: q('.fx-pend li.warn'), store: Object.values(FLEET.store.actions), saved: dash.data('actions').data.length, badge: document.querySelectorAll('.fx-pill')[1]?.querySelector('b')?.textContent ?? null};
   }, t);
   const day = (n, from) => page.evaluate(([n, from]) => { const t = new Date().toLocaleDateString('en-CA'), d = new Date((from > t ? from : t) + 'T12:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); }, [n, from]);
-  const settle = () => page.waitForTimeout(250); /* the stand-in store lands a write 100 ms after it resolves */
+  /* the stand-in store lands a write 100 ms after it resolves: wait until it holds n rows, however slow the machine */
+  const settle = (n) => page.waitForFunction((n) => dash.data('actions').data.length === n, n, {timeout: 10000}).catch(() => {});
   await page.click('.fx-pill'); await frames();
   acts.first = await state('Renew the domain');
   await page.click(rowSel('Renew the domain') + ' > .fx-row'); await frames();
@@ -68,22 +69,23 @@ if (acts.offered) {
   const due0 = await page.evaluate(() => FLEET.waiting.rows.find((r) => r.title === 'Renew the domain').due);
   acts.want1 = await day(1, due0); acts.want3 = await day(3, due0);
   /* the press and the look in one step, so the stand-in store can't have landed the row yet */
-  acts.extendedAt = await page.evaluate(() => { document.querySelector('.fx-sheet [data-extend]').click();
-    const li = [...document.querySelectorAll('.fx-sheet li')].find((x) => x.querySelector(':scope > .fx-row .t bdi')?.textContent === 'Renew the domain');
-    return {saved: dash.data('actions').data.length, due: li?.querySelector('.r')?.textContent ?? null}; });
+  acts.extendedAt = await page.evaluate(() => {
+    const row = () => [...document.querySelectorAll('.fx-sheet li')].find((x) => x.querySelector(':scope > .fx-row .t bdi')?.textContent === 'Renew the domain');
+    row().querySelector('[data-extend]').click();
+    return {saved: dash.data('actions').data.length, due: row()?.querySelector('.r')?.textContent ?? null}; });
   acts.extended = await state('Renew the domain');
-  await settle(); acts.extendedSaved = await state('Renew the domain');
+  await settle(1); acts.extendedSaved = await state('Renew the domain');
   await page.click('.fx-pend [data-undo]'); acts.undone = await state('Renew the domain');
-  await settle(); acts.undoneSaved = await state('Renew the domain');
-  await page.click(rowSel('Renew the domain') + ' .fx-days [data-days="3"]'); await page.click(rowSel('Renew the domain') + ' [data-extend]'); await settle();
+  await settle(0); acts.undoneSaved = await state('Renew the domain');
+  await page.click(rowSel('Renew the domain') + ' .fx-days [data-days="3"]'); await page.click(rowSel('Renew the domain') + ' [data-extend]'); await settle(1);
   acts.three = await state('Renew the domain');
-  await page.click('.fx-pend [data-undo]'); await settle();
+  await page.click('.fx-pend [data-undo]'); await settle(0);
   await page.click(rowSel('Pick a price') + ' > .fx-row'); await frames();
   await page.click(rowSel('Pick a price') + ' [data-dismiss]'); acts.asked = await state('Pick a price');
   acts.askFocus = await page.evaluate(() => !!document.activeElement?.hasAttribute('data-confirm'));
-  await page.click(rowSel('Pick a price') + ' [data-confirm]'); await settle(); acts.dropped = await state('Pick a price');
+  await page.click(rowSel('Pick a price') + ' [data-confirm]'); await settle(1); acts.dropped = await state('Pick a price');
   await page.click(rowSel('Send the invoice') + ' > .fx-row'); await frames();
-  await page.click(rowSel('Send the invoice') + ' [data-dismiss]'); await settle(); acts.two = await state('Send the invoice');
+  await page.click(rowSel('Send the invoice') + ' [data-dismiss]'); await settle(2); acts.two = await state('Send the invoice');
   const wide = () => page.evaluate(() => Math.max(document.body.scrollWidth - document.body.clientWidth,
     ...[...document.querySelectorAll('.fx-sheet *')].map((e) => e.getBoundingClientRect().right - innerWidth)));
   acts.overflow = await wide();
