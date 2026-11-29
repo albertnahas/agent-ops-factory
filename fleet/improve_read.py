@@ -1,34 +1,14 @@
 #!/usr/bin/env python3
 """The improver's reading, no model: what fleet/README.md says under "KPIs and the bar" and "Improver history", done by
-arithmetic. For each loop with Improver on it appends today's kpi.jsonl line from its latest Good in the ledger, and for each
+arithmetic. For each loop with Improver on it appends today's kpi.jsonl line, its KPI as the dashboard reads it, and for each
 change with no outcome whose PR closed, or merged and has `runs` valued checks since, it appends the outcome line.
 Safe to run any time: a second run the same day appends nothing. Prints a summary, or with --json the same as data."""
 import json, statistics, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, GH, clock, lines, name, opted_in, tables, when
+from fleet import C, GH, checks, clock, jsonl, kpi, name, num, opted_in, tables, when
 
-OF = 2  # attempts a loop below its Floor gets before it goes to you
 FLOOR, AFTER = 1 / 3, 6  # the improver's own Floor: a hit rate of 1 in 3, once 6 changes are read
-
-def jsonl(f):
-    out = []
-    for l in lines(f):
-        try: r = json.loads(l)
-        except (ValueError, RecursionError): continue
-        if isinstance(r, dict): out.append(r)
-    return out
-
-num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
-ahead = lambda a, b, better: a < b if better == "lower" else a > b  # strictly better
-
-def checks():
-    """Each loop's check lines, oldest first, with `at` parsed."""
-    by = {}
-    for r in jsonl(C["ledger"]):
-        if "check" in r and name(r.get("loop")) and when(r.get("date")): by.setdefault(str(r["loop"]), []).append({**r, "at": when(r["date"])})
-    for rs in by.values(): rs.sort(key=lambda r: r["at"])
-    return by
 
 def history():
     """(the line each change opened with, by id; each change with its later lines merged in, later fields winning)."""
@@ -43,24 +23,6 @@ def hit_rate(merged):
     """(hits, read): of the changes read as kept or reverted, those kept that moved their Good."""
     read = [r for r in merged.values() if r.get("outcome") in ("kept", "reverted")]
     return sum(r["outcome"] == "kept" and r.get("moved") is True for r in read), len(read)
-
-def kpi(loop, rs, first, today):
-    """Today's KPI line from the latest valued check, as of its date: met or below against its bar, measured with no bar,
-    no KPI with no value."""
-    valued = [r for r in rs if num(r.get("value"))]
-    last = valued[-1] if valued else {}
-    if not valued: return {"date": today, "loop": loop, "kpi": "no KPI"}
-    line = {"date": today, "loop": loop, "as_of": last["at"].date().isoformat(), "value": last["value"], "better": last.get("better")}
-    if not num(last.get("bar")): return {**line, "kpi": "measured"}
-    line["bar"] = last["bar"]
-    if not ahead(last["bar"], last["value"], last.get("better")): return {**line, "kpi": "met"}
-    streak = []
-    for r in reversed(valued):
-        if not num(r.get("bar")) or not ahead(r["bar"], r["value"], r.get("better")): break
-        streak.append(r)
-    since = streak[-1]["at"].date().isoformat()
-    attempts = sum(r.get("loop") == loop and str(r.get("date", "")) >= since for r in first.values())
-    return {**line, "kpi": "below", "since": since, "attempts": attempts, "of": OF, "escalated": attempts >= OF}
 
 def state(c):
     """The change's PR as {state, mergedAt}, or None when gh is missing or can't read it."""
@@ -103,7 +65,7 @@ def read():
     today, (first, merged), by = clock().date().isoformat(), history(), checks()
     done = {(r.get("date"), r.get("loop")) for r in jsonl(C["kpi"])}
     loops = [r["Loop"] for r in tables()[0] if opted_in(r)]
-    kpis = [kpi(l, by.get(l, []), first, today) for l in loops if (today, l) not in done]
+    kpis = [kpi(l, by.get(l, []), first.values(), today) for l in loops if (today, l) not in done]
     unread = [c for c in merged.values() if c.get("outcome") in (None, "pending")]
     runs = lambda v: type(v) is int and v > 1
     readable = lambda c: name(c.get("pr")) and name(c.get("loop")) and c.get("better") in ("higher", "lower") and runs(c.get("runs", 7))

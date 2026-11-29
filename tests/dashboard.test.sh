@@ -46,7 +46,8 @@ change = lambda i, loop, **k: {"id": f"c{i}", "date": f"2026-11-0{i}", "loop": l
 changes = [change(6, "shop1", outcome="closed"), change(5, "shop1", outcome="closed"), change(4, "ops-a", outcome="kept", moved=False), change(3, "shop1"), change(2, "shop1", outcome="reverted", revert_pr="https://github.com/o/r/pull/9"),
            change(1, "shop1", outcome="kept", moved=True, result="pass rate 90%")]
 kpi = {"shop1": {"improver": True, "floor": "at least 62%", "kpi": "below", "kpi_value": 50, "kpi_of": 2, "kpi_attempts": 1, "kpi_since": "2026-11-15", "kpi_escalated": False, "kpi_as_of": "2026-11-21"},
-       "ops-a": {"floor": "at most 3", "kpi": "met", "kpi_value": 2}, "lonely": {"kpi": "measured", "kpi_value": 5, "kpi_better": "higher", "kpi_as_of": "2026-11-22", "kpi_since": 7}}
+       "ops-a": {"floor": "at most 3", "kpi": "met", "kpi_value": 2}, "lonely": {"kpi": "measured", "kpi_value": 5, "kpi_better": "higher", "kpi_as_of": "2026-11-22", "kpi_since": 7},
+       "nobody": {"improver": False, "floor": "at least 2", "kpi": "below", "kpi_value": 1, "kpi_bar": 2, "kpi_since": "2026-11-20", "kpi_as_of": "2026-11-21"}}
 for r in loops["rows"]: r.update(kpi.get(r["loop"], {}))
 said = lambda **k: {"at": None, "kind": "order", "from": None, "to": None, "loop": None, "text": "Hold the price", "read_date": None,
                     "link": "https://github.com/o/r/blob/main/orders.md", "scope": "Shop", **k}
@@ -145,8 +146,9 @@ expect "the open form and its prompt fit the phone" "q clique '.form.overflow ==
 expect "with no question spec there's no builder" "q odd '.form.offered == 0'"
 expect "a loop's drawer says the improver may visit it" "q odd '.loops.read | test(\"The improver may change it\")'"
 expect "a Good with no bar shows as measured, with which way is better" "q odd '.loops.measured == \"Good: 5 · higher is better · as of 22 Nov · no Floor set\"'"
+expect "a loop below its Floor with no improver comes to you, with no attempts" "q odd '.loops.offGood == \"Good: 1 vs Floor at least 2 · below since 20 Nov · as of 21 Nov\" and .loops.offOwner == \"Needs you: no improver works on this loop. Lift it yourself, or turn the improver on in its registry row.\"'"
 expect "a loop's drawer shows its Good against its Floor and its attempts" "q odd '.loops.good == \"Good: 50 vs Floor at least 62% · below since 15 Nov · attempt 1 of 2 · as of 21 Nov\"'"
-expect "Evaluations, in the picked project, shows the fleet KPIs and lists the loops below the bar" "q odd '.evals.rows[\"Loops at or above their Floor\"] == \"0% of measured (0 of 1)\" and .evals.rows[\"Loops whose Good is measured\"] == \"33% (2 of 6)\" and .evals.rows[\"Improver hit rate\"] == \"1 of 2 read changes moved their Good\" and .evals.below == 1'"
+expect "Evaluations, in the picked project, shows the fleet KPIs and lists the loops below the bar" "q odd '.evals.rows[\"Loops at or above their Floor\"] == \"0% of measured (0 of 2)\" and .evals.rows[\"Loops whose Good is measured\"] == \"50% (3 of 6)\" and .evals.rows[\"Improver hit rate\"] == \"1 of 2 read changes moved their Good\" and .evals.below == 2'"
 expect "with no data, every evaluation says not measured, none hidden" "q clique '.evals.rows[\"Loops at or above their Floor\"] == \"not measured\" and .evals.rows[\"Replay\"] == \"not measured\" and (.evals.rows[\"Improver hit rate\"] | startswith(\"not measured\")) and .evals.below == 0'"
 expect "nothing is wider than the phone"             "q odd '.ms.overflow == 0'"
 expect "Feeds: each dated line once, no unknown sender" "q odd '.talk.rows == 3 and (.talk.unknown | not)'"

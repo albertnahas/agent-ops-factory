@@ -50,8 +50,9 @@ EOF
 {
   echo "{\"loop\":\"good\",\"date\":\"$(day 1)\",\"subtype\":\"success\",\"cost\":2,\"secs\":90}"
   echo "{\"loop\":\"good\",\"date\":\"$(day 1)\",\"check\":\"pass\",\"detail\":\"report landed\"}"
-  echo "{\"loop\":\"broken\",\"date\":\"$(day 1)\",\"check\":\"fail\",\"detail\":\"report missing\"}"
-  for v in fail fail fail pass; do echo "{\"loop\":\"flaky\",\"date\":\"$(day 1)\",\"check\":\"$v\"}"; done
+  echo "{\"loop\":\"broken\",\"date\":\"$(day 1)\",\"check\":\"fail\",\"detail\":\"report missing\",\"value\":50,\"better\":\"higher\",\"bar\":62}"
+  for v in fail fail fail pass; do echo "{\"loop\":\"flaky\",\"date\":\"$(day 1)\",\"check\":\"$v\"$([ $v = pass ] && echo ',"value":5,"better":"higher"')}"; done
+  echo "{\"loop\":\"stray\",\"date\":\"$(day 1)\",\"check\":\"pass\",\"value\":1,\"better\":\"higher\"}"
   echo "{\"loop\":\"flaky\",\"date\":\"$(day 1)\",\"subtype\":\"success\",\"secs\":NaN}"
   echo "{\"loop\":\"Poster\",\"date\":\"$(day 1)\",\"check\":\"fail\",\"detail\":\"post not on the API\"}"
   echo "{\"loop\":\"stray\",\"date\":\"$(day 1)\",\"subtype\":\"success\"}"
@@ -64,13 +65,7 @@ EOF
   echo '{"id":"c1","outcome":"kept","moved":true,"result":"pass rate 60% to 90%"}'
   printf 'not json\n{"id":"orphan"}\n'
 } > "$AGENT_OPS_DIR/improvements.jsonl"
-{
-  echo '{"date":"2026-11-15","loop":"broken","kpi":"met","value":80,"bar":62,"floor":"at least 62%"}'
-  echo '{"date":"2026-11-22","loop":"broken","kpi":"below","value":50,"bar":62,"of":2,"attempts":1,"since":"2026-11-22","escalated":false,"floor":"at least 62%"}'
-  echo '{"date":"2026-11-22","loop":"good","kpi":"no KPI"}'
-  echo '{"date":"2026-11-22","loop":"fresh","kpi":"measured","value":5,"better":"higher","as_of":"2026-11-21"}'
-  printf 'not json\n{"loop":"flaky","kpi":"great"}\n'
-} > "$AGENT_OPS_DIR/kpi.jsonl"
+echo '{"date":"2026-11-22","loop":"good","kpi":"met","value":80,"bar":62}' > "$AGENT_OPS_DIR/kpi.jsonl"  # the improver's journal: the page reads the checks, not this
 mkdir -p "$AGENT_OPS_DIR/eval" && echo '{"window":"2026-11-08 to 2026-11-22 at 09:30","floor":{"detection":0.66},"fleet":{"incidents":12,"detected":8,"detection":0.667,"median_hours":2.65,"false_share":0.542},"attention":{"per_day":3.13}}' > "$AGENT_OPS_DIR/eval/result.json"
 echo "{\"at\":\"$(date +%FT%T%z | sed 's/\(..\)$/:\1/')\",\"routines\":[$(for r in good broken flaky fresh reader-job lonely watched watchman poster; do printf '{"name":"%s","enabled":true,"cron":"0 6 * * *","next_run_at":null,"last_status":null,"last_finished_at":null},' $r; done)$(printf %s '{"name":"sleeper","enabled":false}')],\"tasks\":[]}" > "$AGENT_OPS_DIR/fleet/cloud.json"
 
@@ -93,7 +88,7 @@ expect "a duration that isn't a finite number is left out, so loops.json stays s
 expect "a long check line is cut at a word, with an ellipsis" "[ \"\$(python3 -c 'import sys; sys.path.insert(0, \"fleet\"); from fleet import clip; print(clip(\"numbers in,  every PR graded\", 20))')\" = 'numbers in, every…' ]"
 expect "read by is a comma list"            "jq -e '.rows[] | select(.loop == \"broken\") | .read_by == \"good, heartbeat\"' $L >/dev/null"
 expect "every cell is a scalar, as on claude.ai" "jq -se 'all(.[].rows[][]; type != \"array\" and type != \"object\")' $L $AGENT_OPS_DIR/fleet/waiting.json >/dev/null"
-expect "a loop's KPI is its latest kpi.jsonl line, as scalar cells" "jq -e '[.rows[] | select(.loop == \"broken\" or .loop == \"good\" or .loop == \"flaky\" or .loop == \"fresh\") | [.loop, .kpi, .kpi_value, .kpi_attempts, .kpi_of, .kpi_since, .kpi_better]] | sort == [[\"broken\", \"below\", 50, 1, 2, \"2026-11-22\", null], [\"flaky\", null, null, null, null, null, null], [\"fresh\", \"measured\", 5, null, null, null, \"higher\"], [\"good\", \"no KPI\", null, null, null, null, null]]' $L >/dev/null"
+expect "every registered loop's KPI is read from its checks at each build, as scalar cells; Improver off counts no attempts" "jq -e --arg d \"$(day 1 | cut -c1-10)\" '[.rows[] | select(.loop == \"broken\" or .loop == \"good\" or .loop == \"flaky\" or .loop == \"fresh\" or .loop == \"stray\") | [.loop, .kpi, .kpi_value, .kpi_bar, .kpi_attempts, .kpi_of, .kpi_since, .kpi_better]] | sort == [[\"broken\", \"below\", 50, 62, null, null, \$d, \"higher\"], [\"flaky\", \"measured\", 5, null, null, null, null, \"higher\"], [\"fresh\", \"no KPI\", null, null, null, null, null, null], [\"good\", \"no KPI\", null, null, null, null, null, null], [\"stray\", null, null, null, null, null, null, null]]' $L >/dev/null"
 expect "the replay eval's latest scores ride in the meta, beside the KPIs" "jq -e '[.meta[] | select(.label | startswith(\"Eval: \"))] == [{\"label\": \"Eval: Replay window\", \"value\": \"2026-11-08 to 2026-11-22 at 09:30\"}, {\"label\": \"Eval: Replay, dashboard\", \"value\": \"catches 67% of real incidents (8 of 12), floor 66% · 54% of its flags are false alarms · flags in 2.65 h (median)\"}, {\"label\": \"Eval: Messages to you\", \"value\": \"3.13 a day\"}]' $L >/dev/null"
 C=$AGENT_OPS_DIR/fleet/changes.json
 expect "the improver's history: one row a change, the last line for an id wins, newest first" "jq -e '[.rows[] | [.id, .outcome, .moved, .result]] == [[\"c2\", \"pending\", null, null], [\"c1\", \"kept\", true, \"pass rate 60% to 90%\"]]' $C >/dev/null"
