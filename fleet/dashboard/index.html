@@ -163,7 +163,13 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-box[data-kind="who"] { --fx-accent: var(--fx-c1, var(--color-fg-muted)); }
 .fx-box[data-kind="orders"] { --fx-accent: var(--fx-c0, var(--color-fg-muted)); }
 .fx-box[data-kind="mission"] { --fx-accent: var(--fx-c2, var(--color-fg-muted)); }
-.fx-mission { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fx-mission { overflow-wrap: anywhere; }
+.fx-mission > * { margin: 0; }
+.fx-mission > * + * { margin-top: 4px; }
+.fx-mission h4 { font-size: 11px; font-weight: 600; color: var(--color-fg-muted); }
+.fx-mission > * + h4 { margin-top: 10px; }
+.fx-mission ul { padding-left: 18px; }
+.fx-mission code { font-family: ui-monospace, monospace; font-size: .9em; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--color-fg) 8%, transparent); }
 .fx-mission.clamp { max-height: 4lh; overflow: hidden; mask-image: linear-gradient(#000 60%, transparent); }
 .fx-mission + .fx-btn { justify-self: start; }
 .fx-sec + .fx-btn[data-more] { justify-self: center; }
@@ -951,18 +957,27 @@ const loopOrders = (r) => {
   box.append(ul);
   return box;
 };
-/* its Mission, as its charter words it inside the mission markers, the founder's own: a few lines, then Read all */
+/* charter text as nodes, never as HTML: `## x` a subheading, `- x` a bullet, **x** strong and `x` code; the rest plain text */
+const inline = (t) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map((s) => /^\*\*.+\*\*$/.test(s) ? el('strong', '', s.slice(2, -2)) : /^`.+`$/.test(s) ? el('code', '', s.slice(1, -1)) : s);
+const prose = (text, cls) => {
+  const out = el('div', cls); let ul = null;
+  text.split('\n').filter((l) => l.trim()).forEach((l) => {
+    const h = l.match(/^#+\s+(.*)/), li = l.match(/^\s*[-*]\s+(.*)/), e = el(h ? 'h4' : li ? 'li' : 'p');
+    e.append(...inline((h || li || [, l])[1]));
+    if (li) { if (!ul) out.append(ul = el('ul')); ul.append(e); } else { ul = null; out.append(e); }
+  });
+  return out;
+};
+/* its Mission, as its charter words it inside the mission markers, the founder's own: a few lines, then Read all and Show less */
 const loopMission = (r) => {
   if (!r.mission) return null;
-  const box = section('mission', 'Mission'), p = el('p', 'fx-mission', r.mission), key = 'mission:' + r.loop;
+  const box = section('mission', 'Mission'), p = prose(r.mission, 'fx-mission clamp'), key = 'mission:' + r.loop;
   box.append(p);
-  if (FX.open.has(key)) return box;
-  p.classList.add('clamp');
   /* whether it overflows is known once the drawer is on the page */
   queueMicrotask(() => { if (p.scrollHeight <= p.clientHeight) { p.classList.remove('clamp'); return; }
-    const b = el('button', 'fx-btn', 'Read all'); b.type = 'button';
-    b.onclick = () => { FX.open.add(key); p.classList.remove('clamp'); b.remove(); p.tabIndex = -1; p.focus({preventScroll: true}); };
-    box.append(b); });
+    const b = el('button', 'fx-btn'); b.type = 'button';
+    const show = (open) => { p.classList.toggle('clamp', !open); b.textContent = open ? 'Show less' : 'Read all'; b.setAttribute('aria-expanded', String(open)); FX.open[open ? 'add' : 'delete'](key); };
+    b.onclick = () => show(!FX.open.has(key)); show(FX.open.has(key)); box.append(b); });
   return box;
 };
 /* the newest 5, oldest on top as in a chat, and Show more above them opens the rest in place, still open after a redraw */

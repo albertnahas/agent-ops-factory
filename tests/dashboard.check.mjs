@@ -232,6 +232,9 @@ if (talk.names) {
 const sheet = async (id) => { await page.evaluate((id) => openSheet({kind: 'loop', id}), id); await frames();
   const s = await page.evaluate(() => ({sections: [...document.querySelectorAll('.fx-sheet .fx-sec')].map((b) => b.textContent),
     mission: document.querySelector('.fx-sheet .fx-mission')?.textContent ?? null, clamped: !!document.querySelector('.fx-sheet .fx-mission.clamp'),
+    button: document.querySelector('.fx-sheet [data-kind="mission"] .fx-btn')?.textContent ?? null,
+    md: ((m, t) => m && {heads: t(m, 'h4'), items: t(m, 'li'), strong: t(m, 'strong'), code: t(m, 'code'), marks: /\*\*|`|^#|\n-/.test(m.textContent)})(
+      document.querySelector('.fx-sheet .fx-mission'), (m, s) => [...m.querySelectorAll(s)].map((e) => e.textContent)),
     bubbles: document.querySelectorAll('.fx-sheet .fx-bubble').length, more: document.querySelector('.fx-sheet [data-more]')?.textContent ?? null}));
   return s; };
 const drawerOf = await page.evaluate(() => { const rows = dash.data('loops').data.filter(registered), said = (r) => talkOf(r.loop).filter((e) => e.at).length;
@@ -246,10 +249,19 @@ if (drawerOf.mission) {
   chat.scroll = [];
   for (let i = 0; i < 3; i++) { await page.evaluate(() => dash.draw('sheet')); await frames(); chat.scroll.push(await page.evaluate(() => document.querySelector('.fx-sheet').scrollTop)); }
   await page.setViewportSize(size); await frames();
-  await page.click('.fx-sheet [data-kind="mission"] .fx-btn'); await frames();
-  chat.missionOpen = await page.evaluate(() => ({clamped: !!document.querySelector('.fx-sheet .fx-mission.clamp'), button: !!document.querySelector('.fx-sheet [data-kind="mission"] .fx-btn')}));
+  const cut = () => page.evaluate(() => ({clamped: !!document.querySelector('.fx-sheet .fx-mission.clamp'), button: document.querySelector('.fx-sheet [data-kind="mission"] .fx-btn')?.textContent ?? null}));
+  await page.click('.fx-sheet [data-kind="mission"] .fx-btn'); await frames(); chat.missionOpen = await cut();
   await page.evaluate(() => dash.draw('sheet')); await frames();
   chat.missionKept = await page.evaluate(() => !document.querySelector('.fx-sheet .fx-mission.clamp'));
+  await page.click('.fx-sheet [data-kind="mission"] .fx-btn'); await frames(); chat.missionLess = await cut();
+  await close();
+}
+/* a Mission with HTML in it shows it as text: no element but its own paragraph and strong */
+const literal = await page.evaluate(() => dash.data('loops').data.find((r) => registered(r) && /</.test(r.mission || ''))?.loop);
+if (literal) {
+  await page.evaluate((id) => openSheet({kind: 'loop', id}), literal); await frames();
+  chat.literal = await page.evaluate(() => ({text: document.querySelector('.fx-sheet .fx-mission').textContent,
+    tags: [...document.querySelectorAll('.fx-sheet .fx-mission *')].map((e) => e.tagName), pwned: !!window.pwned}));
   await close();
 }
 if (drawerOf.none) { chat.none = await sheet(drawerOf.none); await close(); }
