@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """The improver's reading, no model: what fleet/README.md says under "KPIs and the bar" and "Improver history", done by
 arithmetic. For each loop with Improver on it appends today's kpi.jsonl line, its KPI as the dashboard reads it, and for each
-change with no outcome whose PR closed, or merged and has `runs` valued checks since, it appends the outcome line.
+change with no outcome whose PR closed, or merged and has `runs` checks since, it appends the outcome line.
 Safe to run any time: a second run the same day appends nothing. Prints a summary, or with --json the same as data."""
-import json, statistics, subprocess, sys
+import json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, GH, checks, clock, goal, jsonl, kpi, memo_checkouts, name, num, opted_in, tables, when
+from fleet import C, GH, ahead, checks, clock, goal, jsonl, kpi, memo_checkouts, name, num, opted_in, tables, when
 
 FLOOR, AFTER = 1 / 3, 6  # the improver's own Floor: a hit rate of 1 in 3, once 6 changes are read
+BEFORE = 7  # the checks and Goods before a change that it is read against
 
 def history():
     """(the line each change opened with, by id; each change with its later lines merged in, later fields winning)."""
@@ -37,29 +38,36 @@ def goods(rs):
     if totals: return "gains per check in total", [(b["at"], (b["total"] - a["total"]) / (j - i)) for (i, a), (j, b) in zip(totals, totals[1:])]
     return "values", [(r["at"], r["value"]) for r in rs if num(r.get("value"))]
 
+def readable(c):
+    """A change names what its read needs: its PR and loop, the failure it targets, which way its Good is better, and a
+    window of 1 to 3 runs."""
+    return bool(name(c.get("pr")) and name(c.get("loop")) and name(c.get("targets")) and c.get("better") in ("higher", "lower")
+                and type(c.get("runs")) is int and 1 <= c["runs"] <= 3)
+
 def outcome(c, pr, rs):
-    """The outcome line for a change whose PR closed, or merged with `runs` valued checks after it, against the `runs`
-    valued checks before its date: kept when the mean after beats the mean before by more than two standard errors and
-    the pass rate over the span after is no lower than over the span before. None while it can't be read yet;
-    "unreadable" when too few checks came before it."""
+    """The outcome line for a change whose PR closed, or merged with `runs` checks after it: kept when no failed check
+    after it names its target, checks passed at least as often as over the BEFORE checks before its date, and no Good
+    after it is worse than the worst of the BEFORE Goods before. None while it can't be read yet."""
     if pr["state"] == "CLOSED": return {"id": c["id"], "outcome": "closed", "moved": False, "result": "closed without merging"}
     if pr["state"] != "MERGED": return None
-    runs, merged_at, opened, (what, good) = c.get("runs", 7), when(pr["mergedAt"]), when(str(c.get("date"))), goods(rs)
-    after = [g for g in good if g[0] > merged_at][:runs]
+    runs, merged_at, opened, target = c["runs"], when(pr["mergedAt"]), when(str(c.get("date"))), str(c["targets"])
+    after = [r for r in rs if r["at"] > merged_at][:runs]
     if len(after) < runs: return None
-    base = [g for g in good if opened and g[0] < opened][-runs:]
-    if len(base) < runs: return "unreadable"
-    vs = lambda w: [v for _, v in w]
-    rate = lambda span: sum(r["check"] == "pass" for r in span) / len(span)
-    baseline, mean = statistics.mean(vs(base)), statistics.mean(vs(after))
-    margin = 2 * (statistics.variance(vs(base)) / runs + statistics.variance(vs(after)) / runs) ** 0.5
-    now, was = rate([r for r in rs if merged_at < r["at"] <= after[-1][0]]), rate([r for r in rs if base[0][0] <= r["at"] < opened])
-    moved = (mean - baseline if c["better"] == "higher" else baseline - mean) > margin and now >= was
-    return {"id": c["id"], "outcome": "kept" if moved else "reverted", "moved": moved, "baseline": baseline, "after": mean,
-            "margin": margin, "pass_rate_before": was,
-            "result": f"mean {mean:.4g} vs baseline {baseline:.4g} ({c['better']} is better; it must move past a margin of {margin:.4g}) "
-                      f"over {runs} {what}; "
-                      f"checks passed {now:.0%} vs {was:.0%} before"}
+    before = [r for r in rs if opened and r["at"] < opened][-BEFORE:]
+    rate = lambda span: sum(r["check"] == "pass" for r in span) / len(span) if span else None
+    worst = lambda w: (min if c["better"] == "higher" else max)(v for _, v in w) if w else None
+    now, was = rate(after), rate(before)
+    seen = sum(r["check"] != "pass" and target.lower() in str(r.get("detail") or "").lower() for r in after)
+    _, good = goods(rs)
+    baseline, low = worst([g for g in good if opened and g[0] < opened][-BEFORE:]), worst([g for g in good if merged_at < g[0] <= after[-1]["at"]])
+    worse = None not in (baseline, low) and ahead(baseline, low, c["better"])
+    kept = not seen and (was is None or now >= was) and not worse
+    span = f"{runs} run" + "s" * (runs > 1)
+    said = [f"the failure '{target}' " + (f"came back in {seen} of {span}" if seen else f"is gone over {span}"),
+            f"checks passed {now:.0%} vs " + ("no checks before" if was is None else f"{was:.0%} before")]
+    if None not in (baseline, low): said.append(f"Good fell to {low:.4g}, worse than {baseline:.4g}" if worse else f"Good no worse than {baseline:.4g}")
+    return {"id": c["id"], "outcome": "kept" if kept else "reverted", "moved": kept, "pass_rate_before": was, "pass_rate_after": now,
+            "baseline": baseline, "after": low, "result": "; ".join(said)}
 
 def read():
     today, (first, merged), by = clock().date().isoformat(), history(), checks()
@@ -67,14 +75,11 @@ def read():
     roots, loops = memo_checkouts(), [r for r in tables()[0] if opted_in(r) and (today, r["Loop"]) not in done]
     kpis = [kpi(r["Loop"], by.get(r["Loop"], []), first.values(), today, True, g["floor"], g["target"]) for r in loops for g in [goal(r, roots)]]
     unread = [c for c in merged.values() if c.get("outcome") in (None, "pending")]
-    runs = lambda v: type(v) is int and v > 1
-    readable = lambda c: name(c.get("pr")) and name(c.get("loop")) and c.get("better") in ("higher", "lower") and runs(c.get("runs", 7))
     outcomes, unreachable, unreadable = [], [], [c["id"] for c in unread if not readable(c)]
     for c in (c for c in unread if readable(c)):
         pr = state(c)
         o = pr and outcome(c, pr, by.get(str(c["loop"]), []))
         if not pr: unreachable.append(c["id"])
-        elif o == "unreadable": unreadable.append(c["id"])
         elif o: outcomes.append(o)
     for f, new in ((C["kpi"], kpis), (C["improvements"], outcomes)):
         with open(f, "a") as out: out.writelines(json.dumps({k: v for k, v in r.items() if v is not None}) + "\n" for r in new)
@@ -82,7 +87,8 @@ def read():
     hits, n = hit_rate(merged)
     return {"date": today, "kpi": kpis, "outcomes": outcomes,
             "reverts_owed": [c["id"] for c in merged.values() if c.get("outcome") == "reverted" and not c.get("revert_pr")],
-            "open": [c["id"] for c in unread if c["id"] not in unreadable and c["id"] not in {o["id"] for o in outcomes}],
+            "open": [{k: c.get(k) for k in ("id", "loop", "change", "targets", "read_date")} for c in unread
+                     if c["id"] not in unreadable and c["id"] not in {o["id"] for o in outcomes}],
             "unreadable": unreadable, "unreachable": unreachable,
             "hit_rate": {"hits": hits, "read": n, "stopped": n >= AFTER and hits / n < FLOOR}}
 
@@ -92,7 +98,7 @@ if __name__ == "__main__":
     for k in r["kpi"]: print(f"kpi {k['loop']}: {k['kpi']}" + (f" ({k['value']} vs {k['bar']})" if "bar" in k else ""))
     for o in r["outcomes"]: print(f"change {o['id']}: {o['outcome']}, {o['result']}")
     h = r["hit_rate"]
-    if r["unreadable"]: print(f"never read (a field is missing, or too few checks before it): {', '.join(r['unreadable'])}")
+    if r["unreadable"]: print(f"never read (a field is missing, or runs isn't 1, 2 or 3): {', '.join(r['unreadable'])}")
     if r["unreachable"]: print(f"gh couldn't read the PR, so not read today: {', '.join(r['unreachable'])}")
     print(f"open changes: {len(r['open'])} · reverts owed: {', '.join(r['reverts_owed']) or 'none'} · hit rate: {h['hits']} of {h['read']}"
           + (" · stopped: below 1 in 3" if h["stopped"] else ""))

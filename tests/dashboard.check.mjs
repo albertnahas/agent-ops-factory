@@ -327,12 +327,13 @@ const drawer = async (name) => {
   if (!await row.count()) return null;
   await row.first().click(); await frames();
   const out = {p: await sheetText(), changes: await page.evaluate(() => document.querySelectorAll('.fx-sheet .fx-changes li').length),
+    groups: await page.evaluate(() => [...document.querySelectorAll('.fx-sheet .fx-changes')].map((ul) => ul.previousElementSibling?.textContent)),
     title: await page.evaluate(() => ({h2: document.querySelector('.fx-sheet h2')?.textContent, at: document.querySelector('.fx-sheet h2 .fx-id')?.textContent ?? null}))};
   if (process.env.SHOTS && name === 'shop1') await page.screenshot({path: process.env.SHOTS + '/loop-changes.png'});
   await close(); return out;
 };
 const shop1 = await drawer('shop1'), lonely = await drawer('lonely');
-if (shop1) { loops.changes = shop1.changes; loops.good = shop1.p.find((s) => s.startsWith('Good: ')); loops.read = shop1.p.find((s) => s.includes('may change it')); }
+if (shop1) { loops.changes = shop1.changes; loops.groups = shop1.groups; loops.good = shop1.p.find((s) => s.startsWith('Good: ')); loops.read = shop1.p.find((s) => s.includes('may change it')); }
 if (lonely) loops.measured = lonely.p.find((s) => s.startsWith('Good: '));
 const nobody = await drawer('nobody');
 const opsA = await drawer('ops-a');
@@ -351,7 +352,7 @@ if (process.env.SHOTS) await page.locator('#evals').screenshot({path: process.en
 const improver = {scope, hidden: await page.locator('#improver').isHidden(), rows: await page.locator('#improver .fx-row').count(), rate: await page.textContent('[data-draw="improver-rate"]')};
 if (improver.rows) {
   await page.locator('#improver .fx-row').first().click(); await frames();
-  improver.detail = await page.evaluate(() => /Why: .*Read on: /s.test(document.querySelector('#improver .fx-more:not([hidden])')?.textContent || ''));
+  improver.detail = await page.evaluate(() => /Why: .*Target: lacks: Published.*Window: 1 run.*Read on: /s.test(document.querySelector('#improver .fx-more:not([hidden])')?.textContent || ''));
   if (process.env.SHOTS) await page.locator('#improver').screenshot({path: process.env.SHOTS + '/improver.png'});
 }
 ms.overflow = await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth);
