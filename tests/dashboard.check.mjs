@@ -103,6 +103,40 @@ if (acts.offered) {
   await close();
 }
 
+
+/* renaming a loop and shuffling its face, with the test store: the editor opens on the name with the face drawn big;
+   Shuffle draws another; a name another loop has says so and saves nothing; Save shows the new name and @handle at once,
+   in the drawer and the list, as one loop action, and stays out of the queue's waiting line; Undo takes it back. A viewer
+   who can't write gets no editor */
+const look = {};
+if (acts.offered) {
+  await page.locator('#factory-graph .fx-lrow[data-loop="ops-a"]').first().click(); await frames();
+  if (await page.evaluate(() => FLEET.store.readonly)) look.readonly = await page.locator('.fx-sheet [data-edit-look]').count();
+  else {
+    const svg = () => page.evaluate(() => document.querySelector('.fx-look-face svg')?.innerHTML ?? null);
+    const named = () => page.evaluate(() => ({h2: document.querySelector('.fx-sheet h2')?.textContent, at: document.querySelector('.fx-sheet h2 .fx-id')?.textContent ?? null,
+      row: document.querySelector('#factory-graph .fx-lrow[data-loop="ops-a"] bdi')?.textContent, store: Object.values(FLEET.store.actions).filter((a) => a.action === 'loop'),
+      lines: [...document.querySelectorAll('.fx-sheet [data-kind="look"] p')].map((p) => p.textContent), queue: [...document.querySelectorAll('.fx-pend li')].map((li) => li.textContent)}));
+    await page.click('.fx-sheet [data-edit-look]'); await frames();
+    if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/rename-editor.png'});
+    look.before = await svg(); look.focus = await page.evaluate(() => document.activeElement?.dataset.look ?? null);
+    await page.click('.fx-sheet [data-shuffle]'); look.after = await svg();
+    if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/rename-shuffled.png'});
+    await page.fill('.fx-sheet [data-look="name"]', 'shop1'); await page.click('.fx-sheet [data-save]'); await frames();
+    look.clash = await page.evaluate(() => ({err: document.querySelector('.fx-look p.warn')?.textContent ?? null, saved: Object.values(FLEET.store.actions).filter((a) => a.action === 'loop').length}));
+    await page.fill('.fx-sheet [data-look="name"]', 'Night owl'); await page.fill('.fx-sheet [data-look="handle"]', '@Owl'); await page.click('.fx-sheet [data-save]'); await frames();
+    look.at = await named();
+    await page.waitForFunction(() => dash.data('actions').data.some((a) => a.action === 'loop'), null, {timeout: 10000}).catch(() => {});
+    look.saved = await named();
+    look.overflow = await page.evaluate(() => Math.max(document.body.scrollWidth - document.body.clientWidth, ...[...document.querySelectorAll('.fx-sheet *')].map((e) => e.getBoundingClientRect().right - innerWidth)));
+    if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/rename-saved.png'});
+    await page.click('.fx-sheet [data-kind="look"] [data-undo]');
+    await page.waitForFunction(() => !dash.data('actions').data.some((a) => a.action === 'loop'), null, {timeout: 10000}).catch(() => {});
+    look.undone = await named();
+  }
+  await close();
+}
+
 /* the loop form, from New loop: its fields in order, then a prompt from filling every field one way (text "v-<id>", a
    longtext "a" and "b" on two lines, a repeat "x" and "y", each choice's first option, numbers left at their default) */
 const fill = () => page.evaluate(() => {
@@ -321,4 +355,4 @@ if (improver.rows) {
 }
 ms.overflow = await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth);
 await browser.close();
-console.log(JSON.stringify({every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, evals, waiting, acts}));
+console.log(JSON.stringify({every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, evals, waiting, acts, look}));

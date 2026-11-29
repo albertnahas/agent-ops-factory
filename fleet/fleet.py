@@ -665,10 +665,11 @@ def discovered(jobs, routines, tasks, led, week):
                 for k, j in mine.items() if j["daemon"]]
     return loops, services
 
-def tables():
-    """The registry's Registry, Services and Break-glass rows, and what's wrong with the rows left out. A loop's name is
-    letters, digits, _ . and -, and not you, nobody or adhoc, so it is a file name, a ledger key and a graph node as written."""
-    md = "\n".join(lines(C["registry"]))
+def tables(md=None):
+    """The registry's Registry, Services and Break-glass rows (from `md`, else the registry file), and what's wrong with the
+    rows left out. A loop's name is letters, digits, _ . and -, and not you, nobody or adhoc, so it is a file name, a
+    ledger key and a graph node as written."""
+    md = "\n".join(lines(C["registry"])) if md is None else md
     (registry, b1), (services, b2), (glass, b3) = (table(md, "Registry", "Loop"), table(md, "Services", "Service"),
                                                    table(md, "Break-glass"))
     ok = lambda n: re.fullmatch(r"[A-Za-z0-9_.-]+", n) and n.lower() not in ("you", "nobody", "adhoc")
@@ -679,6 +680,9 @@ def tables():
 opted_in = lambda reg: reg.get("Improver", "").lower() == "on"  # the improver may visit this loop
 
 KITS = ("chief", "manager", "support", "scout", "medic", "writer", "builder", "analyst")  # the avatars dashboard/index.html draws
+AVATAR = re.compile(rf"(?:({'|'.join(KITS)})(?: ([1-9][0-9]{{0,2}}))?)?")  # a kit and a look, 1 to 999, both optional
+NAME = re.compile(r"(?:[A-Za-z0-9][A-Za-z0-9 ._'-]{0,31})?")  # a loop's name for people: one short line, no | or markup
+short_name = lambda loop: re.sub(r"^(?:[\w-]+\.)+(?=[^.]+$)", "", loop)  # its Loop less any reverse-domain prefix, as the page shows it
 
 FAN_IN = 5  # more loops than this naming you in Read by is a fan-in warning, which --check prints but doesn't fail on
 
@@ -697,15 +701,24 @@ def links(registry, services, glass, bad=(), health=False):
     named = [(r["Loop"], r["Job"]) for r in registry] + [(r["Service"], r["Job"]) for r in services]
     alias = {k: n for n, j in named for k in (j, j.partition(":")[2]) if k} | {n: n for n, _ in named}
     cell = lambda r, k: r.get(k, "").strip()
-    # Handle: the loop's one-word name in messages and other tools, an alias for its Loop. Avatar: a kit the dashboard draws
+    # Handle: the loop's one-word name in messages and other tools, an alias for its Loop. Name: what people call it, its
+    # Loop less any prefix when blank. Avatar: a kit the dashboard draws and a look, the number that varies its colours
     taken, faces, said = {k.lower() for k in alias} | {"you", "nobody", "adhoc"}, {}, []
+    shown = {}  # each name people see, casefolded, and the first loop that shows it
+    for r in registry: shown.setdefault(short_name(r["Loop"]).casefold(), r["Loop"])
     for r in registry:
-        h, kit, own = cell(r, "Handle").lower(), cell(r, "Avatar").lower(), {r["Loop"].lower(), r["Job"].lower(), r["Job"].partition(":")[2].lower()}
+        h, kit, own = cell(r, "Handle").lower(), AVATAR.fullmatch(cell(r, "Avatar").lower()), {r["Loop"].lower(), r["Job"].lower(), r["Job"].partition(":")[2].lower()}
         why = h and (not re.fullmatch(r"[a-z][a-z0-9-]{1,23}", h) and "a handle is one lowercase word of letters, digits and -"
                      or h in taken - own and "its handle is already a loop's, service's, job's or another handle's name")
-        said += [f"{r['Loop']}: {why}"] * bool(why) + [f"{r['Loop']}: avatar {kit} is none of {', '.join(KITS)}"] * (kit not in ("", *KITS))
+        name = cell(r, "Name")
+        bad_name = name and (not NAME.fullmatch(name) and "a name is up to 32 letters, digits, spaces and . _ ' -"
+                             or shown.get(name.casefold(), r["Loop"]) != r["Loop"] and "its name is already another loop's")
+        said += [f"{r['Loop']}: {why}"] * bool(why) + [f"{r['Loop']}: {bad_name}"] * bool(bad_name) \
+            + [f"{r['Loop']}: avatar {cell(r, 'Avatar')} is none of {', '.join(KITS)}, with a look from 1 to 999 or none"] * (not kit)
         if h and not why: taken.add(h); alias[h] = r["Loop"]
-        faces[r["Loop"]] = {"handle": h if h and not why else None, "avatar": kit if kit in KITS else None}
+        if name and not bad_name: shown[name.casefold()] = r["Loop"]
+        faces[r["Loop"]] = {"handle": h if h and not why else None, "name": name if name and not bad_name else None,
+                            "avatar": kit and kit[1] or None, "look": int(kit[2]) if kit and kit[2] else None}
     resolve = lambda c: "you" if c.lower() == "you" else alias.get(c, alias.get(c.lower(), c))
     reasons = {resolve(cell(g, "Who")): cell(g, "Why") for g in glass if cell(g, "Who")}
     roles = {r["Loop"]: {"master": "chief"}.get(v := cell(r, "Role").lower(), v) or None for r in registry}  # master: its old name
@@ -943,7 +956,7 @@ def build():
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
             "next_due", "next_runs", "took", "pass_rate", "checks", "cost", "history", "read_by", "supervisor", "supervisor_issue",
-            "role", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "avatar",
+            "role", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "floor", "target", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
 
@@ -1134,7 +1147,7 @@ def queue_cells(line):
     return f if len(f) == 7 else []
 
 # What the dashboard can do to a queue line you own, which it names by the sha256 of the line as written
-ACTS, APPLY_CAP = ("dismiss", "extend"), 20
+ACTS, APPLY_CAP = ("dismiss", "extend"), 20  # and "loop", which renames a loop or changes its face (action_ok)
 line_key = lambda line: hashlib.sha256(line.strip().encode()).hexdigest()
 
 def waiting(now, of, issues=()):
@@ -1172,25 +1185,69 @@ def waiting(now, of, issues=()):
                     **dict(zip(("project", "scope"), of(i.get("repo"))))} for i in items),
                   key=lambda i: (i["due"] or "9999", i["kind"]))
 
-# --- apply: the dashboard's actions on the queue
+# --- apply: the dashboard's actions on the queue and the registry
+
+def check(md=None):
+    """What `--check` fails on, for the registry file or the text `md`, and its warnings."""
+    registry, services, glass, bad = tables(md)
+    loops, _, loose, warn = links(registry, services, glass, bad)
+    issues = [f"{loop}: {i}" for loop, l in loops.items() for i in (l["supervisor_issue"], l["escalation_issue"]) if i] + loose \
+             or ([] if registry else [f"no Registry rows in {C['registry']}"])
+    return issues, warn
+
+def recast(text, loop, values, rename=None):
+    """The registry text with the Registry row whose Loop is `loop` set to `values` ({column: cell}), adding a column the
+    table lacks at its end, and, with `rename` (old, new), each Read by, Supervisor, Escalates to and break-glass Who that
+    names the old handle naming the new one. None when no row is that loop. Rows it touches are written out again, | in a
+    cell as \\|; the rest stay as written."""
+    out, hit = text.split("\n"), []
+    def edit(heading, fn, add=()):
+        at = next((i for i, l in enumerate(out) if f"## {heading}" in l), None)  # as table() finds it
+        start = next((i for i in range(at + 1, len(out)) if out[i].startswith("|")), None) if at is not None else None
+        if start is None: return
+        end = start
+        while end < len(out) and out[end].startswith("|"): end += 1  # the first table under the heading, every row of it
+        if end - start < 2: return
+        head = cells(out[start])
+        for col in add:
+            if col not in head: head.append(col); out[start + 1] = out[start + 1].rstrip() + "---|"; out[start] = "| " + " | ".join(head) + " |"
+        for i in range(start + 2, end):
+            c = cells(out[i]); c += [""] * (len(head) - len(c)); r = dict(zip(head, c)); new = fn(dict(r))
+            if new != r: out[i] = "| " + " | ".join(new[h].replace("|", "\\|") for h in head) + " |"
+    same = lambda x: rename[1] if rename and x.strip().lower() == rename[0] else x.strip()
+    refs = lambda r, cols: {**r, **{c: ", ".join(map(same, r[c].split(","))) for c in cols if r.get(c)}}
+    def row(r):
+        if r.get("Loop") == loop: r.update(values); hit.append(1)
+        return refs(r, ("Read by", "Checked by", "Supervisor", "Escalates to"))
+    edit("Registry", row, values)
+    if rename: edit("Break-glass", lambda r: refs(r, ("Who",)))
+    return "\n".join(out) if hit else None
 
 def action_ok(a):
-    """An action row as the page writes it: these fields and no others, each of its kind."""
+    """An action row as the page writes it: these fields and no others, each of its kind. A loop action's key is the Loop
+    it renames; its name, handle and avatar are what the row should read, a blank one clearing its cell."""
+    if isinstance(a, dict) and a.get("action") == "loop":
+        return set(a) == {"id", "key", "action", "at", "name", "handle", "avatar"} and all(isinstance(v, str) for v in a.values()) \
+            and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", a["key"]) and when(a["at"]) and NAME.fullmatch(a["name"])
+                     and re.fullmatch(r"(?:[a-z][a-z0-9-]{1,23})?", a["handle"]) and AVATAR.fullmatch(a["avatar"]))
     if not isinstance(a, dict) or set(a) != {"id", "key", "action", "at"} | ({"to"} if a.get("action") == "extend" else set()): return False
     if not all(isinstance(v, str) for v in a.values()) or a["action"] not in ACTS or not re.fullmatch(r"[0-9a-f]{64}", a["key"]) or not when(a["at"]): return False
     try: return a["action"] == "dismiss" or bool(re.fullmatch(r"\d{4}-\d\d-\d\d", a["to"]) and dt.date.fromisoformat(a["to"]))
     except ValueError: return False
 
 def apply(actions):
-    """The dashboard's actions on the queue file, oldest first and at most APPLY_CAP a run: each names a line you own by its
-    key, the sha256 of the line. Extend rewrites the line's due cell; dismiss moves it to DONE.md beside it as dropped, which
-    the chief's counts skip. A key no line has is stale, never matched loosely. Inside the queue repo's ops-git lock: pull,
-    apply, commit the two files, push. Returns {id: {status, at}}, with key, action and to for a well-formed action, or
-    None when the repo couldn't be brought up to date, so nothing is applied."""
+    """The dashboard's actions, oldest first and at most APPLY_CAP a run. A queue action names a line you own by its key,
+    the sha256 of the line: extend rewrites the line's due cell; dismiss moves it to DONE.md beside it as dropped, which
+    the chief's counts skip. A key no line has is stale, never matched loosely. A loop action names a registry row by its
+    Loop and sets its Name, Handle and Avatar, carrying a new handle into the cells that named the old one; one that would
+    give `--check` an issue it hasn't now is invalid, and the row stays as it was. Inside the ops-git lock of the repo that
+    holds the queue (else the registry): pull, apply, commit the files, push. Returns {id: {status, at}}, with key, action
+    and the values for a well-formed action, or None when the repo couldn't be brought up to date, so nothing is applied."""
     q = C["waiting"].get("queue")
     todo = sorted((a for a in actions if isinstance(a, dict) and isinstance(a.get("id"), str)), key=lambda a: (str(a.get("at")), a["id"]))[:APPLY_CAP]
-    if not todo or not q: return {}
-    path = Path(q["path"]).expanduser(); done = Path(q.get("done", path.parent / "DONE.md")).expanduser()
+    if not todo: return {}
+    reg = Path(C["registry"]).expanduser()
+    path = Path(q["path"]).expanduser() if q else reg; done = Path(q.get("done", path.parent / "DONE.md")).expanduser() if q else None
     git = lambda *a: subprocess.run(["git", "-C", str(path.parent), *a], capture_output=True, text=True)
     top = git("rev-parse", "--show-toplevel").stdout.strip()
     synced = bool(top and git("remote").stdout.strip())
@@ -1208,10 +1265,24 @@ def apply(actions):
         if git("ls-files", "-u").stdout:  # pulled, but local edits clash with it: put the tree back as it was, as the heartbeat does
             git("reset", "-q", "--hard", head); git("stash", "pop", "-q")
             return print("apply: local edits to the queue repo clash with the remote, left as they were", file=sys.stderr)
-    text = path.read_bytes().decode("utf-8").split("\n")  # strict: a file that doesn't decode is never rewritten
-    stamp, out, gone = clock().astimezone().isoformat(), {}, []
+    # the registry is changed only inside the repo the lock and the pull cover
+    here = not synced or reg.resolve().is_relative_to(Path(top).resolve())
+    if not here and any(isinstance(a, dict) and a.get("action") == "loop" for a in todo):
+        print(f"apply: the registry is outside {top}, so loop actions are left invalid", file=sys.stderr)
+    text = path.read_bytes().decode("utf-8").split("\n") if q else []  # strict: a file that doesn't decode is never rewritten
+    md = reg.read_bytes().decode("utf-8") if reg.exists() else None
+    stamp, out, gone, renamed = clock().astimezone().isoformat(), {}, [], False
     for a in todo:
-        if not action_ok(a): out[a["id"]] = {"status": "invalid", "at": stamp}; continue
+        if not action_ok(a) or a["action"] == "loop" and not (here and md is not None): out[a["id"]] = {"status": "invalid", "at": stamp}; continue
+        if a["action"] == "loop":
+            row = next((r for r in tables(md)[0] if r["Loop"] == a["key"]), None)
+            old = (row or {}).get("Handle", "").strip().lower()
+            new = row and recast(md, a["key"], {"Name": a["name"], "Handle": a["handle"], "Avatar": a["avatar"]},
+                                 (old, a["handle"] or a["key"]) if old and old != a["handle"] else None)
+            status = "stale" if new is None else "invalid" if set(check(new)[0]) - set(check(md)[0]) else "applied"
+            out[a["id"]] = {"status": status, "at": stamp, **{k: a[k] for k in ("key", "action", "name", "handle", "avatar")}}
+            if status == "applied": md, renamed = new, True
+            continue
         n = next((i for i, line in enumerate(text) if line_key(line) == a["key"] and (f := queue_cells(line))
                   and f[3].lower() == q["owner"].lower()), None)
         out[a["id"]] = {"status": "stale" if n is None else "applied", "at": stamp, **{k: a.get(k) for k in ("key", "action", "to")}}
@@ -1222,12 +1293,13 @@ def apply(actions):
             f = [c.replace("|", "/") for c in queue_cells(text.pop(n))]
             gone.append(f"{clock():%Y-%m-%d} | {f[1]} | {f[2]} | dropped by the founder from the dashboard")
     if any(r["status"] == "applied" for r in out.values()):
-        path.write_bytes("\n".join(text).encode())
+        if renamed: reg.write_bytes(md.encode())
+        if any(r["status"] == "applied" and r.get("action") != "loop" for r in out.values()): path.write_bytes("\n".join(text).encode())
         if gone:
             old = done.read_text() if done.exists() else "# Done log\ndate | kind | item | outcome\n"
             done.write_text(old + ("" if old.endswith("\n") or not old else "\n") + "\n".join(gone) + "\n")
         if synced:
-            files = [str(f.resolve()) for f in (path, done) if f.exists()]
+            files = [str(f.resolve()) for f in (path, done, renamed and reg) if f and f.exists()]
             n = sum(r["status"] == "applied" for r in out.values())
             if git("add", "--", *files).returncode or git("commit", "-qm", f"fleet: {n} action{'s' * (n != 1)} from the dashboard", "--", *files).returncode \
                     or git("push", "-q").returncode:
@@ -1283,10 +1355,7 @@ if __name__ == "__main__":
         if res is not None: print(json.dumps(res, indent=1))
         sys.exit(res is None)
     if sys.argv[1:] == ["--check"]:  # registry only, for an outcome check: every "loop: issue" on one line, exit 1 if any;
-        registry, services, glass, bad = tables()  # then each warning on its own line, which doesn't fail
-        loops, _, loose, warn = links(registry, services, glass, bad)
-        issues = [f"{loop}: {i}" for loop, l in loops.items() for i in (l["supervisor_issue"], l["escalation_issue"]) if i] + loose \
-                 or ([] if registry else [f"no Registry rows in {C['registry']}"])
+        issues, warn = check()  # then each warning on its own line, which doesn't fail
         if issues: print("; ".join(issues))
         for w in warn: print(f"warning: {w}")
         sys.exit(bool(issues))
