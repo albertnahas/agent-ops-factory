@@ -417,14 +417,14 @@ def job_links(j):
 
 def goal(reg, roots):
     """A registry loop's charter and its text, its Orders (the first `orders/<name>.md` its charter names that is beside it),
-    the Floor its Mission keeps inside `mission` markers and the Target of its Orders, each with its whole line."""
+    its Mission (the text inside `mission` markers), the Floor that Mission keeps and the Target of its Orders, each with its whole line."""
     charter = locate(reg.get("Charter"), reg.get("Project", ""), roots)
     text = read(charter) if charter else ""
     orders = next((f for f in (charter.parent / "orders" / n for n in re.findall(r"orders/([\w.-]+\.md)", text)) if exists(f)), None)
     kept = "".join(re.findall(r"<!-- mission -->(.*?)<!-- /mission -->", text, re.S))
     floor = re.search(r"^[-*\s]*\*\*Floor:\*\*\s*(.+?)\s*$", kept, re.M)
     target = orders and re.search(r"^[-*\s]*\**Target(?::\**|\**:)\s*(.+?)\s*$", read(orders), re.M | re.I)
-    return {"charter_file": charter, "text": text, "orders_file": orders,
+    return {"charter_file": charter, "text": text, "orders_file": orders, "mission": kept.strip() or None,
             "floor": floor.group(1) if floor else None, "target": target.group(1) if target else None,
             "floor_line": floor.group(0).strip() if floor else None, "target_line": target.group(0).strip() if target else None}
 
@@ -435,11 +435,11 @@ def memo_checkouts():
 def definitions(reg, kind, ref, item, roots):
     """A registry loop's charter, its Orders (the first `orders/<name>.md` its charter names that is beside it), its prompt (a
     routine's claude.ai page, a desktop task's SKILL.md), its latest report, whether the charter says `status: paused`, the
-    Floor its Mission keeps inside `mission` markers, and the Target line of its Orders."""
+    Mission it keeps inside `mission` markers and that Mission's Floor, and the Target line of its Orders."""
     g = goal(reg, roots)
     charter, text, orders = g["charter_file"], g["text"], g["orders_file"]
     task = C["tasks"] / ref / "SKILL.md"
-    return {"charter": where(charter), "orders": where(orders), "floor": g["floor"], "target": g["target"],
+    return {"charter": where(charter), "orders": where(orders), "mission": g["mission"], "floor": g["floor"], "target": g["target"],
             "prompt": f"https://claude.ai/code/routines/{item['id']}" if kind == "routine" and (item or {}).get("id")
                       else where(task) if kind == "task" and task.is_file() else None,
             "report": where(report := newest_report(charter, text) if charter else None),
@@ -963,7 +963,7 @@ def build():
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
             "next_due", "next_runs", "took", "pass_rate", "checks", "cost", "history", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "name", "avatar", "look",
-            "charter", "orders", "prompt", "runner", "report", "log", "floor", "target", *KPI.values()]
+            "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
     won = {}  # the Targets each loop met, from the ledger fleet/ratchet.py --record appends to: a line each, newest first, as
     for a in map(json.loads, filter(str.strip, lines(C["achievements"]))):  # `date | target | weekly values`, since cells are scalars

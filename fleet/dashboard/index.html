@@ -162,6 +162,11 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-box .fx-sec { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
 .fx-box[data-kind="who"] { --fx-accent: var(--fx-c1, var(--color-fg-muted)); }
 .fx-box[data-kind="orders"] { --fx-accent: var(--fx-c0, var(--color-fg-muted)); }
+.fx-box[data-kind="mission"] { --fx-accent: var(--fx-c2, var(--color-fg-muted)); }
+.fx-mission { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fx-mission.clamp { max-height: 4lh; overflow: hidden; mask-image: linear-gradient(#000 60%, transparent); }
+.fx-mission + .fx-btn { justify-self: start; }
+.fx-sec + .fx-btn[data-more] { justify-self: center; }
 .fx-box[data-tone="ok"] { --fx-accent: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 8%, var(--fx-card)); }
 .fx-box[data-tone="warn"] { --fx-accent: var(--color-warn); background: color-mix(in srgb, var(--color-warn) 10%, var(--fx-card)); }
 .fx-box[data-tone="bad"] { --fx-accent: var(--color-bad); background: color-mix(in srgb, var(--color-bad) 9%, var(--fx-card)); }
@@ -207,7 +212,7 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-primary { background: var(--color-fg); color: var(--fx-card); border-color: var(--color-fg); }
 [data-draw="sheet"] { position: relative; }
 .fx-sheet-bg { position: absolute; z-index: 20; background: rgb(0 0 0 / .3); }
-.fx-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); overflow-y: auto; padding-bottom: env(safe-area-inset-bottom, 0px); overscroll-behavior: contain; background: var(--fx-card); border-left: 1px solid var(--color-border-line);
+.fx-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); overflow-y: auto; overflow-anchor: none; padding-bottom: env(safe-area-inset-bottom, 0px); overscroll-behavior: contain; background: var(--fx-card); border-left: 1px solid var(--color-border-line);
   box-shadow: -8px 0 32px rgb(0 0 0 / .18); display: flex; flex-direction: column; }
 @media (prefers-reduced-motion: no-preference) { .fx-sheet.fx-opening { animation: fx-in 220ms cubic-bezier(.2, .8, .2, 1); } @keyframes fx-in { from { transform: translateX(24px); opacity: 0; } } }
 .fx-sheet > header { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
@@ -946,10 +951,29 @@ const loopOrders = (r) => {
   box.append(ul);
   return box;
 };
+/* its Mission, as its charter words it inside the mission markers, the founder's own: a few lines, then Read all */
+const loopMission = (r) => {
+  if (!r.mission) return null;
+  const box = section('mission', 'Mission'), p = el('p', 'fx-mission', r.mission), key = 'mission:' + r.loop;
+  box.append(p);
+  if (FX.open.has(key)) return box;
+  p.classList.add('clamp');
+  /* whether it overflows is known once the drawer is on the page */
+  queueMicrotask(() => { if (p.scrollHeight <= p.clientHeight) { p.classList.remove('clamp'); return; }
+    const b = el('button', 'fx-btn', 'Read all'); b.type = 'button';
+    b.onclick = () => { FX.open.add(key); p.classList.remove('clamp'); b.remove(); p.tabIndex = -1; p.focus({preventScroll: true}); };
+    box.append(b); });
+  return box;
+};
+/* the newest 5, oldest on top as in a chat, and Show more above them opens the rest in place, still open after a redraw */
+const TALK_FIRST = 5;
 const loopTalk = (r, box) => {
-  const said = talkOf(r.loop).filter((e) => e.at).slice(0, 20).reverse();
+  const all = talkOf(r.loop).filter((e) => e.at).reverse(), key = 'talk:' + r.loop, cut = FX.open.has(key) ? 0 : Math.max(0, all.length - TALK_FIRST);
+  const ul = el('ul', 'fx-chat'), rest = (from, to) => all.slice(from, to).map((e) => bubble(e, r.loop));
   box.append(el('h3', 'fx-sec', 'Conversation'));
-  if (said.length) { const ul = el('ul', 'fx-chat'); said.forEach((e) => ul.append(bubble(e, r.loop))); box.append(ul); }
+  if (cut) { const b = el('button', 'fx-btn', 'Show more (' + cut + ')'); b.type = 'button'; b.dataset.more = 'talk';
+    b.onclick = () => { FX.open.add(key); b.remove(); ul.prepend(...rest(0, cut)); ul.tabIndex = -1; ul.focus({preventScroll: true}); }; box.append(b); }
+  if (all.length) { ul.append(...rest(cut)); box.append(ul); }
   else box.append(el('p', 'fx-muted', 'Nothing said in this window.'));
   /* the composer: the page sends nothing, it writes the prompt you paste into Claude Code */
   const form = el('div', 'fx-compose'), ta = el('textarea', 'fx-input'), go = el('div', 'fx-built');
@@ -1095,6 +1119,8 @@ const extendTo = (r, n) => {
   const d = new Date(due + 'T12:00'); d.setDate(d.getDate() + n); return localDay(d);
 };
 const actWord = (a) => a.action === 'dismiss' ? 'Dismissed' : 'Due ' + dayMonth(a.to);
+/* a new name shows at once wherever loops are named, not when the store echoes the write back */
+const renamed = () => ['factory', 'feed'].forEach((d) => dash.draw(d));
 /* a redraw from a press, focus put back on the control that now stands where the pressed one was */
 const redraw = (focus) => { dash.draw('sheet'); if (focus) document.querySelector('.fx-sheet ' + focus)?.focus({preventScroll: true}); };
 const write = (r, action, n) => {
@@ -1104,8 +1130,9 @@ const write = (r, action, n) => {
   ref.set(row).catch(() => { FX.mine.delete(ref.id); FX.unsaved = true; redraw(); });
 };
 const undo = (id) => {
-  const was = FX.mine.get(id); FX.mine.set(id, null); FX.unsaved = false; redraw();
-  FX.db.doc(ACTS_AT + '/' + id).delete().catch(() => { if (was) FX.mine.set(id, was); else FX.mine.delete(id); FX.unsaved = true; redraw(); });
+  const was = FX.mine.get(id), name = was?.action === 'loop' ? renamed : () => {};
+  FX.mine.set(id, null); FX.unsaved = false; name(); redraw();
+  FX.db.doc(ACTS_AT + '/' + id).delete().catch(() => { if (was) FX.mine.set(id, was); else FX.mine.delete(id); FX.unsaved = true; name(); redraw(); });
 };
 FX.titles = FX.titles || new Map();
 const undoBtn = (id) => { const b = el('button', 'fx-btn'); b.type = 'button'; b.dataset.undo = id; b.append(icon('rotate', 14), 'Undo'); b.onclick = () => undo(id); return b; };
@@ -1149,8 +1176,8 @@ const lookEditor = (r, box) => {
     const name = String(e.name || '').trim() === strip(r.loop) ? '' : String(e.name || '').trim(), handle = String(e.handle || '').trim().replace(/^@/, '').toLowerCase();
     const why = lookIssue(r, name, handle); if (why) { err.textContent = why; return; }
     const ref = FX.db.collection(ACTS_AT).doc(), row = {key: r.loop, action: 'loop', name, handle, avatar: e.avatar ? e.avatar + (e.look ? ' ' + e.look : '') : '', at: new Date().toISOString()};
-    FX.mine.set(ref.id, row); FX.edit = null; FX.unsaved = false; redraw('[data-undo="' + ref.id + '"]');
-    ref.set(row).catch(() => { FX.mine.delete(ref.id); FX.unsaved = true; redraw(); });
+    FX.mine.set(ref.id, row); FX.edit = null; FX.unsaved = false; renamed(); redraw('[data-undo="' + ref.id + '"]');
+    ref.set(row).catch(() => { FX.mine.delete(ref.id); FX.unsaved = true; renamed(); redraw(); });
   };
   const acts = el('div', 'fx-acts'); acts.append(shuffle, save, cancel);
   const fields = el('div', 'fx-look-fields'); fields.append(field('Name', 'name', '', strip(r.loop)), field('Handle', 'handle', '@', 'none'));
@@ -1934,7 +1961,7 @@ const SHEETS = {
     const r = anyRow(id); if (!r) return null;
     return {title: shortName(r.loop), face: r, handle: looks().get(r.loop)?.handle, tone: TONE[r.status], sub: [LABEL[r.status], r.project || 'General', r.loop !== shortName(r.loop) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
       const reg = registered(r);
-      [loopHealth(r), reg && loopGoal(r), reg && loopWho(r), reg && loopOrders(r), loopChanges(r), defsRow(r), loopLook(r), loopActs(r)].forEach((x) => x && box.append(x));
+      [loopMission(r), loopHealth(r), reg && loopGoal(r), reg && loopWho(r), reg && loopOrders(r), loopChanges(r), defsRow(r), loopLook(r), loopActs(r)].forEach((x) => x && box.append(x));
       if (registered(r)) loopTalk(r, box);
     }};
   },
