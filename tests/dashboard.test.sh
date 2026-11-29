@@ -211,6 +211,8 @@ expect "tree: no choice of lines, and the help names Parent" "t '.lines.seg == t
 expect "tree: a loop's drawer names its parent once, one icon, not three" "t '.drawer == [\"Parent ops\"]'"
 expect "link: #project=Blog opens Blog" "t '.opened.project == \"Blog\" and .opened.feeds == false'"
 expect "link: a picked project and pane go after the #, and a refresh keeps both" "t '.picked.hash == \"#feeds&project=Shop\" and .reloaded == .picked'"
+expect "link: a malformed link opens the page anyway, and a link the host encoded whole still reads" "t '.malformed.feeds == false and .encoded.feeds == true and .encoded.project == \"Shop\" and .errors == []'"
+expect "link: a project named with & and = survives a refresh, and #project=100% loads the page" "t '.roundtripParam == \"A&B=c\" and .percent.feeds == false and .errors == []'"
 expect "link: All projects on the Factory clears the link, and an old #feeds still opens Feeds" "t '.cleared.hash == \"\" and .old.feeds == true and .old.project == \"\" and .errors == []'"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

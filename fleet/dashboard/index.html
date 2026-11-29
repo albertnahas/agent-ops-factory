@@ -1227,9 +1227,12 @@ const metaOf = (label) => { const l = dash.data('loops'); const m = l.status ===
 const health = () => metaOf('Mode') === 'health';
 const ledger = () => { const l = dash.data('loops'); return l.status === 'ok' && l.data.some((r) => r.cost != null || r.checks); };
 /* the page's link, after the #: the pane it's on and project=<name>, so a refresh or a shared link opens the same view */
-const LINK = Object.fromEntries(decodeURIComponent(location.hash.slice(1)).split('&').filter(Boolean).map((x) => x.includes('=') ? x.split(/=(.*)/s).slice(0, 2) : ['pane', x]));
+const unhash = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };
+/* a host may hand the link back encoded as one piece; split it only once & and = show, then decode each value */
+const LINK = Object.fromEntries((/[&=]/.test(location.hash) ? location.hash.slice(1) : unhash(location.hash.slice(1))).split('&').filter(Boolean)
+  .map((x) => x.includes('=') ? x.split(/=(.*)/s).slice(0, 2).map(unhash) : ['pane', x]));
 const link = (pane = FX.pane, project = dash.params().project) =>
-  dash.setLink([pane !== 'factory' && pane, project && 'project=' + project].filter(Boolean).join('&') || null);
+  dash.setLink([pane !== 'factory' && pane, project && 'project=' + encodeURIComponent(project)].filter(Boolean).join('&') || null);
 const pickProject = (project) => { dash.setParams({project}); link(FX.pane, project); };
 if (LINK.project) dash.setParams({project: LINK.project});
 const go = (pane) => {
