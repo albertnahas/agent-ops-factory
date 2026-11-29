@@ -202,4 +202,15 @@ expect "look: Undo takes it back, and nothing is wider than the phone" "q acts '
 expect "look: a viewer who can't write gets no editor" "q readonly '.look.readonly == 0'"
 expect "a plain local page offers no actions" "q odd '.acts.offered == false'"
 
+# a registry with a Parent column: one kind of line, one Parent row in a drawer, and a link that keeps pane and project
+printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Parent | Delivers to | Role |\n|---|---|---|---|---|---|---|---|---|---|\n| boss | Ops | cloud | routine:boss | daily | | | you | | chief |\n| ops | Shop | cloud | routine:ops | daily | | | boss | | manager |\n| fix | Shop | cloud | routine:fix | daily | | | ops | | |\n| digest | Blog | cloud | routine:digest | daily | | | boss | you | |\n' > "$AGENT_OPS_DIR/REGISTRY.md"
+python3 fleet/fleet.py >/dev/null && cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/tree.html"
+perl -e 'alarm 30; exec @ARGV' node tests/dashboard.tree.mjs "$AGENT_OPS_DIR/tree.html" > "$AGENT_OPS_DIR/tree.json"
+t() { jq -e "$1" "$AGENT_OPS_DIR/tree.json" >/dev/null; }
+expect "tree: no choice of lines, and the help names Parent" "t '.lines.seg == true and (.lines.help | startswith(\"Parent: \"))'"
+expect "tree: a loop's drawer names its parent once, one icon, not three" "t '.drawer == [\"Parent ops\"]'"
+expect "link: #project=Blog opens Blog" "t '.opened.project == \"Blog\" and .opened.feeds == false'"
+expect "link: a picked project and pane go after the #, and a refresh keeps both" "t '.picked.hash == \"#feeds&project=Shop\" and .reloaded == .picked'"
+expect "link: All projects on the Factory clears the link, and an old #feeds still opens Feeds" "t '.cleared.hash == \"\" and .old.feeds == true and .old.project == \"\" and .errors == []'"
+
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
