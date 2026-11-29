@@ -601,7 +601,7 @@ const face = (r, size = 22, k = looks().get(r.loop) || r) => {
   const grid = FACE_BASE.map((l) => [...l.padEnd(16, '.')]);
   const stamp = (y, x, lines) => lines.forEach((l, i) => [...l].forEach((c, j) => { if (c !== '.') grid[y + i][x + j] = c; }));
   stamp(...GEAR[gear]); const p = PROP[prop]; stamp(16 - p.length, 16 - Math.max(...p.map((l) => l.length)), p);
-  const c = dash.colors, n = pick(r.project || r.loop), m = k.look, hat = c[(n + (m ? 1 + Math.floor(m / SKIN.length) % (c.length - 1) : 3)) % c.length];
+  const c = dash.colors, n = pick(r.project || r.loop), m = Number.isInteger(k.look) && k.look > 0 ? k.look : null, hat = c[(n + (m ? 1 + Math.floor(m / SKIN.length) % (c.length - 1) : 3)) % c.length];
   const ink = {...FACE_INK, F: m ? SKIN[m % SKIN.length] : FACE_INK.F, S: c[n % c.length], s: c[n % c.length], H: hat, h: hat};
   const paths = {};
   grid.forEach((row, y) => row.forEach((ch, x) => { if (ch === '.') return; const d = 'M' + x + ' ' + y + 'h1v1h-1z';
@@ -1103,7 +1103,7 @@ const undoBtn = (id) => { const b = el('button', 'fx-btn'); b.type = 'button'; b
 /* renaming a loop and changing its face. Save writes one action row, {key: the Loop, action: 'loop', name, handle, avatar,
    at}, that fleet-sync's Apply step carries to the registry; a blank name or handle clears it. Until then the page shows
    the newest waiting one, with an Undo. Shuffle picks a kit and a look at random; nothing is saved until Save */
-const lookOf = (x) => { const [kit, n] = String(x.avatar || '').split(' '); return {name: x.name || null, handle: x.handle || null, avatar: kit || null, look: n ? +n : null}; };
+const lookOf = (x) => { const [kit, n] = String(x.avatar || '').split(' '); return {name: x.name || null, handle: x.handle || null, avatar: kit || null, look: /^[1-9][0-9]{0,2}$/.test(n || '') ? +n : null}; };
 const looks = () => {
   const l = dash.data('loops'), map = new Map((l.status === 'ok' ? l.data : []).map((r) => [r.loop, {name: r.name, handle: r.handle, avatar: r.avatar, look: r.look}]));
   const pend = new Map(storeRows('actions').filter((a) => a.action === 'loop').map((a) => [a.id, a]));

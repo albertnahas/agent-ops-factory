@@ -581,7 +581,7 @@ expect "a repo it can't bring up to date: nothing applied, no results, a failing
 R=$AGENT_OPS_DIR/rename; git init -q --bare "$R.git" && git clone -q "$R.git" "$R" 2>/dev/null
 for c in "user.name t" "user.email t@t" "commit.gpgsign false"; do git -C "$R" config $c; done
 cat > "$R/REGISTRY.md" <<'EOF'
-## Registry
+## Registry (as of today)
 
 | Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by | Supervisor | Escalates to | Handle | Avatar |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -600,7 +600,7 @@ loopact '[["boss", "Head office", "captain", "chief 42"], ["ghost", "", "", ""],
 expect "--apply renames a loop, and leaves a stranger stale and a clash or a bad value invalid" \
   "rapply && jq -e 'with_entries(.value |= .status) == {y0: \"applied\", y1: \"stale\", y2: \"invalid\", y3: \"invalid\", y4: \"invalid\", y5: \"invalid\", y6: \"invalid\", y7: \"invalid\"} and .y0.name == \"Head office\"' $R/res.json >/dev/null"
 expect "the row gets its Name, Handle and Avatar, a Name column is added, and every cell naming the old handle names the new one" "diff - $R/REGISTRY.md <<'EOF'
-## Registry
+## Registry (as of today)
 
 | Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by | Supervisor | Escalates to | Handle | Avatar | Name |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -612,5 +612,25 @@ expect "the registry still checks clean, and it is committed and pushed" "FLEET_
 expect "the page gets the name, the handle and the face's kit and look" "FLEET_CONFIG=$R.json python3 fleet/fleet.py >/dev/null && jq -e '.rows[] | select(.loop == \"boss\") | .name == \"Head office\" and .handle == \"captain\" and .avatar == \"chief\" and .look == 42' $R-out/loops.json >/dev/null"
 loopact '[["boss", "", "", ""], ["com.me.shop", "shop", "", "writer"]]'
 expect "blanks clear a row's cells, a cleared handle's readers name the loop, and a name may be its own short name" "rapply && jq -e '[.[] | .status] == [\"applied\", \"applied\"]' $R/res.json >/dev/null && grep -q '^| com.me.shop | P | cloud | routine:shop | daily |  |  | boss | boss | boss |  | writer | shop |\$' $R/REGISTRY.md"
+
+cat >> "$R/REGISTRY.md" <<'EOF'
+
+## Services
+
+| Service | Job | What it is |
+|---|---|---|
+| build | com.me.build | builds the page |
+
+## Break-glass
+
+| Who | Why |
+|---|---|
+| blogger | production down |
+EOF
+sed -i.bak 's/^| blog | P | cloud | routine:blog | daily | | | boss | boss | | | writer |$/| blog | P | cloud | routine:blog | daily | | | boss | boss | | blogger | writer |/' "$R/REGISTRY.md" && rm "$R/REGISTRY.md.bak"
+git -C "$R" commit -qam services && git -C "$R" push -q 2>/dev/null
+loopact '[["blog", "Diary", "scribe", "writer 5"]]'
+expect "the last Registry row renames with tables below it, and break-glass follows its new handle" \
+  "rapply && jq -e '.y0.status == \"applied\"' $R/res.json >/dev/null && grep -q '^| blog | P | cloud | routine:blog | daily |  |  | boss | boss |  | scribe | writer 5 | Diary |\$' $R/REGISTRY.md && grep -q '^| scribe | production down |\$' $R/REGISTRY.md && FLEET_CONFIG=$R.json python3 fleet/fleet.py --check >/dev/null"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

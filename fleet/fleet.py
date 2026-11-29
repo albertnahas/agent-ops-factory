@@ -1197,29 +1197,31 @@ def check(md=None):
 
 def recast(text, loop, values, rename=None):
     """The registry text with the Registry row whose Loop is `loop` set to `values` ({column: cell}), adding a column the
-    table lacks at its end, and, with `rename` (old, new), each Read by, Supervisor and Escalates to that names the old
-    handle naming the new one. None when no row is that loop. Rows it touches are written out again, | in a cell as \\|."""
-    out = text.split("\n")
-    at = next((i for i, l in enumerate(out) if l.strip() == "## Registry"), None)
-    if at is None: return None
-    rows = [i for i in range(at + 1, len(out)) if out[i].startswith("|")]
-    rows = rows[:next((k for k, (a, b) in enumerate(zip(rows, rows[1:])) if b != a + 1), len(rows))]  # the first table only
-    if len(rows) < 2: return None
-    head = cells(out[rows[0]])
-    for col in values:
-        if col not in head: head.append(col); out[rows[1]] = out[rows[1]].rstrip() + "---|"
-    out[rows[0]] = "| " + " | ".join(head) + " |"
-    row = lambda c: "| " + " | ".join(x.replace("|", "\\|") for x in c) + " |"
-    hit = None
-    for i in rows[2:]:
-        c = cells(out[i]); c += [""] * (len(head) - len(c)); r = dict(zip(head, c)); new = dict(r)
-        if r.get("Loop") == loop: new.update(values); hit = i
-        if rename:
-            same = lambda x: rename[1] if x.strip().lower() == rename[0] else x.strip()
-            for col in ("Read by", "Checked by", "Supervisor", "Escalates to"):
-                if col in r: new[col] = ", ".join(map(same, r[col].split(","))) if r[col] else r[col]
-        if new != r: out[i] = row([new[h] for h in head])
-    return None if hit is None else "\n".join(out)
+    table lacks at its end, and, with `rename` (old, new), each Read by, Supervisor, Escalates to and break-glass Who that
+    names the old handle naming the new one. None when no row is that loop. Rows it touches are written out again, | in a
+    cell as \\|; the rest stay as written."""
+    out, hit = text.split("\n"), []
+    def edit(heading, fn, add=()):
+        at = next((i for i, l in enumerate(out) if f"## {heading}" in l), None)  # as table() finds it
+        start = next((i for i in range(at + 1, len(out)) if out[i].startswith("|")), None) if at is not None else None
+        if start is None: return
+        end = start
+        while end < len(out) and out[end].startswith("|"): end += 1  # the first table under the heading, every row of it
+        if end - start < 2: return
+        head = cells(out[start])
+        for col in add:
+            if col not in head: head.append(col); out[start + 1] = out[start + 1].rstrip() + "---|"; out[start] = "| " + " | ".join(head) + " |"
+        for i in range(start + 2, end):
+            c = cells(out[i]); c += [""] * (len(head) - len(c)); r = dict(zip(head, c)); new = fn(dict(r))
+            if new != r: out[i] = "| " + " | ".join(new[h].replace("|", "\\|") for h in head) + " |"
+    same = lambda x: rename[1] if rename and x.strip().lower() == rename[0] else x.strip()
+    refs = lambda r, cols: {**r, **{c: ", ".join(map(same, r[c].split(","))) for c in cols if r.get(c)}}
+    def row(r):
+        if r.get("Loop") == loop: r.update(values); hit.append(1)
+        return refs(r, ("Read by", "Checked by", "Supervisor", "Escalates to"))
+    edit("Registry", row, values)
+    if rename: edit("Break-glass", lambda r: refs(r, ("Who",)))
+    return "\n".join(out) if hit else None
 
 def action_ok(a):
     """An action row as the page writes it: these fields and no others, each of its kind. A loop action's key is the Loop
