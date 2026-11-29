@@ -988,8 +988,8 @@ const seen = (node) => {
 };
 addEventListener('resize', () => { if (FX.stack.length) dash.draw('sheet'); });
 const loopChanges = (r) => {
-  const rows = changesOf(r.loop);
-  if (!rows || !rows.length) return null;
+  const rows = (changesOf(r.loop) || []).filter((c) => ['pending', 'kept', 'reverted'].includes(c.outcome));
+  if (!rows.length) return null;
   const box = el('div'); box.append(el('b', '', 'Changes by the improver'));
   ['pending', 'kept', 'reverted'].forEach((o) => {
     const group = rows.filter((c) => c.outcome === o); if (!group.length) return;
@@ -1809,7 +1809,7 @@ dash.draw('improver-list', (ul) => {
   if (!rows.length) return capped(ul, watched(), 12, 'improver', (r) => expandRow('w:' + r.loop, [dot('none', 'Watched'), titleCell(loopTitle(r), 'Improver on · ' + ({met: 'at its Floor', below: 'below its Floor', measured: 'Good measured, no Floor'}[r.kpi] || 'Good not measured yet')), el('span', 'r', 'watched')], loopMore(r)));
   capped(ul, rows, 12, 'improver', (x) => {
     const [tone, label] = OUTCOME(x), right = el('span', 'r');
-    right.append(el('span', '', x.outcome === 'pending' && x.read_date ? 'read ' + rel(x.read_date) : label));
+    right.append(el('span', '', label + (x.outcome === 'pending' && x.read_date ? ' · read ' + rel(x.read_date) : '')));
     return expandRow('c:' + x.id, [dot(tone, label), titleCell(x.change || x.id, [shortName(x.loop), x.metric].filter(Boolean).join(' · ')), right], changeDetail(x), tone === 'bad' ? 'bad' : null);
   });
 });

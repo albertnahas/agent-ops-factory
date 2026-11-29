@@ -39,7 +39,8 @@ cat > "$D/REGISTRY.md" <<'EOF'
 EOF
 # a check line a day from 1 to 21 Nov: up rises past its bar on the 10th; down drops below it on the 15th. From the 10th:
 # fixed stops failing with 'lacks: Published'; stuck keeps failing with it; swapped trades it, on even days, for a timeout every
-# day; worse stops failing but its Good drops from 10 to 4; tally's total gains 3 a run instead of 1 as it stops failing with
+# day; worse stops failing but its Good drops from 10 to 4; slower's and steady's, lower is better, go from 20 or 35 to 40
+# and to 30; tally's total gains 3 a run instead of 1 as it stops failing with
 # 'no post'; gappy gains 1 a run throughout but from the 10th logs its total only every other day
 python3 - "$D/runs.jsonl" <<'EOF'
 import json, sys
@@ -51,7 +52,8 @@ for d in range(1, 22):
             line("even", d, value=5, better="higher", bar=5), line("bare", d), line("nobar", d, value=3, better="higher"), line("off", d, value=1, better="higher", bar=2),
             lacks("fixed", d, d < 10, value=5, better="higher"), lacks("stuck", d, True, value=5, better="higher"),
             lacks("swapped", d, d % 2 == 0) if d < 10 else line("swapped", d, "fail", detail="timeout"),
-            lacks("worse", d, d < 10 and d % 2 == 0, value=10 if d < 10 else 4, better="higher"),
+            lacks("worse", d, d < 10 and d % 2 == 0, value=10 if d < 10 else 4, better="higher"), lacks("slower", d, d < 10, value=(20, 35)[d % 2] if d < 10 else 40, better="lower"),
+            lacks("steady", d, d < 10, value=(20, 35)[d % 2] if d < 10 else 30, better="lower"),
             line("tally", d, "fail" if d < 10 and d % 3 == 0 else "pass", detail="no post", value=100, better="higher", total=d if d < 10 else 3 * d - 18),
             line("gappy", d, value=7, better="higher", **({"total": d} if d < 10 or d % 2 else {}))]
 out += [line("late", d, value=1, better="higher") for d in range(13, 22)] + [line("young", 21, value=9, better="higher"), "not json"]
@@ -63,6 +65,8 @@ c() { echo "{\"id\":\"$1\",\"date\":\"$2\",\"loop\":\"$3\",\"pr\":\"https://gith
   c s1 2026-11-09 stuck 2 ',"targets":"lacks: Published","runs":2'
   c w1 2026-11-09 swapped 3 ',"targets":"lacks: Published","runs":3'
   c g1 2026-11-09 worse 4 ',"targets":"lacks: Published","runs":1'
+  c b1 2026-11-09 slower 4 ',"targets":"lacks: Published","runs":1' | sed 's/"higher"/"lower"/'
+  c b2 2026-11-09 steady 4 ',"targets":"lacks: Published","runs":1' | sed 's/"higher"/"lower"/'
   c t1 2026-11-09 tally 1 ',"targets":"no post","runs":2'
   c p1 2026-11-09 gappy 2 ',"targets":"no post","runs":3'
   c r1 2026-11-15 down 8 ',"targets":"timeout","runs":3'
@@ -101,23 +105,24 @@ q() { printf '"the failure \\u0027%s\\u0027 %s"' "$1" "$2"; }
 expect "kept: the failure it targets is gone over 1 run, matched ignoring case, and nothing got worse" "O '.k1 | [.outcome, .moved, .pass_rate_before, .pass_rate_after, .baseline, .after] == [\"kept\", true, 0, 1, 5, 5] and .result == $(q 'LACKS: published' 'is gone over 1 run; checks passed 100% vs 0% before; Good no worse than 5')'"
 expect "reverted: the failure it targets is still there" "O '.s1 | .outcome == \"reverted\" and .moved == false and .result == $(q 'lacks: Published' 'came back in 2 of 2 runs; checks passed 0% vs 0% before; Good no worse than 5')'"
 expect "reverted: its failure is gone but another one drops the pass rate" "O '.w1 | .outcome == \"reverted\" and .pass_rate_after == 0 and .pass_rate_before > 0.4 and (.result | contains(\"is gone over 3 runs; checks passed 0% vs 43% before\"))'"
-expect "reverted: a Good worse than the worst before it, with the pass rate up" "O '(.g1 | .outcome == \"reverted\" and .pass_rate_after == 1 and .baseline == 10 and .after == 4 and (.result | endswith(\"Good fell to 4, worse than 10\"))) and (.r1 | [.outcome, .baseline, .after] == [\"reverted\", 80, 50])'"
+expect "reverted: a Good worse than the worst before it, with the pass rate up" "O '(.g1 | .outcome == \"reverted\" and .pass_rate_after == 1 and .baseline == 10 and .after == 4 and (.result | endswith(\"Good fell to 4, worse than 10\"))) and (.r1 | [.outcome, .baseline, .after] == [\"reverted\", 80, 50]) and (.b1 | [.outcome, .baseline, .after] == [\"reverted\", 35, 40])'"
+expect "kept: lower is better, and the Good after is no worse than the worst before" "O '.b2 | [.outcome, .baseline, .after] == [\"kept\", 35, 30]'"
 expect "kept: a running total is read on its gain each run" "O '.t1 | [.outcome, .baseline, .after] == [\"kept\", 1, 3]'"
 expect "a gap in a running total is not read as a gain"   "O '.p1 | [.outcome, .baseline, .after] == [\"kept\", 1, 1]'"
 expect "kept with no checks before it: no pass rate or Good before, so both hold and are left out" "O '.l1 | .outcome == \"kept\" and (has(\"pass_rate_before\") or has(\"baseline\") | not) and (.result | endswith(\"vs no checks before\"))'"
 expect "closed: the PR closed without merging"           "O '.x1 | [.outcome, .moved] == [\"closed\", false]'"
 expect "nothing: fewer than runs checks after, an open PR, a field missing, runs not 1 to 3, or gh failing" "O '[.n1, .o1, .d2, .m1, .z0, .z4, .z3, .u1] == [null, null, null, null, null, null, null, null]'"
-expect "outcome lines carry no date and no margin"        "O 'length == 9 and all(.[]; (has(\"date\") or has(\"margin\")) | not)'"
-expect "--json: reverts owed, open changes with their loop and target, and the hit rate" "jq -e '.reverts_owed == [\"s1\",\"w1\",\"g1\",\"r1\"] and .open == [{\"id\":\"n1\",\"loop\":\"young\",\"change\":\"Change n1\",\"targets\":\"timeout\",\"read_date\":\"2026-11-23\"},{\"id\":\"o1\",\"loop\":\"wait\",\"change\":\"Change o1\",\"targets\":\"timeout\",\"read_date\":null},{\"id\":\"u1\",\"loop\":\"other\",\"change\":\"Change u1\",\"targets\":\"timeout\",\"read_date\":null}] and .unreadable == [\"d2\",\"m1\",\"z0\",\"z4\",\"z3\"] and .unreachable == [\"u1\"] and .hit_rate == {\"hits\":4,\"read\":8,\"stopped\":false}' $D/read.json >/dev/null"
+expect "outcome lines carry no date and no margin"        "O 'length == 11 and all(.[]; (has(\"date\") or has(\"margin\")) | not)'"
+expect "--json: reverts owed, open changes with their loop and target, and the hit rate" "jq -e '.reverts_owed == [\"s1\",\"w1\",\"g1\",\"b1\",\"r1\"] and .open == [{\"id\":\"n1\",\"loop\":\"young\",\"change\":\"Change n1\",\"targets\":\"timeout\",\"read_date\":\"2026-11-23\"},{\"id\":\"o1\",\"loop\":\"wait\",\"change\":\"Change o1\",\"targets\":\"timeout\",\"read_date\":null},{\"id\":\"u1\",\"loop\":\"other\",\"change\":\"Change u1\",\"targets\":\"timeout\",\"read_date\":null}] and .unreadable == [\"d2\",\"m1\",\"z0\",\"z4\",\"z3\"] and .unreachable == [\"u1\"] and .hit_rate == {\"hits\":5,\"read\":10,\"stopped\":false}' $D/read.json >/dev/null"
 cp "$K" "$D/kpi.before" && cp "$D/improvements.jsonl" "$D/imp.before"
 python3 fleet/improve_read.py > "$D/said"
 expect "a second run the same day appends nothing"       "cmp -s $K $D/kpi.before && cmp -s $D/improvements.jsonl $D/imp.before"
-expect "the summary says what is owed"                   "grep -q 'reverts owed: s1, w1, g1, r1 · hit rate: 4 of 8' $D/said"
+expect "the summary says what is owed"                   "grep -q 'reverts owed: s1, w1, g1, b1, r1 · hit rate: 5 of 10' $D/said"
 
 # The outcome check
 chk() { python3 improver/check.py > "$D/said"; }
 expect "check fails while a revert is owed"              "! chk && grep -q 's1 was reverted with no revert_pr' $D/said"
-for i in s1 w1 g1 r1; do echo "{\"id\":\"$i\",\"revert_pr\":\"https://github.com/o/r/pull/1$i\"}" >> "$D/improvements.jsonl"; done
+for i in s1 w1 g1 b1 r1; do echo "{\"id\":\"$i\",\"revert_pr\":\"https://github.com/o/r/pull/1$i\"}" >> "$D/improvements.jsonl"; done
 expect "from 6 read changes the bar is the Floor, 1 in 3" "chk && [ \"\$(tail -1 $D/said)\" = 'good: 0.500 higher 0.333' ]"
 cp "$D/improvements.jsonl" "$D/imp.ok" && grep '"k1"' "$D/imp.ok" > "$D/improvements.jsonl"
 expect "before 6 are read it prints the hit rate as its Good with no bar" "chk && [ \"\$(tail -1 $D/said)\" = 'good: 1.000 higher' ]"

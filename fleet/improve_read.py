@@ -21,7 +21,7 @@ def history():
     return first, merged
 
 def hit_rate(merged):
-    """(hits, read): of the changes read as kept or reverted, those kept that moved their Good."""
+    """(hits, read): of the changes read as kept or reverted, those kept with `moved` true."""
     read = [r for r in merged.values() if r.get("outcome") in ("kept", "reverted")]
     return sum(r["outcome"] == "kept" and r.get("moved") is True for r in read), len(read)
 
