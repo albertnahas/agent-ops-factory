@@ -633,4 +633,27 @@ loopact '[["blog", "Diary", "scribe", "writer 5"]]'
 expect "the last Registry row renames with tables below it, and break-glass follows its new handle" \
   "rapply && jq -e '.y0.status == \"applied\"' $R/res.json >/dev/null && grep -q '^| blog | P | cloud | routine:blog | daily |  |  | boss | boss |  | scribe | writer 5 | Diary |\$' $R/REGISTRY.md && grep -q '^| scribe | production down |\$' $R/REGISTRY.md && FLEET_CONFIG=$R.json python3 fleet/fleet.py --check >/dev/null"
 
+# Parent: one cell sets Read by, Supervisor and Escalates to. Made-up loops
+cat > "$H/parent.py" <<'PY'
+import sys; sys.path.insert(0, "fleet"); import fleet as f
+row = lambda loop, parent, **k: {"Loop": loop, "Job": f"routine:{loop}", "Project": k.get("project", "P"), "Parent": parent, **{c: v for c, v in k.items() if c != "project"}}
+reg = [row("boss", "you", Role="chief"), row("ops", "boss", Role="manager", Handle="opsy"), row("fix", "opsy"), row("digest", "boss", **{"Delivers to": "you"}),
+       row("orphan", ""), row("rogue", "you"), row("a", "b"), row("b", "a")]
+out = f.links(reg, [], [])[0]
+for l in ("boss", "ops", "fix", "digest", "orphan", "rogue", "a"):
+    v = out[l]; print(l, v["parent"], v["read_by"], v["supervisor"], v["escalates_to"], v["delivers_to"], "|", v["supervisor_issue"], "|", v["escalation_issue"])
+text = "## Registry\n\n| Loop | Job | Parent | Delivers to | Handle |\n|---|---|---|---|---|\n| ops | j | boss |  | opsy |\n| fix | j | opsy | opsy |  |\n"
+print(f.recast(text, "ops", {"Handle": "lead"}, rename=("opsy", "lead")).split("\n")[-2])
+PY
+expect "Parent sets all three links, a handle resolves, and Delivers to rides along" "diff <(python3 $H/parent.py) - <<'EOF'
+boss you you you you None | None | None
+ops boss boss boss boss None | None | None
+fix ops ops ops ops None | None | None
+digest boss boss boss boss you | None | None
+orphan None  None ops None | nobody reads it | None
+rogue you you you you None | None | escalates straight to you; only the chief of staff and break-glass loops may
+a b b b b None | supervision comes back to it: a → b → a; its readers never reach you | escalation comes back to it: a → b → a
+| fix | j | lead | lead |  |
+EOF"
+
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
