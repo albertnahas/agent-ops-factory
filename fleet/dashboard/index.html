@@ -89,6 +89,7 @@
 .fx-changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .fx-changes li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
 .fx-changes a { color: var(--color-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-changes .fx-moved { grid-column: 2 / -1; font-size: 11px; color: var(--color-fg-muted); }
 .fx-btn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background: var(--fx-tint); border: 1px solid var(--color-border-line); border-radius: 6px; padding: 5px 10px; cursor: pointer; text-decoration: none; transition: opacity 120ms; }
 .fx-btn:hover { opacity: .8; }
 .fx-btn:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
@@ -1027,21 +1028,31 @@ const seen = (node) => {
   return {x: v.left + s.clientLeft, y: v.top + s.clientTop, w: s.clientWidth, h: s.clientHeight};
 };
 addEventListener('resize', () => { if (FX.stack.length) dash.draw('sheet'); });
+/* the improver's changes on one loop, and the compounding: its latest 1% line (what its last run said slowed it down), then
+   its confirmed changes oldest first, each with the pass rate and Good before and after it, beside both as they stand now */
+const share = (v) => Math.round(100 * v) + '%';
+const moved = (k, a, b, f) => b == null ? null : k + ' ' + (a == null ? '' : f(a) + ' → ') + f(b);
 const loopChanges = (r) => {
   const rows = (changesOf(r.loop) || []).filter((c) => ['pending', 'kept', 'reverted'].includes(c.outcome));
-  if (!rows.length) return null;
+  if (!rows.length && !r.friction) return null;
   const box = el('div'); box.append(el('b', '', 'Changes by the improver'));
+  if (r.friction) box.append(fact('zap', el('b', '', '1%: '), r.friction + (r.friction_at ? ' · ' + rel(r.friction_at) : '')));
+  const kept = rows.filter((c) => c.outcome === 'kept').reverse();
+  if (kept.length) box.append(fact('gauge', kept.length + ' confirmed since ' + (kept[0].date ? dayMonth(String(kept[0].date)) : 'the first') + ' · now ' +
+    [r.pass_rate != null ? 'checks ' + share(r.pass_rate) : 'checks not read', 'Good ' + (r.kpi_value ?? 'not measured')].join(' · ')));
   ['pending', 'kept', 'reverted'].forEach((o) => {
-    const group = rows.filter((c) => c.outcome === o); if (!group.length) return;
+    const group = o === 'kept' ? kept : rows.filter((c) => c.outcome === o); if (!group.length) return;
     const ul = el('ul', 'fx-changes');
     group.forEach((c) => {
       const [tone, label] = OUTCOME(c), li = el('li'), a = el(/^https?:\/\//.test(c.pr || '') ? 'a' : 'span', '', c.change || c.id);
       if (a.tagName === 'A') { a.href = c.pr; a.target = '_blank'; a.rel = 'noopener'; }
       const day = o === 'pending' ? c.read_date && 'read ' + dayMonth(c.read_date) : c.date && dayMonth(c.date);
       li.append(dot(tone, label), a, el('span', '', day || ''));
+      const was = o === 'kept' && [moved('checks', c.pass_rate_before, c.pass_rate_after, share), moved('Good', c.baseline, c.after, String)].filter(Boolean).join(' · ');
+      if (was) li.append(el('span', 'fx-moved', was));
       ul.append(li);
     });
-    box.append(el('p', 'fx-sub', OUTCOMES[o][1]), ul);
+    box.append(el('p', 'fx-sub', OUTCOMES[o][1] + (o === 'kept' ? ', oldest first' : '')), ul);
   });
   return box;
 };

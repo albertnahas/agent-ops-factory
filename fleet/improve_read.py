@@ -2,11 +2,12 @@
 """The improver's reading, no model: what fleet/README.md says under "KPIs and the bar" and "Improver history", done by
 arithmetic. For each loop with Improver on it appends today's kpi.jsonl line, its KPI as the dashboard reads it, and for each
 change with no outcome whose PR closed, or merged and has `runs` checks since, it appends the outcome line.
-Safe to run any time: a second run the same day appends nothing. Prints a summary, or with --json the same as data."""
+Safe to run any time: a second run the same day appends nothing. Prints a summary, or with --json the same as data, with
+each such loop's last 7 `1%:` lines (ideas for what to change, never evidence that a change worked)."""
 import json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, GH, ahead, checks, clock, goal, jsonl, kpi, memo_checkouts, name, num, opted_in, tables, when
+from fleet import C, GH, ahead, checks, clock, frictions, goal, jsonl, kpi, memo_checkouts, name, num, opted_in, tables, when
 
 FLOOR, AFTER = 1 / 3, 6  # the improver's own Floor: a hit rate of 1 in 3, once 6 changes are read
 BEFORE = 7  # the checks and Goods before a change that it is read against
@@ -72,7 +73,8 @@ def outcome(c, pr, rs):
 def read():
     today, (first, merged), by = clock().date().isoformat(), history(), checks()
     done = {(r.get("date"), r.get("loop")) for r in jsonl(C["kpi"])}
-    roots, loops = memo_checkouts(), [r for r in tables()[0] if opted_in(r) and (today, r["Loop"]) not in done]
+    on, rubs = [r for r in tables()[0] if opted_in(r)], frictions()
+    roots, loops = memo_checkouts(), [r for r in on if (today, r["Loop"]) not in done]
     kpis = [kpi(r["Loop"], by.get(r["Loop"], []), first.values(), today, True, g["floor"], g["target"]) for r in loops for g in [goal(r, roots)]]
     unread = [c for c in merged.values() if c.get("outcome") in (None, "pending")]
     outcomes, unreachable, unreadable = [], [], [c["id"] for c in unread if not readable(c)]
@@ -89,7 +91,7 @@ def read():
             "reverts_owed": [c["id"] for c in merged.values() if c.get("outcome") == "reverted" and not c.get("revert_pr")],
             "open": [{k: c.get(k) for k in ("id", "loop", "change", "targets", "read_date")} for c in unread
                      if c["id"] not in unreadable and c["id"] not in {o["id"] for o in outcomes}],
-            "unreadable": unreadable, "unreachable": unreachable,
+            "unreadable": unreadable, "unreachable": unreachable, "frictions": {r["Loop"]: rubs.get(r["Loop"], []) for r in on},
             "hit_rate": {"hits": hits, "read": n, "stopped": n >= AFTER and hits / n < FLOOR}}
 
 if __name__ == "__main__":

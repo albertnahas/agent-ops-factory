@@ -59,6 +59,11 @@ for d in range(1, 22):
 out += [line("late", d, value=1, better="higher") for d in range(13, 22)] + [line("young", 21, value=9, better="higher"), "not json"]
 open(sys.argv[1], "w").write("\n".join(out) + "\n")
 EOF
+# each run's 1% line, as claude-run logs it: up names one a day from the 12th (its last 7 are 15 to 21 Nov), a later one
+# isn't seen yet, off names one but hasn't Improver on, and a blank one is no friction
+for d in $(seq 12 21); do echo "{\"loop\":\"up\",\"date\":\"2026-11-${d}T12:30:00\",\"subtype\":\"success\",\"friction\":\"the fetch timed out on day $d\"}"; done >> "$D/runs.jsonl"
+printf '%s\n' '{"loop":"up","date":"2026-11-23T12:30:00","subtype":"success","friction":"not yet"}' '{"loop":"off","date":"2026-11-21T12:30:00","subtype":"success","friction":"off says"}' \
+  '{"loop":"even","date":"2026-11-21T12:30:00","subtype":"success","friction":" "}' >> "$D/runs.jsonl"
 c() { echo "{\"id\":\"$1\",\"date\":\"$2\",\"loop\":\"$3\",\"pr\":\"https://github.com/o/r/pull/$4\",\"change\":\"Change $1\",\"metric\":\"good\",\"better\":\"higher\"$5}"; }
 {
   c k1 2026-11-09 fixed 1 ',"targets":"LACKS: published","runs":1'
@@ -114,6 +119,8 @@ expect "closed: the PR closed without merging"           "O '.x1 | [.outcome, .m
 expect "nothing: fewer than runs checks after, an open PR, a field missing, runs not 1 to 3, or gh failing" "O '[.n1, .o1, .d2, .m1, .z0, .z4, .z3, .u1] == [null, null, null, null, null, null, null, null]'"
 expect "outcome lines carry no date and no margin"        "O 'length == 11 and all(.[]; (has(\"date\") or has(\"margin\")) | not)'"
 expect "--json: reverts owed, open changes with their loop and target, and the hit rate" "jq -e '.reverts_owed == [\"s1\",\"w1\",\"g1\",\"b1\",\"r1\"] and .open == [{\"id\":\"n1\",\"loop\":\"young\",\"change\":\"Change n1\",\"targets\":\"timeout\",\"read_date\":\"2026-11-23\"},{\"id\":\"o1\",\"loop\":\"wait\",\"change\":\"Change o1\",\"targets\":\"timeout\",\"read_date\":null},{\"id\":\"u1\",\"loop\":\"other\",\"change\":\"Change u1\",\"targets\":\"timeout\",\"read_date\":null}] and .unreadable == [\"d2\",\"m1\",\"z0\",\"z4\",\"z3\"] and .unreachable == [\"u1\"] and .hit_rate == {\"hits\":5,\"read\":10,\"stopped\":false}' $D/read.json >/dev/null"
+expect "--json: each loop with Improver on gets its last 7 1% lines, newest first, none from the future or a blank" "jq -e '.frictions | (keys == [\"bare\",\"down\",\"even\",\"nobar\",\"up\"]) and (.up | length == 7 and .[0] == {\"date\":\"2026-11-21T12:30:00\",\"text\":\"the fetch timed out on day 21\"} and .[6].text == \"the fetch timed out on day 15\") and .even == [] and .bare == []' $D/read.json >/dev/null"
+expect "a loop's row carries its latest 1% line and when" "jq -e '[.rows[] | select(.loop == \"up\" or .loop == \"bare\") | [.loop, .friction, .friction_at]] | sort == [[\"bare\", null, null], [\"up\", \"the fetch timed out on day 21\", \"2026-11-21T12:30\"]]' $D/fleet/loops.json >/dev/null"
 cp "$K" "$D/kpi.before" && cp "$D/improvements.jsonl" "$D/imp.before"
 python3 fleet/improve_read.py > "$D/said"
 expect "a second run the same day appends nothing"       "cmp -s $K $D/kpi.before && cmp -s $D/improvements.jsonl $D/imp.before"
@@ -130,8 +137,8 @@ full='"date":"2026-11-22","pr":"https://github.com/o/r/pull/20","change":"Shorte
 cp "$D/imp.ok" "$D/improvements.jsonl"
 echo "{\"id\":\"a1\",\"loop\":\"up\",$full}" >> "$D/improvements.jsonl"
 expect "check passes one full change today"              "chk"
-echo "{\"id\":\"a2\",\"loop\":\"down\",$full}" >> "$D/improvements.jsonl"
-expect "check passes one open change on each of two loops" "chk && grep -q '2 changes opened today, 5 open' $D/said"
+echo "{\"id\":\"a2\",\"loop\":\"down\",\"friction\":\"the fetch timed out on day 21\",$full}" >> "$D/improvements.jsonl"
+expect "check passes one open change on each of two loops, the one quoting a 1% line too" "chk && grep -q '2 changes opened today, 5 open' $D/said"
 echo "{\"id\":\"a3\",\"loop\":\"up\",$full}" >> "$D/improvements.jsonl"
 expect "check fails two open changes on one loop"         "! chk && grep -q 'up has 2 open changes, at most 1' $D/said"
 cp "$D/imp.ok" "$D/improvements.jsonl" && echo '{"id":"a4","date":"2026-11-22","loop":"up","pr":"https://github.com/o/r/pull/21"}' >> "$D/improvements.jsonl"
