@@ -645,11 +645,11 @@ const whenText = (r) => {
   if (!/^\d/.test(r.next_due)) return w + (w.toLowerCase() === r.schedule ? '' : sched);
   return 'Due now' + sched;
 };
-/* the card's mark: when it runs next, or with no clock schedule, when it last ran */
+/* the card's mark: a clock and when it runs next, or with no clock schedule, a bolt and when it last ran */
 const whenMark = (r) => {
   const t = upcoming(r), m = el('span', 'fx-when');
   if (t) m.append(icon('clock', 11), rel(t));
-  else if (r.last_run) m.append(icon('rotate', 11), rel(r.last_run));
+  else if (r.last_run) m.append(icon('zap', 11), rel(r.last_run));
   else return null;
   return m;
 };
