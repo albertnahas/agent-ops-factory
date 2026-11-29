@@ -282,6 +282,16 @@ mk tz; reg "$(row a)" > "$O/REGISTRY.md"; cloud "$(routine '"a"')"
 printf '{"loop":"a","date":"%s","subtype":"success","cost":1%s}\n' "$(date +%FT%T%z)" "$(printf '0%.0s' $(seq 400))" > "$O/runs.jsonl"
 expect "a +0100 offset is read; a 400-digit cost counts as 0" "build && [ \"\$(get a .last_run)\" != null ] && [ \"\$(get a .cost)\" = 0 ]"
 
+mk faces; { printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by | Supervisor | Handle | Avatar |\n|---|---|---|---|---|---|---|---|---|---|---|\n'
+  for r in "ops|Foreman|manager" "chief|chief|robot" "dup|foreman|" "clash|ops|" "bad|two words|"; do IFS='|' read -r l h a <<< "$r"
+    echo "| $l | P | cloud | routine:$l | daily | | | $( [ $l = chief ] && echo foreman || echo you) | | $h | $a |"; done; } > "$O/REGISTRY.md"
+expect "a handle is read lowercase, with its avatar kit" "build && [ \"\$(get ops .handle)/\$(get ops .avatar)\" = foreman/manager ]"
+expect "a handle names its loop wherever a loop is named" "[ \"\$(get chief .read_by)\" = ops ]"
+expect "a loop may keep its own name as its handle; an unknown kit draws none" "[ \"\$(get chief .handle)/\$(get chief .avatar)\" = chief/null ]"
+expect "a taken or malformed handle is dropped" "[ \"\$(get dup .handle)\$(get clash .handle)\$(get bad .handle)\" = nullnullnull ]"
+expect "--check fails on each of them" "! build --check && (for l in dup clash bad 'chief: avatar'; do grep -q \"\$l\" \"\$O/said\" || exit 1; done)"
+expect "the dashboard draws every kit fleet.py accepts" "[ \"\$(python3 -c 'import sys; sys.path.insert(0, \"fleet\"); from fleet import KITS; print(*sorted(KITS))')\" = \"\$(grep -o '^const KIT = {.*' -A1 fleet/dashboard/index.html | grep -oE '[a-z]+: \\[' | cut -d: -f1 | sort | xargs)\" ]"
+
 mk cloud; reg "$(row a)" "$(row b)" "$(row c)" > "$O/REGISTRY.md"
 echo "{\"at\":\"$(date -u +%FT%TZ)\",\"routines\":[$(routine '"a"' true null '"CANCELLED"' '"2026-11-21T06:00:00.123456789Z"'),
 $(routine '"b"' false '"2026-11-23T06:00:00Z"'),$(routine '"c"' true null '"SUCCEEDED"' '"2026-11-21T06:00:00Z"'),{\"enabled\":true},
