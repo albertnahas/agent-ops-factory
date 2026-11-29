@@ -190,6 +190,13 @@ expect "acts: a result the queue had changed under says to act again" "q acts '.
 expect "acts: nothing wider than the phone or the desktop, no page errors" "q acts '.acts.overflow <= 0 and .acts.deskOverflow <= 0 and .errors == []'"
 expect "acts: a viewer who can't write sees a pending action with no Undo, Extend or Dismiss, and no page error" \
   "q readonly '.acts.readonly.controls == 0 and (.acts.readonly.pending | startswith(\"Due \")) and .errors == []'"
+expect "look: the editor opens on the name with the face drawn, and Shuffle draws another" "q acts '.look.focus == \"name\" and .look.before and .look.after and .look.before != .look.after'"
+expect "look: a name another loop has says so and saves nothing" "q acts '.look.clash.err == \"Another loop already goes by that name.\" and .look.clash.saved == 0'"
+expect "look: Save shows the new name and @handle at once, in the drawer and the list, as one loop action" \
+  "q acts '(.look.at.h2 | startswith(\"Night owl\")) and .look.at.at == \"@owl\" and .look.at.row == \"Night owl\" and (.look.saved.store | length) == 1 and (.look.saved.store[0] | .key == \"ops-a\" and .name == \"Night owl\" and .handle == \"owl\" and (.avatar | test(\"^[a-z]+ [0-9]+$\")))'"
+expect "look: it says it waits for the registry, and stays out of the queue's waiting line" "q acts '(.look.saved.lines | index(\"Changed, waiting to reach the registry.\")) != null and (.look.saved.queue | map(select(test(\"owl\"; \"i\"))) | length) == 0'"
+expect "look: Undo takes it back, and nothing is wider than the phone" "q acts '.look.undone.row == \"ops-a\" and .look.undone.store == [] and .look.overflow <= 0 and .errors == []'"
+expect "look: a viewer who can't write gets no editor" "q readonly '.look.readonly == 0'"
 expect "a plain local page offers no actions" "q odd '.acts.offered == false'"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

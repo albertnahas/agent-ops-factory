@@ -577,4 +577,40 @@ expect "local queue edits that clash with the remote: nothing applied, the edits
 git -C "$A" checkout -q -- QUEUE.md && cp "$A/QUEUE.md" "$A/q0" && git -C "$A" remote set-url origin "$A/gone.git"
 expect "a repo it can't bring up to date: nothing applied, no results, a failing exit" "! apply $A/actions.json && [ ! -s $A/res.json ] && cmp -s $A/q0 $A/QUEUE.md && grep -q 'up to date' $A/err"
 
+# --apply, loop actions: a rename, a new handle and a new face for a registry row in the same repo. Made-up loops
+R=$AGENT_OPS_DIR/rename; git init -q --bare "$R.git" && git clone -q "$R.git" "$R" 2>/dev/null
+for c in "user.name t" "user.email t@t" "commit.gpgsign false"; do git -C "$R" config $c; done
+cat > "$R/REGISTRY.md" <<'EOF'
+## Registry
+
+| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by | Supervisor | Escalates to | Handle | Avatar |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| boss | P | cloud | routine:boss | daily | | | you | | | chief-one | manager |
+| com.me.shop | P | cloud | routine:shop | daily | | | Chief-One | chief-one | chief-one | shopkeep | |
+| blog | P | cloud | routine:blog | daily | | | boss | boss | | | writer |
+EOF
+printf '# Queue\ndue | kind | item | owner | next action | done when | source\n' > "$R/QUEUE.md"
+git -C "$R" add -A && git -C "$R" commit -qm reg && git -C "$R" push -q origin HEAD 2>/dev/null
+echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"out\": \"$R-out\", \"registry\": \"$R/REGISTRY.md\", \"waiting\": {\"queue\": {\"path\": \"$R/QUEUE.md\", \"owner\": \"You\"}}}" > "$R.json"
+loopact() { python3 -c 'import json, sys; print(json.dumps([{"id": f"y{i}", "key": k, "action": "loop", "at": f"2026-11-29T09:{i:02d}:00+01:00", "name": n, "handle": h, "avatar": a}
+  for i, (k, n, h, a) in enumerate(json.loads(sys.argv[1]))]))' "$1" > "$R/acts.json"; }
+rapply() { FLEET_CONFIG=$R.json FLEET_NOW=2026-11-29T10:00:00 python3 fleet/fleet.py --apply "$R/acts.json" > "$R/res.json" 2> "$R/err"; }
+loopact '[["boss", "Head office", "captain", "chief 42"], ["ghost", "", "", ""], ["blog", "Shop", "", ""], ["blog", "", "shopkeep", ""],
+          ["blog", "", "boss", ""], ["blog", "x|y", "", ""], ["blog", "", "", "pirate 3"], ["com.me.shop", "", "", "scout 1000"]]'
+expect "--apply renames a loop, and leaves a stranger stale and a clash or a bad value invalid" \
+  "rapply && jq -e 'with_entries(.value |= .status) == {y0: \"applied\", y1: \"stale\", y2: \"invalid\", y3: \"invalid\", y4: \"invalid\", y5: \"invalid\", y6: \"invalid\", y7: \"invalid\"} and .y0.name == \"Head office\"' $R/res.json >/dev/null"
+expect "the row gets its Name, Handle and Avatar, a Name column is added, and every cell naming the old handle names the new one" "diff - $R/REGISTRY.md <<'EOF'
+## Registry
+
+| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by | Supervisor | Escalates to | Handle | Avatar | Name |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| boss | P | cloud | routine:boss | daily |  |  | you |  |  | captain | chief 42 | Head office |
+| com.me.shop | P | cloud | routine:shop | daily |  |  | captain | captain | captain | shopkeep |  |  |
+| blog | P | cloud | routine:blog | daily | | | boss | boss | | | writer |
+EOF"
+expect "the registry still checks clean, and it is committed and pushed" "FLEET_CONFIG=$R.json python3 fleet/fleet.py --check >/dev/null && [ -z \"\$(git -C $R status --porcelain -- REGISTRY.md)\" ] && git -C $R.git log -1 --format=%s | grep -q '1 action from the dashboard'"
+expect "the page gets the name, the handle and the face's kit and look" "FLEET_CONFIG=$R.json python3 fleet/fleet.py >/dev/null && jq -e '.rows[] | select(.loop == \"boss\") | .name == \"Head office\" and .handle == \"captain\" and .avatar == \"chief\" and .look == 42' $R-out/loops.json >/dev/null"
+loopact '[["boss", "", "", ""], ["com.me.shop", "shop", "", "writer"]]'
+expect "blanks clear a row's cells, a cleared handle's readers name the loop, and a name may be its own short name" "rapply && jq -e '[.[] | .status] == [\"applied\", \"applied\"]' $R/res.json >/dev/null && grep -q '^| com.me.shop | P | cloud | routine:shop | daily |  |  | boss | boss | boss |  | writer | shop |\$' $R/REGISTRY.md"
+
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
