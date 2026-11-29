@@ -25,6 +25,7 @@ def load_config():
             "jobs": cfg.get("jobs") and Path(cfg["jobs"]).expanduser(),
             "kit": Path(cfg.get("kit", os.environ.get("AGENT_OPS_KIT", Path.home() / ".agent-ops/kit"))).expanduser(),
             "improvements": path("improvements", "improvements.jsonl"), "kpi": path("kpi", "kpi.jsonl"), "goods": path("goods", "goods.jsonl"),
+            "achievements": path("achievements", "achievements.jsonl"),
             "eval": path("eval", "eval/result.json"),
             "refresh": cfg.get("refresh", "Rebuilt by fleet.py"), "waiting": cfg.get("waiting", {}), "talk": cfg.get("talk", {})}
 
@@ -964,6 +965,10 @@ def build():
             "role", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "floor", "target", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
+    won = {}  # the Targets each loop met, from the ledger fleet/ratchet.py --record appends to: a line each, newest first, as
+    for a in map(json.loads, filter(str.strip, lines(C["achievements"]))):  # `date | target | weekly values`, since cells are scalars
+        won.setdefault(a["loop"], []).insert(0, f"{a['date']} | {a['target']} | " + ", ".join(str(w["value"]) for w in a["weeks"]))
+    for r in rows: r["achievements"] = "\n".join(won.get(r["loop"], [])) or None
 
     meta = [{"label": "Built", "value": now.isoformat(timespec="minutes")},
             {"label": "Mode", "value": "health" if health else "fleet"},

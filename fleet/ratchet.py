@@ -5,11 +5,13 @@ running total's value is already its 7-day gain).
   Target raise: met its Target in each of the last 3 weeks. Proposed: the median of those 3, never below the Target.
   Floor raise: on the safe side of its Floor in each of the last 4 weeks. Proposed: the worst of those 4, never looser.
 The last weeks end with this week, or last week while this one has no value yet; a week with no value means no candidate.
-Read-only. Prints one line a candidate, or with --json {"date", "candidates": [...]}."""
+Prints one line a candidate, or with --json {"date", "candidates": [...]}. With --record it also appends each Target
+candidate to the achievements ledger (config key `achievements`), once per loop and Target, so a met goal outlives the Target
+line raised over it, and the JSON lists those it added under "recorded"."""
 import datetime as dt, json, math, statistics, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import LEVEL, ahead, checks, clock, goal, level, memo_checkouts, num, tables, where
+from fleet import C, LEVEL, ahead, checks, clock, goal, level, lines, memo_checkouts, num, tables, where
 
 WEEKS = {"target": 3, "floor": 4}
 
@@ -42,7 +44,7 @@ def candidate(reg, kind, g, rs, now):
     proposed = nice(statistics.median(values) if kind == "target" else worst, lv[1], kind == "floor")
     if not ahead(proposed, lv[0], lv[1]): return None
     c = {"loop": reg["Loop"], "project": reg.get("Project", ""), "kind": kind, "owner": "supervisor" if kind == "target" else "founder",
-         "file": where(g["orders_file" if kind == "target" else "charter_file"]), "better": lv[1], "current": lv[0], "proposed": proposed,
+         "file": where(g["orders_file" if kind == "target" else "charter_file"]), "better": lv[1], "current": lv[0], "proposed": proposed, "text": g[kind],
          "weeks": [{"week": w, "value": v} for w, v in weeks], "from": line, "to": change(line, proposed)}
     aim = kind == "floor" and level(g["target"])
     if aim and ahead(proposed, aim[0], aim[1]): c["note"] = f"passes the Target {g['target']}: raise the Target first"
@@ -56,9 +58,21 @@ def candidates():
         out += filter(None, (candidate(reg, k, g, by.get(reg["Loop"], []), now) for k in WEEKS))
     return {"date": now.date().isoformat(), "candidates": out}
 
+def record(r):
+    """Appends each Target candidate not yet in the achievements ledger as {date, loop, project, target, weeks, file}; returns them."""
+    f, key = C["achievements"], lambda a: (a["loop"], a["target"])
+    seen = {key(json.loads(l)) for l in lines(f) if l.strip()}
+    new = [{"date": r["date"], "loop": c["loop"], "project": c["project"], "target": c["text"],
+            "weeks": c["weeks"], "file": c["file"]} for c in r["candidates"] if c["kind"] == "target"]
+    new = [a for a in new if key(a) not in seen]
+    if new:
+        with open(f, "a") as out: out.write("".join(json.dumps(a) + "\n" for a in new))
+    return new
+
 if __name__ == "__main__":
     r = candidates()
-    if sys.argv[1:] == ["--json"]: print(json.dumps(r)); sys.exit()
+    if "--record" in sys.argv: r["recorded"] = record(r)
+    if "--json" in sys.argv: print(json.dumps(r)); sys.exit()
     for c in r["candidates"]:
         print(f"{c['kind'].capitalize()} raise {c['loop']} ({c['owner']}): {c['current']} -> {c['proposed']} from weeks "
               + ", ".join(str(w["value"]) for w in c["weeks"]) + f" in {c['file']}: `{c['from']}` -> `{c['to']}`" + (f" ({c['note']})" if "note" in c else ""))
