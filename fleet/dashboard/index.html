@@ -424,7 +424,7 @@ textarea.fx-input { resize: vertical; }
     <div class="fx-card fx-plain fx-disc">
       <details id="health-sec"><summary><span>Fleet health</span><small data-draw="health-sum" data-source="loops changes"></small></summary>
         <div id="evals" data-draw="evals" data-source="loops changes talk"></div>
-        <div id="improver"><h3 class="fx-group"><span>Improver</span><span data-draw="improver-rate" data-source="changes">—</span></h3><ul class="fx-list" data-draw="improver-list" data-source="changes"></ul></div>
+        <div id="improver"><h3 class="fx-group"><span>Improver</span><span data-draw="improver-rate" data-source="changes loops">—</span></h3><ul class="fx-list" data-draw="improver-list" data-source="changes loops"></ul></div>
       </details>
       <details id="services"><summary><span>Services and one-off jobs</span><small data-draw="svc-count" data-source="loops">—</small></summary>
         <ul class="fx-list" data-draw="svc-list" data-source="loops"></ul>
@@ -1691,16 +1691,20 @@ canvas.querySelector('.fx-cv-tools').addEventListener('click', (e) => {
   ({in: () => zoomTo(CV.s * 1.25), out: () => zoomTo(CV.s / 1.25), one: () => zoomTo(1), fit, big: () => expand(!CV.big)})[b.dataset.cv]();
 });
 
-/* the improver's history: every change, newest first, and its hit rate, the share of read changes that moved their metric */
+/* the improver's history: every change, newest first, and its hit rate, the share of read changes that moved their metric.
+   Before its first change it lists the loops it watches (Improver on), so the card is there from the day one opts in. */
+const watched = () => { const l = dash.data('loops'); return l.status === 'ok' ? scoped(l.data).filter((r) => r.improver) : []; };
 dash.draw('improver-rate', (e) => {
   const rows = changesOf(); if (!rows) { e.textContent = '—'; return; }
-  const mine = scoped(rows), [hits, read] = hitRate(mine), open = mine.filter((c) => c.outcome === 'pending').length;
-  e.textContent = read ? hits + ' of ' + read + ' moved their metric' + (open ? ' · ' + open + ' pending' : '') : open ? open + ' pending, none read yet' : '';
+  const mine = scoped(rows), [hits, read] = hitRate(mine), open = mine.filter((c) => c.outcome === 'pending').length, n = watched().length;
+  e.textContent = read ? hits + ' of ' + read + ' moved their metric' + (open ? ' · ' + open + ' pending' : '') : open ? open + ' pending, none read yet'
+    : n ? 'watches ' + n + (n === 1 ? ' loop' : ' loops') + ', no change yet' : '';
 });
 dash.draw('improver-list', (ul) => {
-  /* a fleet with no improver, or none of its changes in the picked project, shows no card */
+  /* a fleet with no improver, or neither a change nor a loop with Improver on in the picked project, shows no card */
   const c = dash.data('changes'), rows = c.status === 'ok' ? scoped(c.data) : [];
   ul.replaceChildren();
+  if (!rows.length) return capped(ul, watched(), 12, 'improver', (r) => expandRow('w:' + r.loop, [dot('none', 'Watched'), titleCell(loopTitle(r), 'Improver on · ' + ({met: 'at its Floor', below: 'below its Floor', measured: 'Good measured, no Floor'}[r.kpi] || 'Good not measured yet')), el('span', 'r', 'watched')], loopMore(r)));
   capped(ul, rows, 12, 'improver', (x) => {
     const [tone, label] = OUTCOME(x), right = el('span', 'r');
     right.append(el('span', '', x.outcome === 'pending' && x.read_date ? 'read ' + rel(x.read_date) : label));
@@ -1875,7 +1879,7 @@ dash.draw('sheet', (box) => {
 dash.onData(() => {
   const rows = (id) => { const d = dash.data(id); return d.status === 'ok' ? d.data : null; }, l = rows('loops'), w = rows('waiting'), c = rows('changes');
   document.querySelectorAll('#scope').forEach((e) => { e.hidden = !!l && !!w && new Set([...l, ...w].map((r) => r.scope).filter(Boolean)).size < 2 && !dash.params().project; });
-  document.querySelectorAll('#improver').forEach((e) => { e.hidden = !c || !scoped(c).length; });
+  document.querySelectorAll('#improver').forEach((e) => { e.hidden = !(c && scoped(c).length) && !(l && scoped(l).some((r) => r.improver)); });
   /* with no registry, health mode: no tabs, no graph */
   const hide = {'title-fleet': health(), 'title-health': !health(), tabs: health(), 'factory-card': health(), 'loop-groups': !health(), 'health-sec': health(),
     'foot-window': !ledger(), 'foot-registry': health()};
