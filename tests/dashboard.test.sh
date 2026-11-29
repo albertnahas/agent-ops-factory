@@ -69,7 +69,8 @@ html(rows, [], loops["meta"], "Loop fleet")
 EOF
 cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/big.html"
 
-# queue items the page can act on, an applied dismiss whose rebuilt data hasn't landed, and a result the queue changed under
+# queue items the page can act on, an applied dismiss whose rebuilt data hasn't landed, and a result the queue changed under;
+# ops-a has Improver on and no change yet
 python3 - <<'EOF'
 import datetime as dt, json, sys; sys.path.insert(0, "fleet"); from fleet import html, C
 loops = json.loads((C["out"] / "loops.json").read_text())
@@ -81,7 +82,7 @@ rows = [item("Renew the domain", "To do", day(3), "a"), item("Pick a price", "De
 at = dt.datetime.now().astimezone().isoformat()
 store = {"actions": {}, "applied": {"s1": {"key": "d" * 64, "action": "extend", "to": day(9), "status": "stale", "at": at},
                                     "s2": {"key": "e" * 64, "action": "dismiss", "to": None, "status": "applied", "at": at}}}
-html(loops["rows"], rows, loops["meta"], "Loop fleet", store=store)
+html([{**r, "improver": r["loop"] == "ops-a"} for r in loops["rows"]], rows, loops["meta"], "Loop fleet", store=store)
 EOF
 cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/acts.html"
 python3 - "$AGENT_OPS_DIR/acts.html" "$AGENT_OPS_DIR/readonly.html" <<'EOF2'
@@ -120,6 +121,7 @@ expect "every waiting item is listed, dated or not"  "q odd '.waiting.badge == 7
 expect "a loop's drawer lists its changes"              "q odd '.loops.changes == 5'"
 expect "the Improver card lists the scope's changes and its hit rate, which a closed change doesn't count in" "q odd '.improver.rows == (if .improver.scope == \"Shop\" then 5 else 6 end) and (.improver.rate | startswith(\"1 of 2 moved their metric\")) and .improver.detail'"
 expect "a fleet with no changes shows no Improver card" "q clique '.improver.rows == 0 and .improver.hidden'"
+expect "before its first change the Improver card lists the loops it watches" "q acts '(.improver.hidden | not) and .improver.rows == 1 and (.improver.rate | startswith(\"watches 1 loop,\"))'"
 # the form asks the spec's questions in its order and builds the prompt the skill reads, checked against the spec file itself
 want() { python3 - "$1" "$2" <<'P'
 import json, sys
