@@ -292,7 +292,8 @@ const drawer = async (name) => {
   const row = page.locator(`#factory-graph .fx-lrow[data-loop="${name}"]`);
   if (!await row.count()) return null;
   await row.first().click(); await frames();
-  const out = {p: await sheetText(), changes: await page.evaluate(() => document.querySelectorAll('.fx-sheet .fx-changes li').length)};
+  const out = {p: await sheetText(), changes: await page.evaluate(() => document.querySelectorAll('.fx-sheet .fx-changes li').length),
+    title: await page.evaluate(() => ({h2: document.querySelector('.fx-sheet h2')?.textContent, at: document.querySelector('.fx-sheet h2 .fx-id')?.textContent ?? null}))};
   if (process.env.SHOTS && name === 'shop1') await page.screenshot({path: process.env.SHOTS + '/loop-changes.png'});
   await close(); return out;
 };
@@ -301,6 +302,9 @@ if (shop1) { loops.changes = shop1.changes; loops.good = shop1.p.find((s) => s.s
 if (lonely) loops.measured = lonely.p.find((s) => s.startsWith('Good: '));
 const nobody = await drawer('nobody');
 const opsA = await drawer('ops-a');
+/* a handle shows only in its loop's drawer, as @handle after the name; the row and the page outside the drawer use the name */
+if (opsA) loops.handle = {...opsA.title, row: await page.textContent('#factory-graph .fx-lrow[data-loop="ops-a"] bdi'),
+  elsewhere: await page.evaluate(() => document.querySelector('main, body').innerText.includes('warden'))};
 if (opsA) loops.aim = ['Floor safe', 'Its supervisor', 'Good: '].map((t) => opsA.p.find((s) => s.startsWith(t)));
 if (nobody) { loops.offGood = nobody.p.find((s) => s.startsWith('Good: ')); loops.offOwner = nobody.p.find((s) => s.startsWith('Needs you')); }
 

@@ -559,9 +559,8 @@ document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => b.prepend(icon(
 const groupBy = (rows, key) => rows.reduce((m, r) => { const k = key(r); (m.get(k) || m.set(k, []).get(k)).push(r); return m; }, new Map());
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const dot = (tone, label) => { const d = el('span', 'fx-dot'); d.dataset.tone = tone; if (label) { d.setAttribute('role', 'img'); d.setAttribute('aria-label', label); } return d; };
+/* a loop's name in people's eyes: its Loop less any reverse-domain prefix. Its Handle shows only in its drawer, as @handle */
 const shortName = (loop) => String(loop).replace(/^(?:[\w-]+\.)+(?=[^.]+$)/, '');
-/* a loop's name in people's eyes: its registry Handle, else its Loop less any reverse-domain prefix */
-const nameOf = (r) => { if (r.handle) return r.handle; const l = dash.data('loops'); return (l.status === 'ok' && l.data.find((x) => x.loop === r.loop)?.handle) || shortName(r.loop); };
 /* a loop's face: a 16x16 sprite of its Avatar kit (else its Role's, else one its name picks) in its project's colour, grey
    while it fails. Kits are gear on the head and a prop in hand; fleet.py's KITS lists the same names. Letters are colours:
    S body, H gear (s and h their shade), K outline, F skin, E eyes, and the fixed ones in FACE_INK. */
@@ -599,8 +598,8 @@ const face = (r, size = 22) => {
   svg.innerHTML = Object.entries(paths).map(([fill, d]) => fill === 'shade' ? '<path d="' + d + '" fill="#000" opacity=".28"/>' : '<path d="' + d + '" fill="' + fill + '"/>').join('');
   return svg;
 };
-/* a loop's title: face, handle, and the loop's own name beside a handle, so a row needs no lookup */
-const loopTitle = (r) => { const s = el('span', 'fx-who'); s.append(face(r), el('bdi', '', nameOf(r))); if (nameOf(r) !== shortName(r.loop)) s.append(el('span', 'fx-id', shortName(r.loop))); return s; };
+/* a loop's title: its face and its name */
+const loopTitle = (r) => { const s = el('span', 'fx-who'); s.append(face(r), el('bdi', '', shortName(r.loop))); return s; };
 const today = () => new Date().toISOString().slice(0, 10);
 const dayDiff = (iso) => Math.round((new Date(iso + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
 const dayMonth = (iso) => new Date(iso.slice(0, 10) + 'T12:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
@@ -890,7 +889,7 @@ const rowOf = (loop) => { const l = dash.data('loops'); return l.status === 'ok'
 const who = (n) => {
   const r = n && rowOf(n);
   if (!r) return n === 'you' ? el('span', '', 'you') : n ? el('span', '', n) : null;
-  const b = el('button', 'fx-name', nameOf(r)); b.type = 'button'; b.title = r.loop;
+  const b = el('button', 'fx-name', shortName(r.loop)); b.type = 'button'; b.title = r.loop;
   b.onclick = (e) => { e.stopPropagation(); openSheet({kind: 'loop', id: r.loop}, b); };
   return b;
 };
@@ -939,7 +938,7 @@ const loopTalk = (r, box) => {
   else box.append(el('p', 'fx-muted', 'Nothing said in this window.'));
   /* the composer: the page sends nothing, it writes the prompt you paste into Claude Code */
   const form = el('div', 'fx-compose'), ta = el('textarea', 'fx-input'), go = el('div', 'fx-built');
-  ta.rows = 2; ta.placeholder = 'Message ' + nameOf(r) + '…'; ta.setAttribute('aria-label', 'Message ' + nameOf(r)); ta.value = FX.drafts?.[r.loop] || '';
+  ta.rows = 2; ta.placeholder = 'Message ' + shortName(r.loop) + '…'; ta.setAttribute('aria-label', 'Message ' + shortName(r.loop)); ta.value = FX.drafts?.[r.loop] || '';
   const sync = () => { (FX.drafts ||= {})[r.loop] = ta.value; go.replaceChildren(...(ta.value.trim() ? [copyBtn(tellPrompt(r, ta.value), 'Copy for Claude Code')] : [])); };
   ta.oninput = sync; sync();
   form.append(ta, go, el('p', 'fx-muted', 'Paste it into Claude Code. The page itself sends nothing.'));
@@ -989,10 +988,12 @@ const loopChanges = (r) => {
 /* a loop's KPI, read from its checks at each build: its Good against the Floor and, below it with Improver on, the
    attempts left before it comes to you; a Good with no bar is measured, against no Floor; a check with no Good line gives no KPI */
 /* the Good against its Target, the goal, and its Floor, the danger line */
-const targetText = (r) => r.target && 'Target ' + r.target + (['met', 'below'].includes(r.target_state) ? ' (' + r.target_state + ')' : '');
-const floorText = (r) => r.floor ? 'Floor ' + r.floor : 'no Floor set';
+/* a Floor or Target as its level ("at least 48", "at most 15"), its sentence left to the charter; the whole line when it has none */
+const levelOf = (t) => String(t).match(/\b(?:at least|at most)\s+[\d,]*\.?\d+%?/i)?.[0] || t;
+const targetText = (r) => r.target && 'Target ' + levelOf(r.target) + (['met', 'below'].includes(r.target_state) ? ' (' + r.target_state + ')' : '');
+const floorText = (r) => r.floor ? 'Floor ' + levelOf(r.floor) : 'no Floor set';
 const goodText = (r) => r.kpi === 'met' || r.kpi === 'below'
-  ? [r.kpi_value, targetText(r), 'Floor ' + (r.floor || r.kpi_bar) + ' (' + (r.kpi === 'met' ? 'safe' : r.kpi_since ? 'below since ' + dayMonth(String(r.kpi_since)) : 'below') + ')',
+  ? [r.kpi_value, targetText(r), 'Floor ' + (r.floor ? levelOf(r.floor) : r.kpi_bar) + ' (' + (r.kpi === 'met' ? 'safe' : r.kpi_since ? 'below since ' + dayMonth(String(r.kpi_since)) : 'below') + ')',
     r.kpi === 'below' && r.kpi_attempts != null && 'attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2), r.kpi_escalated && 'sent to you', r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of))].filter(Boolean).join(' · ')
   : r.kpi === 'measured' ? [r.kpi_value, r.kpi_better && r.kpi_better + ' is better', targetText(r), r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of)), floorText(r)].filter(Boolean).join(' · ')
   : ['not measured', targetText(r), floorText(r)].filter(Boolean).join(' · ');
@@ -1041,7 +1042,7 @@ const loopGoal = (r) => {
   const [tone, head, owner] = goalState(r), box = section('goal', 'Goal', tone), h = el('p', 'fx-head');
   h.append(icon('gauge', 16), el('b', '', head)); box.append(h);
   if (owner) { const p = el('p', 'fx-owner'); p.dataset.who = owner[0]; p.append(icon(owner[0] === 'you' ? 'user' : 'check', 14), el('span', '', owner[1])); box.append(p); }
-  const read = ['met', 'below', 'measured'].includes(r.kpi), text = read ? goodText(r) : [r.floor && 'Floor ' + r.floor, targetText(r)].filter(Boolean).join(' · ');
+  const read = ['met', 'below', 'measured'].includes(r.kpi), text = read ? goodText(r) : [r.floor && floorText(r), targetText(r)].filter(Boolean).join(' · ');
   if (text) { const p = el('p', 'fx-good'); p.append(el('b', '', read ? 'Good: ' : 'Goal: '), document.createTextNode(text)); box.append(p); }
   return box;
 };
@@ -1198,7 +1199,7 @@ dash.draw('loop-list', (box) => {
   if (l.status !== 'ok') return failed(box, 'loop list', l.status);
   const order = [...URGENT, ...GAPS, 'healthy', 'ran', 'paused'];
   const rows = scoped(l.data).filter((r) => !NOT_LOOP.includes(r.project))
-    .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || nameOf(a).localeCompare(nameOf(b)));
+    .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || shortName(a.loop).localeCompare(shortName(b.loop)));
   if (!rows.length) { const d = el('div', 'fx-card fx-empty'); d.append(icon('check', 16), el('span', '', 'No loops match.')); box.append(d); return; }
   const groups = groupBy(rows, (r) => (runtimeOf(r) || [, , 'Run ledger'])[2]);
   const urgent = (rs) => rs.filter((r) => URGENT.includes(r.status)).length;
@@ -1273,7 +1274,7 @@ const factoryGraph = (rows, problems, params = dash.params()) => {
   nodes.forEach((n) => deep(n.id));
   const order = [...nodes.values()].filter((n) => n.col === 'checkers').sort((a, b) => depth.get(b.id) - depth.get(a.id) || String(a.id).localeCompare(b.id)).concat(ends);
   const place = new Map(order.map((n, k) => [n.id, k])), rank = (n) => Math.min(...outs(n.id).map((e) => place.get(e.to)));
-  const groups = [...groupBy([...nodes.values()].filter((n) => n.col === 'workers').sort((a, b) => rank(a) - rank(b) || nameOf(a.row).localeCompare(nameOf(b.row))),
+  const groups = [...groupBy([...nodes.values()].filter((n) => n.col === 'workers').sort((a, b) => rank(a) - rank(b) || shortName(a.row.loop).localeCompare(shortName(b.row.loop))),
     (n) => n.row.project || 'General')];
   const mean = (ns, f) => ns.reduce((s, n) => s + f(n), 0) / ns.length;
   groups.sort(([a, na], [b, nb]) => mean(na, rank) - mean(nb, rank) || a.localeCompare(b));
@@ -1306,7 +1307,7 @@ const factoryGraph = (rows, problems, params = dash.params()) => {
   const sups = loops.filter((r) => r.supervisor && r.supervisor !== r.loop && nodes.get(person(r.supervisor))?.kind === 'loop').map((r, i) => ({from: r.supervisor, to: r.loop, i}));
   return {nodes, edges, escs, outs, ins, order, groups, chain, route, ladder, doors, glass, loops, sups, hasChief: loops.some((r) => r.role === 'chief')};
 };
-const fname = (n) => n.kind === 'loop' ? nameOf(n.row) : n.kind === 'you' ? 'You' : n.kind === 'nobody' ? 'Nobody' : n.id;
+const fname = (n) => n.kind === 'loop' ? shortName(n.row.loop) : n.kind === 'you' ? 'You' : n.kind === 'nobody' ? 'Nobody' : n.id;
 const fcurve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `M${x1},${y1}C${m},${y1} ${m},${y2} ${x2},${y2}`; };
 /* what the graph shows, remembered per viewer in this browser: one kind of line at a time, and problems only. The
    default is escalations, the one question the page answers first: what can reach you */
@@ -1436,7 +1437,7 @@ const routeList = (box, g) => {
     (under.get(to) || under.set(to, []).get(to)).push(n); });
   const keys = [...under.keys()].sort((a, b) => (a === NOBODY) - (b === NOBODY) || (rank.get(a) ?? 1e9) - (rank.get(b) ?? 1e9));
   keys.forEach((k) => {
-    const ns = under.get(k).sort((a, b) => URGENT.includes(b.row.status) - URGENT.includes(a.row.status) || nameOf(a.row).localeCompare(nameOf(b.row)));
+    const ns = under.get(k).sort((a, b) => URGENT.includes(b.row.status) - URGENT.includes(a.row.status) || shortName(a.row.loop).localeCompare(shortName(b.row.loop)));
     const t = g.nodes.get(k), sec = el('section', 'fx-route' + (k === NOBODY ? ' gap' : '')), head = el('h3', 'fx-group'), name = el('span');
     const title = k === YOU ? 'You read these' : k === NOBODY ? 'Nobody reads these' : 'Read by ' + fname(t), path = k === YOU || k === NOBODY ? null : g.route(k);
     name.append(el('bdi', '', title), el('small', '', String(ns.length)));
@@ -1703,7 +1704,7 @@ dash.draw('improver-list', (ul) => {
   capped(ul, rows, 12, 'improver', (x) => {
     const [tone, label] = OUTCOME(x), right = el('span', 'r');
     right.append(el('span', '', x.outcome === 'pending' && x.read_date ? 'read ' + rel(x.read_date) : label));
-    return expandRow('c:' + x.id, [dot(tone, label), titleCell(x.change || x.id, [nameOf(x), x.metric].filter(Boolean).join(' · ')), right], changeDetail(x), tone === 'bad' ? 'bad' : null);
+    return expandRow('c:' + x.id, [dot(tone, label), titleCell(x.change || x.id, [shortName(x.loop), x.metric].filter(Boolean).join(' · ')), right], changeDetail(x), tone === 'bad' ? 'bad' : null);
   });
 });
 
@@ -1825,7 +1826,7 @@ const anyRow = (id) => { const l = dash.data('loops'); return l.status === 'ok' 
 const SHEETS = {
   loop: ({id}) => {
     const r = anyRow(id); if (!r) return null;
-    return {title: nameOf(r), face: r, tone: TONE[r.status], sub: [LABEL[r.status], r.project || 'General', r.loop !== nameOf(r) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
+    return {title: shortName(r.loop), face: r, handle: r.handle, tone: TONE[r.status], sub: [LABEL[r.status], r.project || 'General', r.loop !== shortName(r.loop) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
       const reg = registered(r);
       [loopHealth(r), reg && loopGoal(r), reg && loopWho(r), reg && loopOrders(r), loopChanges(r), defsRow(r), loopActs(r)].forEach((x) => x && box.append(x));
       if (registered(r)) loopTalk(r, box);
@@ -1837,7 +1838,7 @@ const SHEETS = {
     return {title: fname(n), sub: n.kind === 'you' ? 'Every path that can reach you' : n.kind === 'nobody' ? 'Loops nobody reads' : n.service ? 'Service' : 'Not in the registry', fill: (box) => box.append(...nodeParas(g, id))};
   },
   needs: () => ({title: 'Needs you', sub: [countOf('attention') && countOf('attention') + ' to look at', waitingNow()?.length && waitingNow().length + ' waiting'].filter(Boolean).join(' · ') || 'Nothing right now', fill: needsBody}),
-  form: () => FX.form && {title: FX.form.form === 'edit' ? 'Change ' + nameOf(FX.form.row) : 'New loop', fill: formBody},
+  form: () => FX.form && {title: FX.form.form === 'edit' ? 'Change ' + shortName(FX.form.row.loop) : 'New loop', fill: formBody},
 };
 dash.draw('sheet', (box) => {
   const cur = FX.stack[FX.stack.length - 1], prev = box.querySelector('.fx-sheet');
@@ -1854,6 +1855,7 @@ dash.draw('sheet', (box) => {
     back.onclick = () => { FX.stack.pop(); dash.draw('sheet'); }; head.append(back); }
   else head.append(page.tone ? dot(page.tone, LABEL[page.tone]) : el('span'));
   if (page.face) h.prepend(face(page.face, 26));
+  if (page.handle) h.append(el('span', 'fx-id', '@' + page.handle));
   title.append(h); if (page.sub) title.append(el('small', '', page.sub));
   head.append(title, x);
   const more = el('div', 'fx-more'); page.fill(more);
