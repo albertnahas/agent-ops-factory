@@ -510,7 +510,7 @@ def ledger(now):
 # line improve_read.py reads it with, and the improver's revert line
 OPENS = ("id", "date", "loop", "pr", "change", "trace", "hypothesis", "metric", "better", "targets", "runs", "read_date")
 READS = ("outcome", "moved", "baseline", "after", "pass_rate_before", "pass_rate_after", "result")
-IMPROVEMENT = OPENS + READS + ("revert_pr",)
+IMPROVEMENT = OPENS + ("friction",) + READS + ("revert_pr",)  # friction: the 1% line it acts on, when it does
 
 def improvements(scope_of):
     """The improver's history from improvements.jsonl: a line per change when its PR opens, then lines with the same id
@@ -571,6 +571,15 @@ def jsonl(f):
         except (ValueError, RecursionError): continue
         if isinstance(r, dict): out.append(r)
     return out
+
+def frictions(n=7):
+    """Each loop's last n `1%:` lines up to now, newest first, as {date, text}: what claude-run logs as `friction` when a run
+    ends by naming the one thing that slowed it down. An idea for the improver, never evidence: checks judge changes."""
+    by, now = {}, clock()
+    for r in jsonl(C["ledger"]):
+        at, text = when(r.get("date")), name(r.get("friction"))
+        if text and name(r.get("loop")) and at and at <= now: by.setdefault(str(r["loop"]), []).append({"date": at.isoformat(), "text": clip(text, 300)})
+    return {loop: sorted(fs, key=lambda f: f["date"], reverse=True)[:n] for loop, fs in by.items()}
 
 def checks():
     """Each loop's check lines up to now, oldest first, with `at` parsed: the ledger's and those of the checks the builder runs."""
@@ -958,12 +967,16 @@ def build():
         if r["loop"] in ours:
             k = kpi(r["loop"], by.get(r["loop"], []), changes, today, r["improver"], r["floor"], r["target"])
             r.update({col: k.get(key) for key, col in KPI.items()})
+    rubs = frictions(1)
+    for r in rows:  # its latest 1% line, the run's own word on what slowed it down
+        f = rubs.get(r["loop"], [None])[0]
+        r.update(friction=f and f["text"], friction_at=f and f["date"][:16])
     said = talk(rows, now)
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
             "next_due", "next_runs", "took", "pass_rate", "checks", "cost", "history", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "name", "avatar", "look",
-            "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", *KPI.values()]
+            "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "friction", "friction_at", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
     won = {}  # the Targets each loop met, from the ledger fleet/ratchet.py --record appends to: a line each, newest first, as
     for a in map(json.loads, filter(str.strip, lines(C["achievements"]))):  # `date | target | weekly values`, since cells are scalars

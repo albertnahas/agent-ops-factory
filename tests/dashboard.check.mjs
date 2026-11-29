@@ -381,11 +381,16 @@ const drawer = async (name) => {
   await row.first().click(); await frames();
   const out = {p: await sheetText(), changes: await page.evaluate(() => document.querySelectorAll('.fx-sheet .fx-changes li').length),
     groups: await page.evaluate(() => [...document.querySelectorAll('.fx-sheet .fx-changes')].map((ul) => ul.previousElementSibling?.textContent)),
-    title: await page.evaluate(() => ({h2: document.querySelector('.fx-sheet h2')?.textContent, at: document.querySelector('.fx-sheet h2 .fx-id')?.textContent ?? null}))};
+    title: await page.evaluate(() => ({h2: document.querySelector('.fx-sheet h2')?.textContent, at: document.querySelector('.fx-sheet h2 .fx-id')?.textContent ?? null})),
+    onePct: await page.evaluate(() => { const p = [...document.querySelectorAll('.fx-sheet .fx-fact')].find((f) => f.textContent.startsWith('1%: '));
+      return p ? {line: p.textContent, rubbed: !!window.rubbed, tags: [...p.querySelectorAll('span *')].map((e) => e.tagName)} : null; }),
+    moved: await page.evaluate(() => [...document.querySelectorAll('.fx-sheet .fx-moved')].flatMap((m) => [m.parentNode.querySelector('a, span:not(.fx-dot)').textContent, m.textContent]))};
   if (process.env.SHOTS && name === 'shop1') await page.screenshot({path: process.env.SHOTS + '/loop-changes.png'});
   await close(); return out;
 };
 const shop1 = await drawer('shop1'), lonely = await drawer('lonely');
+if (shop1) { loops.onePct = shop1.onePct; loops.compound = shop1.p.find((s) => / confirmed since /.test(s)); loops.moved = shop1.moved; }
+if (lonely) loops.lonelyChanges = lonely.onePct;
 if (shop1) { loops.changes = shop1.changes; loops.groups = shop1.groups; loops.good = shop1.p.find((s) => s.startsWith('Good: ')); loops.read = shop1.p.find((s) => s.includes('may change it')); }
 if (lonely) loops.measured = lonely.p.find((s) => s.startsWith('Good: '));
 const nobody = await drawer('nobody');
@@ -395,6 +400,7 @@ if (opsA) loops.handle = {...opsA.title, row: await page.textContent('#factory-g
   elsewhere: await page.evaluate(() => document.querySelector('main, body').innerText.includes('warden'))};
 if (opsA) loops.met = opsA.p.filter((s) => s.startsWith('Met Target'));
 if (opsA) loops.aim = ['Floor safe', 'Its supervisor', 'Good: '].map((t) => opsA.p.find((s) => s.startsWith(t)));
+if (nobody) { loops.offPct = nobody.onePct?.line; loops.offChanges = nobody.changes; }
 if (nobody) { loops.offGood = nobody.p.find((s) => s.startsWith('Good: ')); loops.offOwner = nobody.p.find((s) => s.startsWith('Needs you')); }
 
 /* Fleet health and the Improver, folded under the graph */
