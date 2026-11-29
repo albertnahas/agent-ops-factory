@@ -1086,7 +1086,7 @@ const actControls = (r, more) => {
   const a = acted().get(r.key), box = el('div', 'fx-wact');
   if (a) {
     const p = el('p', '', a.pending ? actWord(a) + ', waiting to reach the queue.' : 'In the queue now.');
-    more.append(p); if (a.pending) { box.append(undoBtn(a.id)); more.append(box); }
+    more.append(p); if (a.pending && FX.db) { box.append(undoBtn(a.id)); more.append(box); }
     return;
   }
   if (FX.confirm === r.key) {
@@ -1122,7 +1122,7 @@ const pendingBox = (box, rows) => {
     b.append(p);
   }
   const ul = el('ul', 'fx-pend'), title = (key) => rows.find((r) => r.key === key)?.title || FX.titles.get(key);
-  acts.forEach((a) => { const li = el('li'); li.append(el('span', '', actWord(a) + (title(a.key) ? ' · ' + title(a.key) : ''))); li.append(undoBtn(a.id)); ul.append(li); });
+  acts.forEach((a) => { const li = el('li'); li.append(el('span', '', actWord(a) + (title(a.key) ? ' · ' + title(a.key) : ''))); if (FX.db) li.append(undoBtn(a.id)); ul.append(li); });
   late.forEach((a) => { const li = el('li', 'warn'); li.append(icon('alert', 14), el('span', '', a.status === 'stale'
     ? (a.action === 'extend' ? 'Extend to ' + dayMonth(a.to) : 'Dismiss') + (FX.titles.get(a.key) ? ' · ' + FX.titles.get(a.key) : '') + '. Changed since you acted. Act again.'
     : 'An action the queue couldn\u2019t read was dropped.')); ul.append(li); });
@@ -1130,6 +1130,8 @@ const pendingBox = (box, rows) => {
   box.append(b);
 };
 const failed = (box, what, status) => { box.append(el(box.tagName === 'UL' ? 'li' : 'div', 'fx-empty', status === 'error' ? 'The ' + what + ' failed to load.' : 'Loading…')); };
+/* the waiting rows with this page's own presses applied, ahead of the store */
+const waitingNow = () => { const w = dash.data('waiting'); return w.status === 'ok' ? live(scoped(w.data), acted()) : null; };
 const countOf = (s) => { const c = dash.data('counts'); const r = c.status === 'ok' && c.data.find((x) => x.status === s); return r ? r.n : null; };
 const metaOf = (label) => { const l = dash.data('loops'); const m = l.status === 'ok' && (l.meta || []).find((x) => x.label === label); return m ? m.value : null; };
 /* with no registry the page shows each job's own health: no factory graph, no registry, no waiting list unless the
@@ -1799,7 +1801,7 @@ const needsBody = (box) => {
     }
   }
   if (w.status !== 'ok') return;
-  const mine = live(scoped(w.data), acted());
+  const mine = waitingNow();
   if (mine.length) box.append(el('h3', 'fx-sec', mine.length + ' waiting on you'));
   pendingBox(box, scoped(w.data));
   if (!mine.length) return;
@@ -1830,7 +1832,7 @@ const SHEETS = {
     const g = factoryGraph(l.data, false, {project: ''}), n = g.nodes.get(id); if (!n) return null;
     return {title: fname(n), sub: n.kind === 'you' ? 'Every path that can reach you' : n.kind === 'nobody' ? 'Loops nobody reads' : n.service ? 'Service' : 'Not in the registry', fill: (box) => box.append(...nodeParas(g, id))};
   },
-  needs: () => ({title: 'Needs you', sub: [countOf('attention') && countOf('attention') + ' to look at', countOf('waiting') && countOf('waiting') + ' waiting'].filter(Boolean).join(' · ') || 'Nothing right now', fill: needsBody}),
+  needs: () => ({title: 'Needs you', sub: [countOf('attention') && countOf('attention') + ' to look at', waitingNow()?.length && waitingNow().length + ' waiting'].filter(Boolean).join(' · ') || 'Nothing right now', fill: needsBody}),
   form: () => FX.form && {title: FX.form.form === 'edit' ? 'Change ' + nameOf(FX.form.row) : 'New loop', fill: formBody},
 };
 dash.draw('sheet', (box) => {
