@@ -300,6 +300,8 @@ const shop1 = await drawer('shop1'), lonely = await drawer('lonely');
 if (shop1) { loops.changes = shop1.changes; loops.good = shop1.p.find((s) => s.startsWith('Good: ')); loops.read = shop1.p.find((s) => s.includes('may change it')); }
 if (lonely) loops.measured = lonely.p.find((s) => s.startsWith('Good: '));
 const nobody = await drawer('nobody');
+const opsA = await drawer('ops-a');
+if (opsA) loops.aim = ['Floor safe', 'Its supervisor', 'Good: '].map((t) => opsA.p.find((s) => s.startsWith(t)));
 if (nobody) { loops.offGood = nobody.p.find((s) => s.startsWith('Good: ')); loops.offOwner = nobody.p.find((s) => s.startsWith('Needs you')); }
 
 /* Fleet health and the Improver, folded under the graph */

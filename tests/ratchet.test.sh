@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Checks the bar and the ratchet: a parseable Floor sets the KPI's bar over the check's own, a Floor that doesn't parse falls
+# back to it, a Target reads met, below or none, and fleet/ratchet.py proposes a Target raise after 3 weeks at it and a Floor
+# raise after 4 weeks safe of it, and nothing with fewer weeks or a week missing. Made-up charters, Orders and ledger only.
+# Usage: tests/ratchet.test.sh   Needs bash, jq and python3. Writes only to a temp folder.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+export AGENT_OPS_DIR=$(mktemp -d) FLEET_NOW=2026-11-26T10:00:00  # a Thursday in ISO week 48
+D=$AGENT_OPS_DIR
+trap 'rm -rf "$D"' EXIT
+mkdir -p "$D/bin" "$D/fleet" "$D/docs/orders" && export PATH="$D/bin:$PATH"
+printf '#!/bin/sh\nexit 0\n' > "$D/bin/crontab" && chmod +x "$D/bin/crontab"
+fail=0
+expect() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fail=1; fi; }
+echo "{\"launch_agents\": \"$D/none\", \"tasks\": \"$D/none\"}" > "$D/fleet.json"
+python3 - "$D" <<'PY'
+import json, sys
+d = sys.argv[1]
+# loop: (Floor, Target or None, [(date, value, check's better, check's bar)])
+week = {45: "2026-11-05", 46: "2026-11-12", 47: "2026-11-19", 48: "2026-11-25"}
+loops = {
+    "lift":   ("at least 3,500 visits a week", "at least 4,000 visits", [(week[48], 3000, "higher", 10)]),
+    "loose":  ("keep it healthy", None, [(week[48], 70, "higher", 62)]),
+    "lower":  ("a median of at most 5 minutes", "at most 3 minutes", [(week[48], 4, "higher", 1)]),
+    "hit":    ("at least 10", "at least 12", [(week[48], 15, "higher", None)]),
+    "steady": ("at least 28 orders a week", "at least 45 orders a week",
+               [(week[45], 38, "higher", None), (week[46], 46, "higher", None), (week[47], 50, "higher", None),
+                ("2026-11-23", 20, "higher", None), (week[48], 48, "higher", None)]),
+    "short":  ("at least 28", "at least 45", [(week[47], 50, "higher", None), (week[48], 52, "higher", None)]),
+    "gap":    ("at least 28", "at least 45", [(week[45], 50, "higher", None), (week[47], 50, "higher", None), (week[48], 52, "higher", None)]),
+    "cap":    ("at least 1,000", "at least 1,200", [(week[w], v, "higher", None) for w, v in ((45, 2000), (46, 2100), (47, 2200), (48, 2300))]),
+    "rate":   ("at least 0.5", None, [(week[w], v, "higher", None) for w, v in ((45, 0.731), (46, 0.8), (47, 0.9), (48, 0.85))]),
+}
+reg = ["## Registry", "", "| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by | Improver |", "|---|---|---|---|---|---|---|---|---|"]
+runs = []
+for loop, (floor, target, vals) in loops.items():
+    reg.append(f"| {loop} | Shop | cloud | routine:{loop} | daily | `docs/{loop}.md` | | you | {'on' if loop == 'lift' else ''} |")
+    open(f"{d}/docs/{loop}.md", "w").write(f"# {loop}\n\nOrders: [orders/{loop}.md](./orders/{loop}.md)\n\n## Mission\n\n<!-- mission -->\n- **Floor:** {floor}\n<!-- /mission -->\n")
+    if target: open(f"{d}/docs/orders/{loop}.md", "w").write(f"# Orders\n\n- **Target:** {target}\n")
+    runs += [json.dumps({"loop": loop, "date": f"{at}T09:00:00", "check": "pass", "value": v, "better": b, **({"bar": bar} if bar is not None else {})}) for at, v, b, bar in vals]
+open(f"{d}/REGISTRY.md", "w").write("\n".join(reg) + "\n")
+open(f"{d}/runs.jsonl", "w").write("\n".join(runs) + "\n")
+PY
+
+python3 fleet/fleet.py >/dev/null
+row() { jq -c --arg l "$1" '.rows[] | select(.loop == $l) | [.kpi, .kpi_value, .kpi_bar, .kpi_better, .target_value, .target_state]' "$D/fleet/loops.json"; }
+expect "a Floor that parses sets the bar over the check's own, commas and all" "[ \"\$(row lift)\" = '[\"below\",3000,3500,\"higher\",4000,\"below\"]' ]"
+expect "an at most Floor, after other words, means lower is better" "[ \"\$(row lower)\" = '[\"met\",4,5,\"lower\",3,\"below\"]' ]"
+expect "a Floor that doesn't parse falls back to the check's bar, and no Target is none" "[ \"\$(row loose)\" = '[\"met\",70,62,\"higher\",null,\"none\"]' ]"
+expect "a Good at or past its Target is met"  "[ \"\$(row hit)\" = '[\"met\",15,10,\"higher\",12,\"met\"]' ]"
+python3 fleet/improve_read.py >/dev/null
+expect "the improver reads the same bar, by the same function" "jq -e 'select(.loop == \"lift\") | [.kpi, .bar, .target_value, .target_state] == [\"below\", 3500, 4000, \"below\"]' $D/kpi.jsonl >/dev/null"
+
+python3 fleet/ratchet.py --json > "$D/r.json"
+cand() { jq -c --arg l "$1" --arg k "$2" '.candidates[] | select(.loop == $l and .kind == $k) | del(.file, .project)' "$D/r.json"; }
+expect "a Target met 3 weeks running: raise it to their median, from the latest value of each week" \
+  "[ \"\$(cand steady target)\" = '{\"loop\":\"steady\",\"kind\":\"target\",\"owner\":\"supervisor\",\"better\":\"higher\",\"current\":45,\"proposed\":48,\"weeks\":[{\"week\":\"2026-W46\",\"value\":46},{\"week\":\"2026-W47\",\"value\":50},{\"week\":\"2026-W48\",\"value\":48}],\"from\":\"- **Target:** at least 45 orders a week\",\"to\":\"- **Target:** at least 48 orders a week\"}' ]"
+expect "a Floor safe 4 weeks running: raise it to the worst of them, the founder's call" \
+  "[ \"\$(cand steady floor)\" = '{\"loop\":\"steady\",\"kind\":\"floor\",\"owner\":\"founder\",\"better\":\"higher\",\"current\":28,\"proposed\":38,\"weeks\":[{\"week\":\"2026-W45\",\"value\":38},{\"week\":\"2026-W46\",\"value\":46},{\"week\":\"2026-W47\",\"value\":50},{\"week\":\"2026-W48\",\"value\":48}],\"from\":\"- **Floor:** at least 28 orders a week\",\"to\":\"- **Floor:** at least 38 orders a week\"}' ]"
+expect "the change keeps the file it goes in" "jq -e '[.candidates[] | select(.loop == \"steady\") | .file | sub(\".*/docs/\"; \"docs/\")] == [\"docs/orders/steady.md\", \"docs/steady.md\"]' $D/r.json >/dev/null"
+expect "a Floor raise past the Target says to raise the Target first, commas kept" \
+  "jq -e '[.candidates[] | select(.loop == \"cap\") | [.kind, .proposed, .to, .note]] == [[\"target\", 2200, \"- **Target:** at least 2,200\", null], [\"floor\", 2000, \"- **Floor:** at least 2,000\", \"passes the Target at least 1,200: raise the Target first\"]]' $D/r.json >/dev/null"
+expect "a Floor is rounded toward the loose side" "jq -e '[.candidates[] | select(.loop == \"rate\") | [.kind, .proposed]] == [[\"floor\", 0.73]]' $D/r.json >/dev/null"
+expect "fewer weeks, or a week missing, proposes nothing" "jq -e '[.candidates[] | select(.loop == \"short\" or .loop == \"gap\")] == []' $D/r.json >/dev/null"
+expect "a loop below its Floor or Target, or met with no Target, proposes nothing" "jq -e '[.candidates[] | select(.loop == \"lift\" or .loop == \"lower\" or .loop == \"loose\" or .loop == \"hit\")] == []' $D/r.json >/dev/null"
+expect "with no value this week yet, the weeks end last week" "FLEET_NOW=2026-11-30T10:00:00 python3 fleet/ratchet.py --json | jq -e '[.candidates[] | select(.loop == \"steady\") | .kind] == [\"target\", \"floor\"]' >/dev/null"
+expect "the plain output prints one line a candidate" "python3 fleet/ratchet.py | grep -qF 'Floor raise steady (founder): 28 -> 38 from weeks 38, 46, 50, 48 in '"
+
+[ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
