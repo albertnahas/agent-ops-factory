@@ -167,7 +167,7 @@ expect "a big fleet's Factory on All projects offers its projects, most problems
 expect "acts: an item the page can act on offers 1, 3, 7 and 14 days, 1 picked, beside Extend and Dismiss; a PR offers none" \
   "q acts '.acts.opened.chips == [\"1d:true\", \"3d:false\", \"7d:false\", \"14d:false\"] and (.acts.opened.label | startswith(\"Extend to \")) and .errors == []'"
 expect "acts: Extend shows the new date at once, before the store has it, and writes {key, action, to, at}" \
-  "q acts '.acts.extended.saved == 0 and .acts.extendedSaved.saved == 1 and .acts.extendedSaved.store[0].to == .acts.want1 and .acts.extendedSaved.store[0].action == \"extend\" and (.acts.extendedSaved.store[0] | keys) == [\"action\", \"at\", \"key\", \"to\"] and .acts.extended.due != .acts.opened.due and .acts.extended.due == .acts.extendedSaved.due'"
+  "q acts '.acts.extendedAt.saved == 0 and .acts.extendedAt.due != .acts.opened.due and .acts.extendedSaved.saved == 1 and .acts.extendedSaved.store[0].to == .acts.want1 and .acts.extendedSaved.store[0].action == \"extend\" and (.acts.extendedSaved.store[0] | keys) == [\"action\", \"at\", \"key\", \"to\"] and .acts.extended.due != .acts.opened.due and .acts.extended.due == .acts.extendedSaved.due'"
 expect "acts: the pending line says how many wait since when" "q acts '.acts.extended.pending | test(\"^1 action waiting to reach the queue since [0-9]{2}:[0-9]{2}$\")'"
 expect "acts: Undo takes it back at once and deletes the row" "q acts '.acts.undone.due == .acts.opened.due and .acts.undone.pending == null and .acts.undoneSaved.store == []'"
 expect "acts: a picked 3 days extends by 3" "q acts '.acts.three.store[0].to == .acts.want3'"
@@ -176,7 +176,7 @@ expect "acts: a decision's Dismiss asks once more, inline, and keeps it until Dr
 expect "acts: a dismissed item goes, the badge counts it out, two wait" \
   "q acts '(.acts.two.titles | index(\"Send the invoice\")) == null and .acts.two.badge == \"2\" and (.acts.two.pending | startswith(\"2 actions waiting\")) and (.acts.two.store | length) == 2'"
 expect "acts: an applied dismiss stays hidden until the rebuilt data lands" "q acts '(.acts.first.titles | index(\"Already gone\")) == null and (.acts.first.titles | index(\"Renew the domain\")) != null'"
-expect "acts: a result the queue had changed under says to act again" "q acts '.acts.first.late | length == 1 and (.[0] | test(\"^Extend to .*: changed since you acted. Act again.$\"))'"
+expect "acts: a result the queue had changed under says to act again" "q acts '.acts.first.late | length == 1 and (.[0] | test(\"^Extend to [0-9]+ [A-Z][a-z]+. Changed since you acted. Act again.$\"))'"
 expect "acts: nothing wider than the phone or the desktop, no page errors" "q acts '.acts.overflow <= 0 and .acts.deskOverflow <= 0 and .errors == []'"
 expect "a plain local page offers no actions" "q odd '.acts.offered == false'"
 

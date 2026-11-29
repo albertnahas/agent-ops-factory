@@ -574,7 +574,12 @@ sys.exit(not (len(f) == 4 and re.match(r'moot|merged into|dropped|superseded', f
 expect "the change is committed and pushed, the tree clean" "[ -z \"\$(git -C $A status --porcelain -- QUEUE.md DONE.md)\" ] && git -C $A.git log -1 --format=%s | grep -q '3 actions from the dashboard'"
 expect "at most 20 actions a run, the oldest first" "apply $A/many.json && jq -e 'keys | length == 20 and .[0] == \"c00\" and .[-1] == \"c19\"' $A/res.json >/dev/null"
 expect "nothing to do does nothing" "echo '[]' > $A/none.json && apply $A/none.json && jq -e '. == {}' $A/res.json >/dev/null"
-cp "$A/QUEUE.md" "$A/q0" && git -C "$A" remote set-url origin "$A/gone.git"
+git clone -q "$A.git" "$A-2" 2>/dev/null && sed -i.bak 's/renew it |/renew it today |/' "$A-2/QUEUE.md" \
+  && git -C "$A-2" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qam remote && git -C "$A-2" push -q 2>/dev/null
+sed -i.bak 's/renew it |/renew it soon |/' "$A/QUEUE.md" && cp "$A/QUEUE.md" "$A/q0"
+expect "local queue edits that clash with the remote: nothing applied, the edits kept, no conflict markers, a failing exit" \
+  "! apply $A/actions.json && [ ! -s $A/res.json ] && cmp -s $A/q0 $A/QUEUE.md && ! grep -q '<<<<<<<' $A/QUEUE.md && grep -q clash $A/err"
+git -C "$A" checkout -q -- QUEUE.md && cp "$A/QUEUE.md" "$A/q0" && git -C "$A" remote set-url origin "$A/gone.git"
 expect "a repo it can't bring up to date: nothing applied, no results, a failing exit" "! apply $A/actions.json && [ ! -s $A/res.json ] && cmp -s $A/q0 $A/QUEUE.md && grep -q 'up to date' $A/err"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

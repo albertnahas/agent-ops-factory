@@ -1124,9 +1124,12 @@ def apply(actions):
         else: return print("apply: the ops-git lock stayed taken for 3 minutes", file=sys.stderr)
         if any((path.parent / git("rev-parse", "--git-path", r).stdout.strip()).exists() for r in ("rebase-merge", "rebase-apply")):
             return print("apply: a rebase is open in the queue repo, left alone", file=sys.stderr)
-        b = git("branch", "--show-current").stdout.strip()  # the tracking ref, not FETCH_HEAD, as ops-git pulls
+        b, head = git("branch", "--show-current").stdout.strip(), git("rev-parse", "HEAD").stdout.strip()  # the tracking ref, not FETCH_HEAD, as ops-git pulls
         if git("fetch", "-q", "origin", b).returncode or git("rebase", "-q", "--autostash", f"origin/{b}").returncode:
             git("rebase", "--abort"); return print("apply: couldn't bring the queue repo up to date", file=sys.stderr)
+        if git("ls-files", "-u").stdout:  # pulled, but local edits clash with it: put the tree back as it was, as the heartbeat does
+            git("reset", "-q", "--hard", head); git("stash", "pop", "-q")
+            return print("apply: local edits to the queue repo clash with the remote, left as they were", file=sys.stderr)
     text = path.read_bytes().decode("utf-8").split("\n")  # strict: a file that doesn't decode is never rewritten
     stamp, out, gone = clock().astimezone().isoformat(), {}, []
     for a in todo:
@@ -1150,7 +1153,7 @@ def apply(actions):
             n = sum(r["status"] == "applied" for r in out.values())
             if git("add", "--", *files).returncode or git("commit", "-qm", f"fleet: {n} action{'s' * (n != 1)} from the dashboard", "--", *files).returncode \
                     or git("push", "-q").returncode:
-                print("apply: applied and saved here, but not pushed; the next ops-git save pushes it", file=sys.stderr)
+                print("apply: applied and committed here, but not pushed; the next push from this checkout carries it", file=sys.stderr)
     return out
 
 # --- weight: what every run loads, against its budget

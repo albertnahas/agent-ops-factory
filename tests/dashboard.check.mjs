@@ -67,8 +67,11 @@ if (acts.offered) {
   acts.opened = await state('Renew the domain');
   const due0 = await page.evaluate(() => FLEET.waiting.rows.find((r) => r.title === 'Renew the domain').due);
   acts.want1 = await day(1, due0); acts.want3 = await day(3, due0);
-  await page.click(rowSel('Renew the domain') + ' [data-extend]');
-  acts.extended = await state('Renew the domain'); /* at once: the store hasn't the row yet */
+  /* the press and the look in one step, so the stand-in store can't have landed the row yet */
+  acts.extendedAt = await page.evaluate(() => { document.querySelector('.fx-sheet [data-extend]').click();
+    const li = [...document.querySelectorAll('.fx-sheet li')].find((x) => x.querySelector(':scope > .fx-row .t bdi')?.textContent === 'Renew the domain');
+    return {saved: dash.data('actions').data.length, due: li?.querySelector('.r')?.textContent ?? null}; });
+  acts.extended = await state('Renew the domain');
   await settle(); acts.extendedSaved = await state('Renew the domain');
   await page.click('.fx-pend [data-undo]'); acts.undone = await state('Renew the domain');
   await settle(); acts.undoneSaved = await state('Renew the domain');

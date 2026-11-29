@@ -1124,7 +1124,7 @@ const pendingBox = (box, rows) => {
   const ul = el('ul', 'fx-pend'), title = (key) => rows.find((r) => r.key === key)?.title || FX.titles.get(key);
   acts.forEach((a) => { const li = el('li'); li.append(el('span', '', actWord(a) + (title(a.key) ? ' · ' + title(a.key) : ''))); li.append(undoBtn(a.id)); ul.append(li); });
   late.forEach((a) => { const li = el('li', 'warn'); li.append(icon('alert', 14), el('span', '', a.status === 'stale'
-    ? (a.action === 'extend' ? 'Extend to ' + dayMonth(a.to) : 'Dismiss') + (FX.titles.get(a.key) ? ' · ' + FX.titles.get(a.key) : '') + ': changed since you acted. Act again.'
+    ? (a.action === 'extend' ? 'Extend to ' + dayMonth(a.to) : 'Dismiss') + (FX.titles.get(a.key) ? ' · ' + FX.titles.get(a.key) : '') + '. Changed since you acted. Act again.'
     : 'An action the queue couldn\u2019t read was dropped.')); ul.append(li); });
   if (ul.childNodes.length) b.append(ul);
   box.append(b);
