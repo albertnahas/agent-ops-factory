@@ -1032,7 +1032,7 @@ const goalState = (r) => r.kpi === 'met' ? ['ok', 'Goal met', null]
     : ['you', 'Needs you: no improver works on this loop. Lift it yourself, or turn the improver on in its registry row.']]
   : r.kpi === 'measured' ? ['none', 'Goal measured, with no Floor to compare it to', ['you', 'Needs you: set a Floor in its charter\'s Mission.']]
   : !r.floor ? ['warn', 'No goal set', ['you', 'Needs you: write a Floor in its charter\'s Mission. Only you change the Mission.']]
-  : ['warn', 'Goal not measured', ['you', 'Needs you: its check prints no Good line, so nothing reads this goal. Have it print one.']];
+  : ['warn', 'Goal not measured', ['you', 'Needs you: its check prints no Good line, so nothing reads this goal. Have it print one. A running total shows once it has 7 days of history.']];
 const loopGoal = (r) => {
   const [tone, head, owner] = goalState(r), box = section('goal', 'Goal', tone), h = el('p', 'fx-head');
   h.append(icon('gauge', 16), el('b', '', head)); box.append(h);

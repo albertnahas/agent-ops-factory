@@ -570,7 +570,7 @@ def checks():
 GOOD = re.compile(r"good: (-?[0-9]+(?:\.[0-9]+)?) (higher|lower|total)(?: (-?[0-9]+(?:\.[0-9]+)?))?")
 def good(loop, ok, out, now):
     """A check the builder runs counts its Good as ops-check does: the last `good: <value> <higher|lower|total> [<bar>]`
-    line of its output, a total turned into its gain since the latest total 7 days or more before. One line a loop a day
+    line of its output, a total turned into its gain since the latest total from 7 days or more before. One line a loop a day
     goes to the goods file, as the build runs more often than the loop."""
     found = [m for m in (GOOD.fullmatch(l.rstrip()) for l in out.replace("\r", "").split("\n")) if m]
     rs = checks().get(loop, [])
@@ -579,7 +579,7 @@ def good(loop, ok, out, now):
     value, bar = (x and (float(x) if "." in x else int(x)) for x in (value, bar))
     line = {"loop": loop, "date": now.isoformat(), "check": "pass" if ok else "fail"}
     if better == "total":
-        before = [r["total"] for r in rs if num(r.get("total")) and r["at"] <= now - dt.timedelta(days=7)]
+        before = [r["total"] for r in rs if num(r.get("total")) and r["at"].date() <= (now - dt.timedelta(days=7)).date()]
         line["total"], better, value = value, "higher", value - before[-1] if before else None
     if value is not None: line.update(value=value, better=better, **({"bar": bar} if bar is not None else {}))
     with open(C["goods"], "a") as f: f.write(json.dumps(line) + "\n")
@@ -600,7 +600,7 @@ def kpi(loop, rs, opened, today, improver=True):
         streak.append(r)
     line.update(kpi="below", since=streak[-1]["at"].date().isoformat())
     if not improver: return line
-    attempts = sum(c.get("loop") == loop and str(c.get("date", "")) >= line["since"] for c in opened)
+    attempts = sum(c.get("loop") == loop and str(c.get("date") or "") >= line["since"] for c in opened)
     return {**line, "attempts": attempts, "of": OF, "escalated": attempts >= OF}
 
 def evals():

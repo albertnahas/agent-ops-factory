@@ -152,7 +152,7 @@ b 2026-11-10T08:00:00 100; b 2026-11-10T20:00:00 130
 expect "the builder logs one Good a loop a day, however often it builds" "[ \"\$(G counted)\" = '[\"2026-11-10T08:00:00\",\"fail\",100,null]' ] && [ \"\$(row counted)\" = '[\"no KPI\",null,null,null,null]' ]"
 b 2026-11-16T08:00:00 120
 expect "a total with no total 7 days before has no value yet" "[ \"\$(G counted | tail -1)\" = '[\"2026-11-16T08:00:00\",\"fail\",120,null]' ]"
-b 2026-11-17T09:00:00 140
-expect "a total's value is its gain over the 7 days before, on a failed check too" "[ \"\$(G counted | tail -1)\" = '[\"2026-11-17T09:00:00\",\"fail\",140,40]' ] && [ \"\$(row counted)\" = '[\"below\",40,50,null,\"2026-11-17\"]' ]"
+b 2026-11-17T07:00:00 140
+expect "a total's value is its gain over the 7 days before, on a failed check too" "[ \"\$(G counted | tail -1)\" = '[\"2026-11-17T07:00:00\",\"fail\",140,40]' ] && [ \"\$(row counted)\" = '[\"below\",40,50,null,\"2026-11-17\"]' ]"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
