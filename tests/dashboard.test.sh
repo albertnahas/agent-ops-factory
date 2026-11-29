@@ -46,7 +46,7 @@ change = lambda i, loop, **k: {"id": f"c{i}", "date": f"2026-11-0{i}", "loop": l
 changes = [change(6, "shop1", outcome="closed"), change(5, "shop1", outcome="closed"), change(4, "ops-a", outcome="kept", moved=False), change(3, "shop1"), change(2, "shop1", outcome="reverted", revert_pr="https://github.com/o/r/pull/9"),
            change(1, "shop1", outcome="kept", moved=True, result="pass rate 90%")]
 kpi = {"shop1": {"improver": True, "floor": "at least 62%", "kpi": "below", "kpi_value": 50, "kpi_of": 2, "kpi_attempts": 1, "kpi_since": "2026-11-15", "kpi_escalated": False, "kpi_as_of": "2026-11-21"},
-       "ops-a": {"floor": "at most 3", "kpi": "met", "kpi_value": 2, "target": "at most 1", "target_value": 1, "target_state": "below"}, "lonely": {"kpi": "measured", "kpi_value": 5, "kpi_better": "higher", "kpi_as_of": "2026-11-22", "kpi_since": 7},
+       "ops-a": {"handle": "warden", "floor": "at most 3", "kpi": "met", "kpi_value": 2, "target": "at most 1", "target_value": 1, "target_state": "below"}, "lonely": {"kpi": "measured", "kpi_value": 5, "kpi_better": "higher", "kpi_as_of": "2026-11-22", "kpi_since": 7},
        "nobody": {"improver": False, "floor": "at least 2", "kpi": "below", "kpi_value": 1, "kpi_bar": 2, "kpi_since": "2026-11-20", "kpi_as_of": "2026-11-21"}}
 for r in loops["rows"]: r.update(kpi.get(r["loop"], {}))
 said = lambda **k: {"at": None, "kind": "order", "from": None, "to": None, "loop": None, "text": "Hold the price", "read_date": None,
@@ -146,6 +146,8 @@ expect "the open form and its prompt fit the phone" "q clique '.form.overflow ==
 expect "with no question spec there's no builder" "q odd '.form.offered == 0'"
 expect "a loop's drawer says the improver may visit it" "q odd '.loops.read | test(\"The improver may change it\")'"
 expect "a Good with no bar shows as measured, with which way is better" "q odd '.loops.measured == \"Good: 5 · higher is better · as of 22 Nov · no Floor set\"'"
+expect "a handle shows only in its loop's drawer, as a small @handle after the name" \
+  "q odd '.loops.handle.h2 == \"ops-a@warden\" and .loops.handle.at == \"@warden\" and .loops.handle.row == \"ops-a\" and .loops.handle.elsewhere == false'"
 expect "a loop below its Floor with no improver comes to you, with no attempts" "q odd '.loops.offGood == \"Good: 1 · Floor at least 2 (below since 20 Nov) · as of 21 Nov\" and .loops.offOwner == \"Needs you: no improver works on this loop. Lift it yourself, or turn the improver on in its registry row.\"'"
 expect "a loop's drawer shows its Good against its Floor and its attempts" "q odd '.loops.good == \"Good: 50 · Floor at least 62% (below since 15 Nov) · attempt 1 of 2 · as of 21 Nov\"'"
 expect "a loop safe of its Floor shows its Good against its Target, and its supervisor owns the gap" "q odd '.loops.aim == [\"Floor safe, Target not met yet\", \"Its supervisor works toward the Target through its Orders.\", \"Good: 2 · Target at most 1 (below) · Floor at most 3 (safe)\"]'"
