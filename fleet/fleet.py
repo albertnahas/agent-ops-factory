@@ -414,19 +414,31 @@ def job_links(j):
     j = j or {}
     return {"runner": where(j.get("runner")), "log": tilde(Path(j["log"]).resolve()) if j.get("log") else None}
 
+def goal(reg, roots):
+    """A registry loop's charter and its text, its Orders (the first `orders/<name>.md` its charter names that is beside it),
+    the Floor its Mission keeps inside `mission` markers and the Target of its Orders, each with its whole line."""
+    charter = locate(reg.get("Charter"), reg.get("Project", ""), roots)
+    text = read(charter) if charter else ""
+    orders = next((f for f in (charter.parent / "orders" / n for n in re.findall(r"orders/([\w.-]+\.md)", text)) if exists(f)), None)
+    kept = "".join(re.findall(r"<!-- mission -->(.*?)<!-- /mission -->", text, re.S))
+    floor = re.search(r"^[-*\s]*\*\*Floor:\*\*\s*(.+?)\s*$", kept, re.M)
+    target = orders and re.search(r"^[-*\s]*\**Target(?::\**|\**:)\s*(.+?)\s*$", read(orders), re.M | re.I)
+    return {"charter_file": charter, "text": text, "orders_file": orders,
+            "floor": floor.group(1) if floor else None, "target": target.group(1) if target else None,
+            "floor_line": floor.group(0).strip() if floor else None, "target_line": target.group(0).strip() if target else None}
+
+def memo_checkouts():
+    gh = C["waiting"].get("github") or {}
+    return checkouts(gh.get("owner"), tuple(gh.get("memo_roots", ())))
+
 def definitions(reg, kind, ref, item, roots):
     """A registry loop's charter, its Orders (the first `orders/<name>.md` its charter names that is beside it), its prompt (a
     routine's claude.ai page, a desktop task's SKILL.md), its latest report, whether the charter says `status: paused`, the
     Floor its Mission keeps inside `mission` markers, and the Target line of its Orders."""
-    charter = locate(reg.get("Charter"), reg.get("Project", ""), roots)
-    text = read(charter) if charter else ""
-    orders = next((f for f in (charter.parent / "orders" / n for n in re.findall(r"orders/([\w.-]+\.md)", text)) if exists(f)), None)
+    g = goal(reg, roots)
+    charter, text, orders = g["charter_file"], g["text"], g["orders_file"]
     task = C["tasks"] / ref / "SKILL.md"
-    kept = "".join(re.findall(r"<!-- mission -->(.*?)<!-- /mission -->", text, re.S))
-    floor = re.search(r"^[-*\s]*\*\*Floor:\*\*\s*(.+?)\s*$", kept, re.M)
-    target = orders and re.search(r"^[-*\s]*\**Target(?::\**|\**:)\s*(.+?)\s*$", read(orders), re.M | re.I)
-    return {"charter": where(charter), "orders": where(orders),
-            "floor": floor.group(1) if floor else None, "target": target.group(1) if target else None,
+    return {"charter": where(charter), "orders": where(orders), "floor": g["floor"], "target": g["target"],
             "prompt": f"https://claude.ai/code/routines/{item['id']}" if kind == "routine" and (item or {}).get("id")
                       else where(task) if kind == "task" and task.is_file() else None,
             "report": where(report := newest_report(charter, text) if charter else None),
@@ -545,7 +557,8 @@ def questions():
     if bad or not all(p["value"] for p in prompts): return [], [], f"{f}: " + "; ".join(bad or ["no prompt lines"])
     return rows, prompts, None
 KPI = {"kpi": "kpi", "value": "kpi_value", "bar": "kpi_bar", "of": "kpi_of", "attempts": "kpi_attempts", "since": "kpi_since",
-       "escalated": "kpi_escalated", "date": "kpi_date", "as_of": "kpi_as_of", "better": "kpi_better"}
+       "escalated": "kpi_escalated", "date": "kpi_date", "as_of": "kpi_as_of", "better": "kpi_better",
+       "target_value": "target_value", "target_state": "target_state"}
 OF = 2  # attempts the improver gets on a loop below its Floor before it goes to you
 num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
 ahead = lambda a, b, better: a < b if better == "lower" else a > b  # strictly better
@@ -584,13 +597,26 @@ def good(loop, ok, out, now):
     if value is not None: line.update(value=value, better=better, **({"bar": bar} if bar is not None else {}))
     with open(C["goods"], "a") as f: f.write(json.dumps(line) + "\n")
 
-def kpi(loop, rs, opened, today, improver=True):
+LEVEL = re.compile(r"(at least|at most)\s+([\d,]*\.?\d+)", re.I)
+def level(text):
+    """(number, better) from the first `at least|at most <number>` in a Floor or Target, commas allowed, else None, as for
+    a Floor that says it's `unmeasured: ` yet."""
+    m = isinstance(text, str) and not text.startswith("unmeasured:") and LEVEL.search(text)
+    if not m: return None
+    n = m.group(2).replace(",", "")
+    return float(n) if "." in n else int(n), "higher" if m.group(1).lower() == "at least" else "lower"
+
+def kpi(loop, rs, opened, today, improver=True, floor=None, target=None):
     """A loop's KPI from its latest valued check, as of its date: met or below against its bar, measured with no bar, no KPI
-    with no value. Below carries since; with Improver on also the changes opened on it since, of the OF it gets."""
-    valued = [r for r in rs if num(r.get("value"))]
-    if not valued: return {"date": today, "loop": loop, "kpi": "no KPI"}
-    last = valued[-1]
-    line = {"date": today, "loop": loop, "as_of": last["at"].date().isoformat(), "value": last["value"], "better": last.get("better")}
+    with no value. The bar is the Floor's level when it parses, else the check's own. Below carries since; with Improver on
+    also the changes opened on it since, of the OF it gets. A value is also met or below its Target's level, or none."""
+    bar = level(floor)
+    valued = [{**r, "bar": bar[0], "better": bar[1]} if bar else r for r in rs if num(r.get("value"))]
+    if not valued: return {"date": today, "loop": loop, "kpi": "no KPI", "target_state": "none"}
+    last, aim = valued[-1], level(target)
+    line = {"date": today, "loop": loop, "as_of": last["at"].date().isoformat(), "value": last["value"], "better": last.get("better"),
+            **({"target_value": aim[0], "target_state": "below" if ahead(aim[0], last["value"], aim[1]) else "met"} if aim
+               else {"target_state": "none"})}
     if not num(last.get("bar")): return {**line, "kpi": "measured"}
     line["bar"] = last["bar"]
     if not ahead(last["bar"], last["value"], last.get("better")): return {**line, "kpi": "met"}
@@ -774,8 +800,7 @@ def build():
     link, reasons, loose, warn = links(registry, services, glass, bad, health)
     window_from = max(first or now.date().isoformat(), (now - dt.timedelta(days=WINDOW)).date().isoformat())
     rows, claimed = [], set()
-    gh = C["waiting"].get("github") or {}
-    roots = checkouts(gh.get("owner"), tuple(gh.get("memo_roots", ())))
+    roots = memo_checkouts()
 
     def iso(t): return t.isoformat(timespec="minutes") if t else None
 
@@ -912,7 +937,7 @@ def build():
     ours = set() if health else {g["Loop"] for g in registry}
     for r in rows:  # every registered loop's KPI, read from its checks at each build
         if r["loop"] in ours:
-            k = kpi(r["loop"], by.get(r["loop"], []), changes, today, r["improver"])
+            k = kpi(r["loop"], by.get(r["loop"], []), changes, today, r["improver"], r["floor"], r["target"])
             r.update({col: k.get(key) for key, col in KPI.items()})
     said = talk(rows, now)
     heavy = weight(rows)

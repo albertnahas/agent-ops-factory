@@ -988,12 +988,14 @@ const loopChanges = (r) => {
 };
 /* a loop's KPI, read from its checks at each build: its Good against the Floor and, below it with Improver on, the
    attempts left before it comes to you; a Good with no bar is measured, against no Floor; a check with no Good line gives no KPI */
+/* the Good against its Target, the goal, and its Floor, the danger line */
+const targetText = (r) => r.target && 'Target ' + r.target + (['met', 'below'].includes(r.target_state) ? ' (' + r.target_state + ')' : '');
+const floorText = (r) => r.floor ? 'Floor ' + r.floor : 'no Floor set';
 const goodText = (r) => r.kpi === 'met' || r.kpi === 'below'
-  ? [r.kpi_value + ' vs Floor ' + (r.floor || r.kpi_bar), r.kpi === 'met' ? 'met' : r.kpi_since ? 'below since ' + dayMonth(String(r.kpi_since)) : 'below',
+  ? [r.kpi_value, targetText(r), 'Floor ' + (r.floor || r.kpi_bar) + ' (' + (r.kpi === 'met' ? 'safe' : r.kpi_since ? 'below since ' + dayMonth(String(r.kpi_since)) : 'below') + ')',
     r.kpi === 'below' && r.kpi_attempts != null && 'attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2), r.kpi_escalated && 'sent to you', r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of))].filter(Boolean).join(' · ')
-  : r.kpi === 'measured' ? [r.kpi_value, r.kpi_better && r.kpi_better + ' is better', r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of)),
-    r.floor ? 'Floor ' + r.floor : 'no Floor set'].filter(Boolean).join(' · ')
-  : 'not measured · ' + (r.floor ? 'Floor ' + r.floor : 'no Floor set');
+  : r.kpi === 'measured' ? [r.kpi_value, r.kpi_better && r.kpi_better + ' is better', targetText(r), r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of)), floorText(r)].filter(Boolean).join(' · ')
+  : ['not measured', targetText(r), floorText(r)].filter(Boolean).join(' · ');
 /* a section of the drawer: a titled box whose kind sets its colour, and whose tone (ok, warn, bad) tints it */
 const section = (kind, title, tone) => {
   const s = el('section', 'fx-box'); s.dataset.kind = kind; if (tone) s.dataset.tone = tone;
@@ -1023,10 +1025,12 @@ const loopHealth = (r) => {
   if (cost) box.append(fact('wallet', cost));
   return box;
 };
-/* the goal: its Good against the Floor its charter sets, and who has to act when it's off. The Floor sits in the charter's
-   Mission, which only you change; below it, a loop with Improver on gets 2 tries from the improver before it comes to you,
-   and any other loop comes to you at once */
-const goalState = (r) => r.kpi === 'met' ? ['ok', 'Goal met', null]
+/* the goal: its Good against the Target its Orders set, with the Floor its charter sets as the danger line, and who has to
+   act. The Target is its supervisor's; the Floor sits in the charter's Mission, which only you change. Below the Floor, a loop
+   with Improver on gets 2 tries from the improver before it comes to you, and any other loop comes to you at once */
+const goalState = (r) => r.kpi === 'met' ? (r.target_state === 'met' ? ['ok', 'Target met', null]
+    : r.target_state === 'below' ? ['ok', 'Floor safe, Target not met yet', ['loop', 'Its supervisor works toward the Target through its Orders.']]
+    : ['ok', 'Floor safe, no Target set', ['loop', 'Its supervisor should set a Target in its Orders.']])
   : r.kpi === 'below' ? [r.kpi_escalated ? 'bad' : 'warn', 'Below its Floor', r.kpi_escalated ? ['you', 'Needs you: the improver\'s tries didn\'t lift it.']
     : r.improver ? ['loop', 'The improver owns this. It gets ' + (r.kpi_of ?? 2) + ' tries, then it comes to you.']
     : ['you', 'Needs you: no improver works on this loop. Lift it yourself, or turn the improver on in its registry row.']]
@@ -1037,8 +1041,8 @@ const loopGoal = (r) => {
   const [tone, head, owner] = goalState(r), box = section('goal', 'Goal', tone), h = el('p', 'fx-head');
   h.append(icon('gauge', 16), el('b', '', head)); box.append(h);
   if (owner) { const p = el('p', 'fx-owner'); p.dataset.who = owner[0]; p.append(icon(owner[0] === 'you' ? 'user' : 'check', 14), el('span', '', owner[1])); box.append(p); }
-  const read = ['met', 'below', 'measured'].includes(r.kpi), text = [read ? goodText(r) : r.floor, r.target && 'Target ' + r.target].filter(Boolean).join(' · ');
-  if (text) { const p = el('p', 'fx-good'); p.append(el('b', '', read ? 'Good: ' : 'Floor: '), document.createTextNode(text)); box.append(p); }
+  const read = ['met', 'below', 'measured'].includes(r.kpi), text = read ? goodText(r) : [r.floor && 'Floor ' + r.floor, targetText(r)].filter(Boolean).join(' · ');
+  if (text) { const p = el('p', 'fx-good'); p.append(el('b', '', read ? 'Good: ' : 'Goal: '), document.createTextNode(text)); box.append(p); }
   return box;
 };
 const loopMore = (r) => (more) => { const reg = registered(r); [loopHealth(r), reg && loopGoal(r), reg && loopWho(r), loopChanges(r), defsRow(r), loopActs(r)].forEach((x) => x && more.append(x)); };

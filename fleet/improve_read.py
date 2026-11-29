@@ -6,7 +6,7 @@ Safe to run any time: a second run the same day appends nothing. Prints a summar
 import json, statistics, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, GH, checks, clock, jsonl, kpi, name, num, opted_in, tables, when
+from fleet import C, GH, checks, clock, goal, jsonl, kpi, memo_checkouts, name, num, opted_in, tables, when
 
 FLOOR, AFTER = 1 / 3, 6  # the improver's own Floor: a hit rate of 1 in 3, once 6 changes are read
 
@@ -64,8 +64,8 @@ def outcome(c, pr, rs):
 def read():
     today, (first, merged), by = clock().date().isoformat(), history(), checks()
     done = {(r.get("date"), r.get("loop")) for r in jsonl(C["kpi"])}
-    loops = [r["Loop"] for r in tables()[0] if opted_in(r)]
-    kpis = [kpi(l, by.get(l, []), first.values(), today) for l in loops if (today, l) not in done]
+    roots, loops = memo_checkouts(), [r for r in tables()[0] if opted_in(r) and (today, r["Loop"]) not in done]
+    kpis = [kpi(r["Loop"], by.get(r["Loop"], []), first.values(), today, True, g["floor"], g["target"]) for r in loops for g in [goal(r, roots)]]
     unread = [c for c in merged.values() if c.get("outcome") in (None, "pending")]
     runs = lambda v: type(v) is int and v > 1
     readable = lambda c: name(c.get("pr")) and name(c.get("loop")) and c.get("better") in ("higher", "lower") and runs(c.get("runs", 7))
