@@ -417,14 +417,14 @@ def job_links(j):
 
 def goal(reg, roots):
     """A registry loop's charter and its text, its Orders (the first `orders/<name>.md` its charter names that is beside it),
-    its Mission (the text inside `mission` markers), the Floor that Mission keeps and the Target of its Orders, each with its whole line."""
+    its Mission (the text inside `mission` markers, less a leading `## Mission` heading, the box's own title), the Floor that Mission keeps and the Target of its Orders, each with its whole line."""
     charter = locate(reg.get("Charter"), reg.get("Project", ""), roots)
     text = read(charter) if charter else ""
     orders = next((f for f in (charter.parent / "orders" / n for n in re.findall(r"orders/([\w.-]+\.md)", text)) if exists(f)), None)
     kept = "".join(re.findall(r"<!-- mission -->(.*?)<!-- /mission -->", text, re.S))
     floor = re.search(r"^[-*\s]*\*\*Floor:\*\*\s*(.+?)\s*$", kept, re.M)
     target = orders and re.search(r"^[-*\s]*\**Target(?::\**|\**:)\s*(.+?)\s*$", read(orders), re.M | re.I)
-    return {"charter_file": charter, "text": text, "orders_file": orders, "mission": kept.strip() or None,
+    return {"charter_file": charter, "text": text, "orders_file": orders, "mission": re.sub(r"\A#+[ \t]*Mission[ \t]*\n", "", kept.strip()).strip() or None,
             "floor": floor.group(1) if floor else None, "target": target.group(1) if target else None,
             "floor_line": floor.group(0).strip() if floor else None, "target_line": target.group(0).strip() if target else None}
 

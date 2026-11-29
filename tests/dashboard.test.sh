@@ -45,7 +45,7 @@ change = lambda i, loop, **k: {"id": f"c{i}", "date": f"2026-11-0{i}", "loop": l
                                "outcome": "pending", "moved": None, "result": None, "revert_pr": None, **k}
 changes = [change(6, "shop1", outcome="closed"), change(5, "shop1", outcome="closed"), change(4, "ops-a", outcome="kept", moved=True), change(3, "shop1"), change(2, "shop1", outcome="reverted", revert_pr="https://github.com/o/r/pull/9"),
            change(1, "shop1", outcome="kept", moved=True, result="the failure 'lacks: Published' is gone over 1 run; checks passed 100% vs 40% before")]
-mission = ("## Mission\n\nKeep the shop's prices honest and its checkout working every day, so nobody has to look.\n\n"
+mission = ("Keep the shop's prices honest and its checkout working every day, so nobody has to look.\n\n"
            "## Good\n\n- **Floor:** at least 62% of checks pass in 30 days\n- **Source:** the `checks` table\n\n"
            "## Hard limits\n\n- Never change a price or refund an order on its own\n- Never email a customer")
 kpi = {"shop1": {"mission": mission, "improver": True, "floor": "at least 62%", "kpi": "below", "kpi_value": 50, "kpi_bar": 62, "kpi_of": 2, "kpi_attempts": 1, "kpi_since": "2026-11-15", "kpi_escalated": False, "kpi_as_of": "2026-11-21"},
@@ -205,12 +205,12 @@ expect "look: Save shows the new name and @handle at once, in the drawer and the
 expect "look: it says it waits for the registry, and stays out of the queue's waiting line" "q acts '(.look.saved.lines | index(\"Changed, waiting to reach the registry.\")) != null and (.look.saved.queue | map(select(test(\"owl\"; \"i\"))) | length) == 0'"
 expect "look: Undo takes it back, and nothing is wider than the phone" "q acts '.look.undone.row == \"ops-a\" and .look.undone.store == [] and .look.overflow <= 0 and .errors == []'"
 expect "look: a viewer who can't write gets no editor" "q readonly '.look.readonly == 0'"
-expect "a loop's drawer opens on its Mission, cut to a few lines" "q odd '.chat.mission.sections[0] == \"Mission\" and .chat.mission.clamped and .chat.mission.button == \"Read all\"'"
+expect "a loop's drawer opens on its Mission's statement, whole and alone, then Read all" "q odd '.chat.mission.sections[0] == \"Mission\" and .chat.mission.shown == [\"Keep the shop'\"'\"'s prices honest and its checkout working every day, so nobody has to look.\"] and .chat.mission.button == \"Read all\"'"
 expect "the Mission's ## lines are subheadings, - lines a list, **x** strong, \`x\` code, no markdown left" \
-  "q odd '.chat.mission.md == {heads: [\"Mission\", \"Good\", \"Hard limits\"], items: [\"Floor: at least 62% of checks pass in 30 days\", \"Source: the checks table\", \"Never change a price or refund an order on its own\", \"Never email a customer\"], strong: [\"Floor:\", \"Source:\"], code: [\"checks\"], marks: false}'"
-expect "HTML in a Mission stays literal text" "q odd '.chat.literal == {text: \"Plain <b>bold</b> and <script>window.pwned = 1</script> text\", tags: [\"P\", \"STRONG\"], pwned: false}'"
-expect "Read all shows the whole Mission, it stays open after a redraw, and Show less cuts it again" \
-  "q odd '.chat.missionOpen == {clamped: false, button: \"Show less\"} and .chat.missionKept and .chat.missionLess == {clamped: true, button: \"Read all\"}'"
+  "q odd '.chat.mission.md == {heads: [\"Good\", \"Hard limits\"], items: [\"Floor: at least 62% of checks pass in 30 days\", \"Source: the checks table\", \"Never change a price or refund an order on its own\", \"Never email a customer\"], strong: [\"Floor:\", \"Source:\"], code: [\"checks\"], marks: false}'"
+expect "HTML in a Mission stays literal text, and a Mission of one block has no Read all" "q odd '.chat.literal == {text: \"Plain <b>bold</b> and <script>window.pwned = 1</script> text\", tags: [\"P\", \"STRONG\"], pwned: false, button: null}'"
+expect "Read all shows the rest of the Mission, it stays open after a redraw, and Show less folds it again" \
+  "q odd '(.chat.missionOpen.shown | length) == 7 and .chat.missionOpen.shown[0] == .chat.mission.shown[0] and .chat.missionOpen.shown[4] == \"Hard limits\" and .chat.missionOpen.button == \"Show less\" and .chat.missionKept == .chat.missionOpen and .chat.missionLess == {shown: .chat.mission.shown, button: \"Read all\"}'"
 expect "scrolled past the Mission, a redraw keeps the drawer where it was" "q odd '.chat.scroll == [300, 300, 300]'"
 expect "a loop with no Mission shows no Mission box" "q odd '.chat.none.mission == null and (.chat.none.sections | index(\"Mission\") | not)'"
 expect "a Conversation of 5 or fewer shows them all, with no Show more" "q odd '.chat.talk.bubbles == 2 and .chat.talk.more == null'"

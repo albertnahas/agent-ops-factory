@@ -170,8 +170,7 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-mission > * + h4 { margin-top: 10px; }
 .fx-mission ul { padding-left: 18px; }
 .fx-mission code { font-family: ui-monospace, monospace; font-size: .9em; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--color-fg) 8%, transparent); }
-.fx-mission.clamp { max-height: 4lh; overflow: hidden; mask-image: linear-gradient(#000 60%, transparent); }
-.fx-mission + .fx-btn { justify-self: start; }
+[data-kind="mission"] .fx-btn { justify-self: start; }
 .fx-sec + .fx-btn[data-more] { justify-self: center; }
 .fx-box[data-tone="ok"] { --fx-accent: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 8%, var(--fx-card)); }
 .fx-box[data-tone="warn"] { --fx-accent: var(--color-warn); background: color-mix(in srgb, var(--color-warn) 10%, var(--fx-card)); }
@@ -218,7 +217,7 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-primary { background: var(--color-fg); color: var(--fx-card); border-color: var(--color-fg); }
 [data-draw="sheet"] { position: relative; }
 .fx-sheet-bg { position: absolute; z-index: 20; background: rgb(0 0 0 / .3); }
-.fx-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); overflow-y: auto; overflow-anchor: none; padding-bottom: env(safe-area-inset-bottom, 0px); overscroll-behavior: contain; background: var(--fx-card); border-left: 1px solid var(--color-border-line);
+.fx-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100%); overflow-y: auto; padding-bottom: env(safe-area-inset-bottom, 0px); overscroll-behavior: contain; background: var(--fx-card); border-left: 1px solid var(--color-border-line);
   box-shadow: -8px 0 32px rgb(0 0 0 / .18); display: flex; flex-direction: column; }
 @media (prefers-reduced-motion: no-preference) { .fx-sheet.fx-opening { animation: fx-in 220ms cubic-bezier(.2, .8, .2, 1); } @keyframes fx-in { from { transform: translateX(24px); opacity: 0; } } }
 .fx-sheet > header { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
@@ -968,16 +967,18 @@ const prose = (text, cls) => {
   });
   return out;
 };
-/* its Mission, as its charter words it inside the mission markers, the founder's own: a few lines, then Read all and Show less */
+/* its Mission, as its charter words it inside the mission markers, the founder's own: its statement, the first block up to a
+   blank line or a heading, whole; Read all shows the rest and Show less folds it again */
 const loopMission = (r) => {
   if (!r.mission) return null;
-  const box = section('mission', 'Mission'), p = prose(r.mission, 'fx-mission clamp'), key = 'mission:' + r.loop;
-  box.append(p);
-  /* whether it overflows is known once the drawer is on the page */
-  queueMicrotask(() => { if (p.scrollHeight <= p.clientHeight) { p.classList.remove('clamp'); return; }
-    const b = el('button', 'fx-btn'); b.type = 'button';
-    const show = (open) => { p.classList.toggle('clamp', !open); b.textContent = open ? 'Show less' : 'Read all'; b.setAttribute('aria-expanded', String(open)); FX.open[open ? 'add' : 'delete'](key); };
-    b.onclick = () => show(!FX.open.has(key)); show(FX.open.has(key)); box.append(b); });
+  const lines = r.mission.split('\n'), cut = lines.findIndex((l, i) => i && (!l.trim() || /^#/.test(l))), rest = cut < 0 ? '' : lines.slice(cut).join('\n');
+  const box = section('mission', 'Mission'), key = 'mission:' + r.loop;
+  box.append(prose(cut < 0 ? r.mission : lines.slice(0, cut).join('\n'), 'fx-mission'));
+  if (!rest.trim()) return box;
+  const more = prose(rest, 'fx-mission'), b = el('button', 'fx-btn'); b.type = 'button';
+  const show = (open) => { more.hidden = !open; b.textContent = open ? 'Show less' : 'Read all'; b.setAttribute('aria-expanded', String(open)); FX.open[open ? 'add' : 'delete'](key); };
+  b.onclick = () => show(!FX.open.has(key)); show(FX.open.has(key));
+  box.append(more, b);
   return box;
 };
 /* the newest 5, oldest on top as in a chat, and Show more above them opens the rest in place, still open after a redraw */
