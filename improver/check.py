@@ -5,8 +5,8 @@ on. Prints its hit rate as the Good once a change is read, with the Floor as the
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "fleet"))
-from fleet import C, OPENS, clock, opted_in, tables
-from improve_read import AFTER, FLOOR, history, hit_rate, jsonl
+from fleet import C, OPENS, clock, jsonl, opted_in, tables
+from improve_read import AFTER, FLOOR, history, hit_rate
 
 today, (first, merged) = clock().date().isoformat(), history()
 loops = {r["Loop"] for r in tables()[0] if opted_in(r)}

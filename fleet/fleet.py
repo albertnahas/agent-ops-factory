@@ -24,7 +24,7 @@ def load_config():
             "tasks": path("tasks", Path.home() / ".claude/scheduled-tasks"),
             "jobs": cfg.get("jobs") and Path(cfg["jobs"]).expanduser(),
             "kit": Path(cfg.get("kit", os.environ.get("AGENT_OPS_KIT", Path.home() / ".agent-ops/kit"))).expanduser(),
-            "improvements": path("improvements", "improvements.jsonl"), "kpi": path("kpi", "kpi.jsonl"),
+            "improvements": path("improvements", "improvements.jsonl"), "kpi": path("kpi", "kpi.jsonl"), "goods": path("goods", "goods.jsonl"),
             "eval": path("eval", "eval/result.json"),
             "refresh": cfg.get("refresh", "Rebuilt by fleet.py"), "waiting": cfg.get("waiting", {}), "talk": cfg.get("talk", {})}
 
@@ -546,16 +546,63 @@ def questions():
     return rows, prompts, None
 KPI = {"kpi": "kpi", "value": "kpi_value", "bar": "kpi_bar", "of": "kpi_of", "attempts": "kpi_attempts", "since": "kpi_since",
        "escalated": "kpi_escalated", "date": "kpi_date", "as_of": "kpi_as_of", "better": "kpi_better"}
-def kpis():
-    """Each loop's latest KPI line from kpi.jsonl (the improver's weekly read of its Good against its Floor), as the
-    loop row's kpi_* cells: kpi is met, below, measured (no bar) or "no KPI"; below carries since, attempts of its allowance and escalated."""
-    last = {}
-    for l in lines(C["kpi"]):
+OF = 2  # attempts the improver gets on a loop below its Floor before it goes to you
+num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+ahead = lambda a, b, better: a < b if better == "lower" else a > b  # strictly better
+
+def jsonl(f):
+    out = []
+    for l in lines(f):
         try: r = json.loads(l)
         except (ValueError, RecursionError): continue
-        if isinstance(r, dict) and name(r.get("loop")) and r.get("kpi") in ("met", "below", "measured", "no KPI"): last[str(r["loop"])] = r
-    scalar = lambda v: v if v is None or isinstance(v, (int, float, bool)) else str(v)
-    return {loop: {col: scalar(r.get(k)) for k, col in KPI.items()} for loop, r in last.items()}
+        if isinstance(r, dict): out.append(r)
+    return out
+
+def checks():
+    """Each loop's check lines up to now, oldest first, with `at` parsed: the ledger's and those of the checks the builder runs."""
+    by, now = {}, clock()
+    for r in jsonl(C["ledger"]) + jsonl(C["goods"]):
+        at = when(r.get("date"))
+        if "check" in r and name(r.get("loop")) and at and at <= now: by.setdefault(str(r["loop"]), []).append({**r, "at": at})
+    for rs in by.values(): rs.sort(key=lambda r: r["at"])
+    return by
+
+GOOD = re.compile(r"good: (-?[0-9]+(?:\.[0-9]+)?) (higher|lower|total)(?: (-?[0-9]+(?:\.[0-9]+)?))?")
+def good(loop, ok, out, now):
+    """A check the builder runs counts its Good as ops-check does: the last `good: <value> <higher|lower|total> [<bar>]`
+    line of its output, a total turned into its gain since the latest total from 7 days or more before. One line a loop a day
+    goes to the goods file, as the build runs more often than the loop."""
+    found = [m for m in (GOOD.fullmatch(l.rstrip()) for l in out.replace("\r", "").split("\n")) if m]
+    rs = checks().get(loop, [])
+    if not found or any(r["at"].date() == now.date() for r in rs): return
+    value, better, bar = found[-1].group(1, 2, 3)
+    value, bar = (x and (float(x) if "." in x else int(x)) for x in (value, bar))
+    line = {"loop": loop, "date": now.isoformat(), "check": "pass" if ok else "fail"}
+    if better == "total":
+        before = [r["total"] for r in rs if num(r.get("total")) and r["at"].date() <= (now - dt.timedelta(days=7)).date()]
+        line["total"], better, value = value, "higher", value - before[-1] if before else None
+    if value is not None: line.update(value=value, better=better, **({"bar": bar} if bar is not None else {}))
+    with open(C["goods"], "a") as f: f.write(json.dumps(line) + "\n")
+
+def kpi(loop, rs, opened, today, improver=True):
+    """A loop's KPI from its latest valued check, as of its date: met or below against its bar, measured with no bar, no KPI
+    with no value. Below carries since; with Improver on also the changes opened on it since, of the OF it gets."""
+    valued = [r for r in rs if num(r.get("value"))]
+    if not valued: return {"date": today, "loop": loop, "kpi": "no KPI"}
+    last = valued[-1]
+    line = {"date": today, "loop": loop, "as_of": last["at"].date().isoformat(), "value": last["value"], "better": last.get("better")}
+    if not num(last.get("bar")): return {**line, "kpi": "measured"}
+    line["bar"] = last["bar"]
+    if not ahead(last["bar"], last["value"], last.get("better")): return {**line, "kpi": "met"}
+    streak = []
+    for r in reversed(valued):
+        if not num(r.get("bar")) or not ahead(r["bar"], r["value"], r.get("better")): break
+        streak.append(r)
+    line.update(kpi="below", since=streak[-1]["at"].date().isoformat())
+    if not improver: return line
+    attempts = sum(c.get("loop") == loop and str(c.get("date") or "") >= line["since"] for c in opened)
+    return {**line, "attempts": attempts, "of": OF, "escalated": attempts >= OF}
+
 def evals():
     """The replay eval's latest scores (eval/result.json, written by eval/replay.py --json) as `Eval:` meta lines, so
     the dashboard shows them beside the KPIs; with no result yet, one line says it isn't measured."""
@@ -788,6 +835,7 @@ def build():
             c = subprocess.run([sys.executable, str(check)], capture_output=True, text=True, errors="replace")
             row["result"] = "pass" if c.returncode == 0 else "fail"
             row["detail"] = clip(c.stdout or c.stderr)
+            good(loop, c.returncode == 0, c.stdout + "\n" + c.stderr, now)
         elif j and j.get("exit") is not None:  # nothing logged: launchd's last exit and its log file's time
             row.update(result="pass" if j["exit"] == 0 else "fail", last_run=iso(j["log_at"]),
                        detail=f"last run exited {j['exit']}" + ("; launchd restarted it" if j["running"] else "" if j["log_at"]
@@ -858,8 +906,14 @@ def build():
         elif loop not in names and l["last"] >= week:
             rows.append({"loop": loop, "project": "Unregistered", "runtime": "?", "job": "", "status": "unregistered",
                          "last_run": l["last"][:16], "schedule": "logs to the ledger with no registry row"})
-    of, kpi = scoping(registry), kpis()
-    for r in rows: r.update(scope=of(r["project"])[1], **kpi.get(r["loop"], {}))
+    of = scoping(registry)
+    for r in rows: r.update(scope=of(r["project"])[1])
+    changes, by, today = improvements({r["loop"]: r.get("scope") or "General" for r in rows}), checks(), now.date().isoformat()
+    ours = set() if health else {g["Loop"] for g in registry}
+    for r in rows:  # every registered loop's KPI, read from its checks at each build
+        if r["loop"] in ours:
+            k = kpi(r["loop"], by.get(r["loop"], []), changes, today, r["improver"])
+            r.update({col: k.get(key) for key, col in KPI.items()})
     said = talk(rows, now)
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
@@ -878,7 +932,6 @@ def build():
             {"label": "Builder", "value": str(Path(__file__).resolve()).replace(str(Path.home()), "~")},
             {"label": "uid", "value": str(os.getuid())}, *evals()]
     items = waiting(now, of, loose + warn)
-    changes = improvements({r["loop"]: r.get("scope") or "General" for r in rows})
     write("loops", rows, meta)
     write("waiting", items, meta[:1])
     write("changes", changes, meta[:1])

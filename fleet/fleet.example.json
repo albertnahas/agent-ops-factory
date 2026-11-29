@@ -4,6 +4,7 @@
   "improvements": "~/.agent-ops/improvements.jsonl",
   "kit": "~/.agent-ops/kit",
   "kpi": "~/.agent-ops/kpi.jsonl",
+  "goods": "~/.agent-ops/goods.jsonl",
   "checks": "~/.agent-ops/checks",
   "out": "~/.agent-ops/fleet",
   "memory": ["~/.claude/projects/*/memory/MEMORY.md"],

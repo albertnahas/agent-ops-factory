@@ -8,8 +8,7 @@ each gap, else 0 with the loops reviewed."""
 import collections, datetime as dt, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, links, tables, when
-from improve_read import jsonl
+from fleet import C, jsonl, links, tables, when
 
 LINE = re.compile(r"^\s*[-*]\s*\**`?([A-Za-z0-9_.-]+)`?\**:\s*\**(kept|changed|retired|paused)\b.*?read through (\S+?)[,;.)]?(?=\s|$)", re.M | re.I)
 

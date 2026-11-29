@@ -986,11 +986,11 @@ const loopChanges = (r) => {
   box.append(el('b', '', 'Changes by the improver'), ul);
   return box;
 };
-/* a loop's KPI, from the improver's weekly read: its Good against the Floor and, below it, the attempts left before it
-   comes to you; a Good with no bar is measured, against no Floor; a loop whose Good isn't measured has no KPI yet */
+/* a loop's KPI, read from its checks at each build: its Good against the Floor and, below it with Improver on, the
+   attempts left before it comes to you; a Good with no bar is measured, against no Floor; a check with no Good line gives no KPI */
 const goodText = (r) => r.kpi === 'met' || r.kpi === 'below'
   ? [r.kpi_value + ' vs Floor ' + (r.floor || r.kpi_bar), r.kpi === 'met' ? 'met' : r.kpi_since ? 'below since ' + dayMonth(String(r.kpi_since)) : 'below',
-    r.kpi === 'below' && 'attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2), r.kpi_escalated && 'sent to you', r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of))].filter(Boolean).join(' · ')
+    r.kpi === 'below' && r.kpi_attempts != null && 'attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2), r.kpi_escalated && 'sent to you', r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of))].filter(Boolean).join(' · ')
   : r.kpi === 'measured' ? [r.kpi_value, r.kpi_better && r.kpi_better + ' is better', r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of)),
     r.floor ? 'Floor ' + r.floor : 'no Floor set'].filter(Boolean).join(' · ')
   : 'not measured · ' + (r.floor ? 'Floor ' + r.floor : 'no Floor set');
@@ -1024,15 +1024,15 @@ const loopHealth = (r) => {
   return box;
 };
 /* the goal: its Good against the Floor its charter sets, and who has to act when it's off. The Floor sits in the charter's
-   Mission, which only you change; the improver reads the Good weekly for loops with Improver on, and gets 2 tries below the
-   Floor before it comes to you */
+   Mission, which only you change; below it, a loop with Improver on gets 2 tries from the improver before it comes to you,
+   and any other loop comes to you at once */
 const goalState = (r) => r.kpi === 'met' ? ['ok', 'Goal met', null]
   : r.kpi === 'below' ? [r.kpi_escalated ? 'bad' : 'warn', 'Below its Floor', r.kpi_escalated ? ['you', 'Needs you: the improver\'s tries didn\'t lift it.']
-    : ['loop', 'The improver owns this. It gets ' + (r.kpi_of ?? 2) + ' tries, then it comes to you.']]
+    : r.improver ? ['loop', 'The improver owns this. It gets ' + (r.kpi_of ?? 2) + ' tries, then it comes to you.']
+    : ['you', 'Needs you: no improver works on this loop. Lift it yourself, or turn the improver on in its registry row.']]
   : r.kpi === 'measured' ? ['none', 'Goal measured, with no Floor to compare it to', ['you', 'Needs you: set a Floor in its charter\'s Mission.']]
   : !r.floor ? ['warn', 'No goal set', ['you', 'Needs you: write a Floor in its charter\'s Mission. Only you change the Mission.']]
-  : r.improver ? ['warn', 'Goal not measured yet', ['loop', 'The improver owns this. It reads the goal each week from the check\'s Good line.']]
-  : ['warn', 'Goal not measured', ['you', 'Needs you: nothing reads this goal. Have its check print a Good line, and turn the improver on in its registry row.']];
+  : ['warn', 'Goal not measured', ['you', 'Needs you: its check prints no Good line, so nothing reads this goal. Have it print one. A running total shows once it has 7 days of history.']];
 const loopGoal = (r) => {
   const [tone, head, owner] = goalState(r), box = section('goal', 'Goal', tone), h = el('p', 'fx-head');
   h.append(icon('gauge', 16), el('b', '', head)); box.append(h);
@@ -1726,7 +1726,7 @@ dash.draw('evals', (box) => {
     const head = el('h3', 'fx-group'); head.append(el('span', '', 'Below the bar'), el('span', '', String(below.length)));
     const ul = el('ul', 'fx-list');
     below.forEach((r) => ul.append(expandRow('b:' + r.loop, [dot(r.kpi_escalated ? 'bad' : 'warn', 'Below'),
-    titleCell(loopTitle(r), r.kpi_value + ' vs ' + r.kpi_bar + ' · attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2) + (r.kpi_escalated ? ' · sent to you' : ''))], loopMore(r))));
+    titleCell(loopTitle(r), r.kpi_value + ' vs ' + r.kpi_bar + (r.kpi_attempts != null ? ' · attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2) : ' · no improver') + (r.kpi_escalated ? ' · sent to you' : ''))], loopMore(r))));
     box.append(head, ul);
   }
 });
