@@ -1,6 +1,6 @@
 // Opens a built dashboard.html in headless Chromium and prints one JSON line: how long the page takes to load, draw the
 // Factory graph, show its Checks lines and switch scope, what the page threw, and what each part shows: Needs you, the
-// phone's route list, a loop's drawer and its conversation, the loop form, Feeds, Fleet health and the Improver.
+// phone's route list, a loop's drawer, its Mission and its conversation, the loop form, Feeds, Fleet health and the Improver.
 // Usage: node tests/dashboard.check.mjs <dashboard.html> [scope]   SHOTS=<dir> also saves phone-width screenshots of a
 // loop's drawer, Fleet health and the Improver there.   Exits 2 when Playwright is missing (set PLAYWRIGHT to its
 // index.mjs if it isn't installed where node finds it).
@@ -227,6 +227,59 @@ if (talk.names) {
   await close(); await page.setViewportSize(size); await frames();
 }
 
+/* a loop's drawer at phone width: its Mission first, a long one cut with Read all, and none for a loop without one; the
+   Conversation's newest 5, then Show more for the rest */
+/* what of the Mission shows: each visible text block, headings and list items included, and its button */
+const missionShown = () => ({shown: [...document.querySelectorAll('.fx-sheet .fx-mission:not([hidden]) > *')].flatMap((e) => e.tagName === 'UL' ? [...e.children] : [e]).map((e) => e.textContent),
+  button: document.querySelector('.fx-sheet [data-kind="mission"] .fx-btn')?.textContent ?? null});
+const sheet = async (id) => { await page.evaluate((id) => openSheet({kind: 'loop', id}), id); await frames();
+  const s = await page.evaluate(() => ({sections: [...document.querySelectorAll('.fx-sheet .fx-sec')].map((b) => b.textContent),
+    mission: document.querySelector('.fx-sheet .fx-mission')?.textContent ?? null,
+    md: ((m, t) => m && {heads: t(m, 'h4'), items: t(m, 'li'), strong: t(m, 'strong'), code: t(m, 'code'), marks: /\*\*|`|#|\n-/.test(m.textContent)})(
+      document.querySelector('.fx-sheet [data-kind="mission"]'), (m, s) => [...m.querySelectorAll(s)].map((e) => e.textContent)),
+    bubbles: document.querySelectorAll('.fx-sheet .fx-bubble').length, more: document.querySelector('.fx-sheet [data-more]')?.textContent ?? null}));
+  return {...s, ...await page.evaluate(missionShown)}; };
+const drawerOf = await page.evaluate(() => { const rows = dash.data('loops').data.filter(registered), said = (r) => talkOf(r.loop).filter((e) => e.at).length;
+  return {mission: rows.find((r) => r.mission)?.loop, none: rows.find((r) => !r.mission)?.loop, chatty: rows.sort((a, b) => said(b) - said(a))[0]?.loop}; });
+const chat = {};
+if (drawerOf.mission) {
+  chat.mission = await sheet(drawerOf.mission);
+  if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/mission-phone.png'});
+  /* scrolled past the Mission, redraws keep the drawer where it is */
+  const size = page.viewportSize(); await page.setViewportSize({...size, height: 500}); await frames();
+  await page.evaluate(() => { document.querySelector('.fx-sheet').scrollTop = 300; });
+  chat.scroll = [];
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => dash.draw('sheet')); await frames(); chat.scroll.push(await page.evaluate(() => document.querySelector('.fx-sheet').scrollTop)); }
+  await page.setViewportSize(size); await frames();
+  const cut = () => page.evaluate(missionShown);
+  await page.click('.fx-sheet [data-kind="mission"] .fx-btn'); await frames(); chat.missionOpen = await cut();
+  await page.evaluate(() => dash.draw('sheet')); await frames();
+  chat.missionKept = await cut();
+  await page.click('.fx-sheet [data-kind="mission"] .fx-btn'); await frames(); chat.missionLess = await cut();
+  await close();
+}
+/* a Mission with HTML in it shows it as text: no element but its own paragraph and strong */
+const literal = await page.evaluate(() => dash.data('loops').data.find((r) => registered(r) && /</.test(r.mission || ''))?.loop);
+if (literal) {
+  await page.evaluate((id) => openSheet({kind: 'loop', id}), literal); await frames();
+  chat.literal = await page.evaluate(() => ({text: document.querySelector('.fx-sheet .fx-mission').textContent,
+    tags: [...document.querySelectorAll('.fx-sheet .fx-mission *')].map((e) => e.tagName), pwned: !!window.pwned,
+    button: document.querySelector('.fx-sheet [data-kind="mission"] .fx-btn')?.textContent ?? null}));
+  await close();
+}
+if (drawerOf.none) { chat.none = await sheet(drawerOf.none); await close(); }
+if (drawerOf.chatty) {
+  chat.talk = await sheet(drawerOf.chatty);
+  chat.talk.newest = await page.evaluate(() => document.querySelector('.fx-sheet .fx-chat > li:last-child p')?.textContent ?? null);
+  if (chat.talk.more) {
+    await page.click('.fx-sheet [data-more]'); await frames();
+    chat.all = await page.evaluate(() => ({bubbles: document.querySelectorAll('.fx-sheet .fx-bubble').length, more: !!document.querySelector('.fx-sheet [data-more]'),
+      newest: document.querySelector('.fx-sheet .fx-chat > li:last-child p')?.textContent ?? null}));
+    if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/conversation-phone.png'});
+  }
+  await close();
+}
+
 /* the Factory graph, at desktop width */
 await page.setViewportSize(desk);
 ms.factory = await timed(() => page.click('#tab-factory'));
@@ -357,4 +410,4 @@ if (improver.rows) {
 }
 ms.overflow = await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth);
 await browser.close();
-console.log(JSON.stringify({every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, evals, waiting, acts, look}));
+console.log(JSON.stringify({every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, chat, evals, waiting, acts, look}));

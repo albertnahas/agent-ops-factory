@@ -45,8 +45,11 @@ change = lambda i, loop, **k: {"id": f"c{i}", "date": f"2026-11-0{i}", "loop": l
                                "outcome": "pending", "moved": None, "result": None, "revert_pr": None, **k}
 changes = [change(6, "shop1", outcome="closed"), change(5, "shop1", outcome="closed"), change(4, "ops-a", outcome="kept", moved=True), change(3, "shop1"), change(2, "shop1", outcome="reverted", revert_pr="https://github.com/o/r/pull/9"),
            change(1, "shop1", outcome="kept", moved=True, result="the failure 'lacks: Published' is gone over 1 run; checks passed 100% vs 40% before")]
-kpi = {"shop1": {"improver": True, "floor": "at least 62%", "kpi": "below", "kpi_value": 50, "kpi_bar": 62, "kpi_of": 2, "kpi_attempts": 1, "kpi_since": "2026-11-15", "kpi_escalated": False, "kpi_as_of": "2026-11-21"},
-       "ops-a": {"handle": "warden", "floor": "at most 3", "kpi": "met", "kpi_value": 2, "target": "at most 1", "target_value": 1, "target_state": "below", "achievements": "2026-11-26 | at most 2 | 2, 1, 2\n2026-11-05 | at most 4 tickets | 3, 4, 3"}, "lonely": {"kpi": "measured", "kpi_value": 5, "kpi_better": "higher", "kpi_as_of": "2026-11-22", "kpi_since": 7},
+mission = ("Keep the shop's prices honest and its checkout working every day, so nobody has to look.\n\n"
+           "## Good\n\n- **Floor:** at least 62% of checks pass in 30 days\n- **Source:** the `checks` table\n\n"
+           "## Hard limits\n\n- Never change a price or refund an order on its own\n- Never email a customer")
+kpi = {"shop1": {"mission": mission, "improver": True, "floor": "at least 62%", "kpi": "below", "kpi_value": 50, "kpi_bar": 62, "kpi_of": 2, "kpi_attempts": 1, "kpi_since": "2026-11-15", "kpi_escalated": False, "kpi_as_of": "2026-11-21"},
+       "ops-a": {"handle": "warden", "floor": "at most 3", "kpi": "met", "kpi_value": 2, "target": "at most 1", "target_value": 1, "target_state": "below", "achievements": "2026-11-26 | at most 2 | 2, 1, 2\n2026-11-05 | at most 4 tickets | 3, 4, 3"}, "lonely": {"mission": "Plain <b>bold</b> and <script>window.pwned = 1</script> **text**", "kpi": "measured", "kpi_value": 5, "kpi_better": "higher", "kpi_as_of": "2026-11-22", "kpi_since": 7},
        "nobody": {"improver": False, "floor": "at least 2", "kpi": "below", "kpi_value": 1, "kpi_bar": 2, "kpi_since": "2026-11-20", "kpi_as_of": "2026-11-21"}}
 for r in loops["rows"]: r.update(kpi.get(r["loop"], {}))
 said = lambda **k: {"at": None, "kind": "order", "from": None, "to": None, "loop": None, "text": "Hold the price", "read_date": None,
@@ -82,7 +85,9 @@ rows = [item("Renew the domain", "To do", day(3), "a"), item("Pick a price", "De
 at = dt.datetime.now().astimezone().isoformat()
 store = {"actions": {}, "applied": {"s1": {"key": "d" * 64, "action": "extend", "to": day(9), "status": "stale", "at": at},
                                     "s2": {"key": "e" * 64, "action": "dismiss", "to": None, "status": "applied", "at": at}}}
-html([{**r, "improver": r["loop"] == "ops-a"} for r in loops["rows"]], rows, loops["meta"], "Loop fleet", store=store)
+talk = [{"at": f"2026-11-2{i}T09:00", "kind": "message", "from": "ops-a", "to": "you", "loop": "ops-a", "text": f"Message {i}", "read_date": None, "link": None, "scope": "Ops"}
+        for i in range(7, 0, -1)]
+html([{**r, "improver": r["loop"] == "ops-a"} for r in loops["rows"]], rows, loops["meta"], "Loop fleet", store=store, heard=(talk, loops["meta"][:1]))
 EOF
 cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/acts.html"
 python3 - "$AGENT_OPS_DIR/acts.html" "$AGENT_OPS_DIR/readonly.html" <<'EOF2'
@@ -163,7 +168,7 @@ expect "Feeds: a chip turned off hides its posts and keeps focus" "q odd '.talk.
 expect "Feeds: the choice survives a reload" "q odd '.talk.filters.reloaded.rows == 2 and .talk.filters.reloaded.chips[2] == \"Messages1:false\"'"
 expect "Feeds: with every kind off it says how to get posts back" "q odd '.talk.filters.none.rows == 0 and (.talk.filters.none.empty | test(\"Turn one back on\"))'"
 expect "Feeds: turned back on, every post returns" "q odd '.talk.filters.back.rows == 3'"
-expect "Feeds: a name opens the loop's drawer: its health, goal, who it works with, Orders now, then the Conversation, focus on Close, as wide as the phone" "q odd '.talk.sheet == \"shop1\" and .talk.sections == [\"Health\", \"Goal\", \"Works with\", \"Orders now\", \"Conversation\"] and .talk.bubbles > 0 and .talk.focus == \"Close\" and .talk.overflow <= 0 and .talk.inView'"
+expect "Feeds: a name opens the loop's drawer: its Mission, health, goal, who it works with, Orders now, then the Conversation, focus on Close, as wide as the phone" "q odd '.talk.sheet == \"shop1\" and .talk.sections == [\"Mission\", \"Health\", \"Goal\", \"Works with\", \"Orders now\", \"Conversation\"] and .talk.bubbles > 0 and .talk.focus == \"Close\" and .talk.overflow <= 0 and .talk.inView'"
 expect "Feeds: the drawer is modal: the page behind it is inert, Tab stays inside, a redraw keeps focus and scroll" "q odd '.talk.inert and .talk.trapped and .talk.redraw.focus and .talk.redraw.top > 0'"
 expect "Feeds: Escape closes the drawer, frees the page and returns to the name clicked" "q odd '.talk.closed'"
 expect "Feeds: a name deep in the feed opens the whole drawer in view, the page no wider" "q odd '.talk.deep.scrolled and .talk.deep.fits and .talk.deep.page <= 0'"
@@ -200,6 +205,16 @@ expect "look: Save shows the new name and @handle at once, in the drawer and the
 expect "look: it says it waits for the registry, and stays out of the queue's waiting line" "q acts '(.look.saved.lines | index(\"Changed, waiting to reach the registry.\")) != null and (.look.saved.queue | map(select(test(\"owl\"; \"i\"))) | length) == 0'"
 expect "look: Undo takes it back, and nothing is wider than the phone" "q acts '.look.undone.row == \"ops-a\" and .look.undone.store == [] and .look.overflow <= 0 and .errors == []'"
 expect "look: a viewer who can't write gets no editor" "q readonly '.look.readonly == 0'"
+expect "a loop's drawer opens on its Mission's statement, whole and alone, then Read all" "q odd '.chat.mission.sections[0] == \"Mission\" and .chat.mission.shown == [\"Keep the shop'\"'\"'s prices honest and its checkout working every day, so nobody has to look.\"] and .chat.mission.button == \"Read all\"'"
+expect "the Mission's ## lines are subheadings, - lines a list, **x** strong, \`x\` code, no markdown left" \
+  "q odd '.chat.mission.md == {heads: [\"Good\", \"Hard limits\"], items: [\"Floor: at least 62% of checks pass in 30 days\", \"Source: the checks table\", \"Never change a price or refund an order on its own\", \"Never email a customer\"], strong: [\"Floor:\", \"Source:\"], code: [\"checks\"], marks: false}'"
+expect "HTML in a Mission stays literal text, and a Mission of one block has no Read all" "q odd '.chat.literal == {text: \"Plain <b>bold</b> and <script>window.pwned = 1</script> text\", tags: [\"P\", \"STRONG\"], pwned: false, button: null}'"
+expect "Read all shows the rest of the Mission, it stays open after a redraw, and Show less folds it again" \
+  "q odd '(.chat.missionOpen.shown | length) == 7 and .chat.missionOpen.shown[0] == .chat.mission.shown[0] and .chat.missionOpen.shown[4] == \"Hard limits\" and .chat.missionOpen.button == \"Show less\" and .chat.missionKept == .chat.missionOpen and .chat.missionLess == {shown: .chat.mission.shown, button: \"Read all\"}'"
+expect "scrolled past the Mission, a redraw keeps the drawer where it was" "q odd '.chat.scroll == [300, 300, 300]'"
+expect "a loop with no Mission shows no Mission box" "q odd '.chat.none.mission == null and (.chat.none.sections | index(\"Mission\") | not)'"
+expect "a Conversation of 5 or fewer shows them all, with no Show more" "q odd '.chat.talk.bubbles == 2 and .chat.talk.more == null'"
+expect "a longer Conversation shows the newest 5, then Show more opens the rest in place" "q acts '.chat.talk.bubbles == 5 and .chat.talk.more == \"Show more (2)\" and .chat.talk.newest == \"Message 7\" and .chat.all.bubbles == 7 and (.chat.all.more | not) and .chat.all.newest == \"Message 7\" and .errors == []'"
 expect "a plain local page offers no actions" "q odd '.acts.offered == false'"
 
 # a registry with a Parent column: one kind of line, one Parent row in a drawer, and a link that keeps pane and project
