@@ -30,6 +30,8 @@ loops = {
     "gap":    ("at least 28", "at least 45", [(week[45], 50, "higher", None), (week[47], 50, "higher", None), (week[48], 52, "higher", None)]),
     "cap":    ("at least 1,000", "at least 1,200", [(week[w], v, "higher", None) for w, v in ((45, 2000), (46, 2100), (47, 2200), (48, 2300))]),
     "rate":   ("at least 0.5", None, [(week[w], v, "higher", None) for w, v in ((45, 0.731), (46, 0.8), (47, 0.9), (48, 0.85))]),
+    "exact":  ("at least 0.5", None, [(week[w], v, "higher", None) for w, v in ((45, 0.57), (46, 0.8), (47, 0.9), (48, 0.85))]),
+    "later":  ("unmeasured: from December, at least 1 bet a month", None, [(week[48], 3, "higher", 4)]),
 }
 reg = ["## Registry", "", "| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by | Improver |", "|---|---|---|---|---|---|---|---|---|"]
 runs = []
@@ -47,6 +49,7 @@ row() { jq -c --arg l "$1" '.rows[] | select(.loop == $l) | [.kpi, .kpi_value, .
 expect "a Floor that parses sets the bar over the check's own, commas and all" "[ \"\$(row lift)\" = '[\"below\",3000,3500,\"higher\",4000,\"below\"]' ]"
 expect "an at most Floor, after other words, means lower is better" "[ \"\$(row lower)\" = '[\"met\",4,5,\"lower\",3,\"below\"]' ]"
 expect "a Floor that doesn't parse falls back to the check's bar, and no Target is none" "[ \"\$(row loose)\" = '[\"met\",70,62,\"higher\",null,\"none\"]' ]"
+expect "an unmeasured: Floor is no level, so the check's bar counts" "[ \"\$(row later)\" = '[\"below\",3,4,\"higher\",null,\"none\"]' ]"
 expect "a Good at or past its Target is met"  "[ \"\$(row hit)\" = '[\"met\",15,10,\"higher\",12,\"met\"]' ]"
 python3 fleet/improve_read.py >/dev/null
 expect "the improver reads the same bar, by the same function" "jq -e 'select(.loop == \"lift\") | [.kpi, .bar, .target_value, .target_state] == [\"below\", 3500, 4000, \"below\"]' $D/kpi.jsonl >/dev/null"
@@ -60,7 +63,7 @@ expect "a Floor safe 4 weeks running: raise it to the worst of them, the founder
 expect "the change keeps the file it goes in" "jq -e '[.candidates[] | select(.loop == \"steady\") | .file | sub(\".*/docs/\"; \"docs/\")] == [\"docs/orders/steady.md\", \"docs/steady.md\"]' $D/r.json >/dev/null"
 expect "a Floor raise past the Target says to raise the Target first, commas kept" \
   "jq -e '[.candidates[] | select(.loop == \"cap\") | [.kind, .proposed, .to, .note]] == [[\"target\", 2200, \"- **Target:** at least 2,200\", null], [\"floor\", 2000, \"- **Floor:** at least 2,000\", \"passes the Target at least 1,200: raise the Target first\"]]' $D/r.json >/dev/null"
-expect "a Floor is rounded toward the loose side" "jq -e '[.candidates[] | select(.loop == \"rate\") | [.kind, .proposed]] == [[\"floor\", 0.73]]' $D/r.json >/dev/null"
+expect "a Floor is rounded toward the loose side, and one at two decimals isn't moved" "jq -e '[.candidates[] | select(.loop == \"rate\" or .loop == \"exact\") | [.loop, .proposed]] == [[\"rate\", 0.73], [\"exact\", 0.57]]' $D/r.json >/dev/null"
 expect "fewer weeks, or a week missing, proposes nothing" "jq -e '[.candidates[] | select(.loop == \"short\" or .loop == \"gap\")] == []' $D/r.json >/dev/null"
 expect "a loop below its Floor or Target, or met with no Target, proposes nothing" "jq -e '[.candidates[] | select(.loop == \"lift\" or .loop == \"lower\" or .loop == \"loose\" or .loop == \"hit\")] == []' $D/r.json >/dev/null"
 expect "with no value this week yet, the weeks end last week" "FLEET_NOW=2026-11-30T10:00:00 python3 fleet/ratchet.py --json | jq -e '[.candidates[] | select(.loop == \"steady\") | .kind] == [\"target\", \"floor\"]' >/dev/null"

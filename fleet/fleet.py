@@ -599,8 +599,9 @@ def good(loop, ok, out, now):
 
 LEVEL = re.compile(r"(at least|at most)\s+([\d,]*\.?\d+)", re.I)
 def level(text):
-    """(number, better) from the first `at least|at most <number>` in a Floor or Target, commas allowed, else None."""
-    m = isinstance(text, str) and LEVEL.search(text)
+    """(number, better) from the first `at least|at most <number>` in a Floor or Target, commas allowed, else None, as for
+    a Floor that says it's `unmeasured: ` yet."""
+    m = isinstance(text, str) and not text.startswith("unmeasured:") and LEVEL.search(text)
     if not m: return None
     n = m.group(2).replace(",", "")
     return float(n) if "." in n else int(n), "higher" if m.group(1).lower() == "at least" else "lower"

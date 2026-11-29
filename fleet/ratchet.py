@@ -25,6 +25,7 @@ def weekly(rs, now, n):
 def nice(v, better, loose):
     """A value at two decimals at most: toward the loose side for a Floor, so the loop isn't below it the day it's raised."""
     if v == int(v): return int(v)
+    if round(v, 2) == v: return v
     return (math.floor if better == "higher" else math.ceil)(v * 100) / 100 if loose else round(v, 2)
 
 def change(line, number):
