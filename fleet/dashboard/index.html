@@ -101,7 +101,7 @@
 .fx-foot:hover { color: var(--color-fg); background: var(--fx-tint); }
 .fx-foot:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
 
-.fx-face { flex: none; vertical-align: -4px; margin-right: 6px; image-rendering: pixelated; }
+.fx-face { flex: none; vertical-align: -6px; margin-right: 6px; image-rendering: pixelated; }
 .fx-face.down { filter: grayscale(1); opacity: .55; }
 h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-id { margin-left: 6px; font-weight: normal; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
@@ -556,8 +556,8 @@ const KIT = {chief: ['tophat', 'key'], manager: ['cap', 'clipboard'], support: [
   medic: ['helmet', 'monitor'], writer: ['beret', 'quill'], builder: ['hardhat', 'wrench'], analyst: ['glasses', 'chart']};
 const FACE_INK = {K: '#231c24', F: '#f6e7cf', E: '#231c24', P: '#f4f1ea', L: '#9aa1ab', W: '#ffffff', R: '#d64545', D: '#12261c', G: '#4ade80', A: '#e8c55c', B: '#4cb4f0'};
 const pick = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-const face = (r, size = 18) => {
-  const kits = Object.keys(KIT), [gear, prop] = KIT[r.avatar || (r.role in KIT && r.role) || kits[pick(r.loop) % kits.length]];
+const face = (r, size = 22) => {
+  const kits = Object.keys(KIT), [gear, prop] = KIT[r.avatar || (Object.hasOwn(KIT, r.role ?? '') && r.role) || kits[pick(r.loop) % kits.length]];
   const grid = FACE_BASE.map((l) => [...l.padEnd(16, '.')]);
   const stamp = (y, x, lines) => lines.forEach((l, i) => [...l].forEach((c, j) => { if (c !== '.') grid[y + i][x + j] = c; }));
   stamp(...GEAR[gear]); const p = PROP[prop]; stamp(16 - p.length, 16 - Math.max(...p.map((l) => l.length)), p);

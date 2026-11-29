@@ -290,6 +290,7 @@ expect "a handle names its loop wherever a loop is named" "[ \"\$(get chief .rea
 expect "a loop may keep its own name as its handle; an unknown kit draws none" "[ \"\$(get chief .handle)/\$(get chief .avatar)\" = chief/null ]"
 expect "a taken or malformed handle is dropped" "[ \"\$(get dup .handle)\$(get clash .handle)\$(get bad .handle)\" = nullnullnull ]"
 expect "--check fails on each of them" "! build --check && (for l in dup clash bad 'chief: avatar'; do grep -q \"\$l\" \"\$O/said\" || exit 1; done)"
+expect "the dashboard draws every kit fleet.py accepts" "[ \"\$(python3 -c 'import sys; sys.path.insert(0, \"fleet\"); from fleet import KITS; print(*sorted(KITS))')\" = \"\$(grep -o '^const KIT = {.*' -A1 fleet/dashboard/index.html | grep -oE '[a-z]+: \\[' | cut -d: -f1 | sort | xargs)\" ]"
 
 mk cloud; reg "$(row a)" "$(row b)" "$(row c)" > "$O/REGISTRY.md"
 echo "{\"at\":\"$(date -u +%FT%TZ)\",\"routines\":[$(routine '"a"' true null '"CANCELLED"' '"2026-11-21T06:00:00.123456789Z"'),
