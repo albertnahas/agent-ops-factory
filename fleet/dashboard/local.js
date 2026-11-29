@@ -1,6 +1,8 @@
 /* Local stand-in for the claude.ai dashboard runtime, so dashboard/index.html runs unchanged as a plain file.
    It provides the part of `dash` the page uses (data, calc, onData, draw, params, setLink, colors) and the design tokens,
-   built from fleet/dashboard/look.json; filters start at fleet/dashboard/params.json. fleet/fleet.py inlines this, the data (window.FLEET) and the page into dashboard.html. */
+   built from fleet/dashboard/look.json; filters start at fleet/dashboard/params.json. Only when the data carries a `store`
+   (a test's, {actions: {id: row}, applied: {id: row}}) does it also stand in for `claude.use('db')` and `'user'`, so the
+   saved-rows datasets and the page's writes run offline; a plain local page has no store, so it offers no actions. fleet/fleet.py inlines this, the data (window.FLEET) and the page into dashboard.html. */
 (() => {
   const {look} = window.FLEET;
   let params = {...window.FLEET.params};
@@ -30,6 +32,19 @@
     /* as on claude.ai, a cell is a string, number, boolean or null */
     d.rows.forEach((r) => Object.entries(r).forEach(([k, v]) => { if (v !== null && typeof v === 'object') throw new TypeError(`${id}.${k} is not a scalar: ${JSON.stringify(v)}`); }));
     datasets[id] = {status: 'ok', data: d.rows, meta: d.meta, columns: Object.keys(d.rows[0] || {})};
+  }
+  /* saved rows, as claude.ai reads a store collection: a row per document with its name as id. A write lands in the
+     dataset a moment after it resolves, as the real store's may, so a test proves the page doesn't wait for it */
+  const store = window.FLEET.store, paths = {'data/fleet/actions': 'actions', 'data/fleet/applied': 'applied'};
+  const saved = (id) => { datasets[id] = {status: 'ok', data: Object.entries(store[id]).map(([k, v]) => ({id: k, ...v})), columns: ['id']}; };
+  if (store) {
+    Object.values(paths).forEach(saved);
+    const doc = (path) => { const at = path.lastIndexOf('/'), id = paths[path.slice(0, at)], name = path.slice(at + 1);
+      const land = (f) => new Promise((ok) => { f(); setTimeout(() => { saved(id); rerun(); }, 100); ok(); });
+      return {id: name, set: (row) => land(() => { store[id][name] = {...row}; }), delete: () => land(() => { delete store[id][name]; })}; };
+    let n = 0;
+    const db = {doc, collection: (path) => ({doc: (id) => doc(path + '/' + (id || 'a' + ++n))})};
+    window.claude = {use: async (name) => ({db, user: {canEdit: async () => !store.readonly}})[name] || null};
   }
   /* as on claude.ai, the first drawings run before the data has come: every dataset says loading, then the data lands */
   let loaded = false;

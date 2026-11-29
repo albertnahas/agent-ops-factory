@@ -10,6 +10,7 @@ cd "$(dirname "$0")/.."
 export AGENT_OPS_DIR=$(mktemp -d)
 export AGENT_OPS_KIT="$PWD/tests/kit"  # the test copy of the kit's question spec, never the real kit
 trap '[ -n "${KEEP:-}" ] || rm -rf "$AGENT_OPS_DIR"' EXIT
+[ -n "${KEEP:-}" ] && echo "kept $AGENT_OPS_DIR"
 fail=0
 expect() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fail=1; fi; }
 echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\"}" > "$AGENT_OPS_DIR/fleet.json"
@@ -67,6 +68,27 @@ html(rows, [], loops["meta"], "Loop fleet")
 EOF
 cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/big.html"
 
+# queue items the page can act on, an applied dismiss whose rebuilt data hasn't landed, and a result the queue changed under
+python3 - <<'EOF'
+import datetime as dt, json, sys; sys.path.insert(0, "fleet"); from fleet import html, C
+loops = json.loads((C["out"] / "loops.json").read_text())
+day = lambda n: (dt.date.today() + dt.timedelta(days=n)).isoformat()
+item = lambda title, tag, due, k: {"title": title, "tag": tag, "source": "Queue", "kind": "Queue", "item": title, "action": "do it", "where": "queue (ops)",
+                                   "link": None, "since": None, "project": "", "scope": "General", "due": due, "key": k * 64, "acts": "dismiss extend"}
+rows = [item("Renew the domain", "To do", day(3), "a"), item("Pick a price", "Decision", day(5), "b"), item("Send the invoice", "To do", day(-2), "c"),
+        item("Already gone", "To do", day(1), "e"), {**item("Review the shop PR", "PR review", None, "f"), "kind": "PR", "key": None, "acts": None}]
+at = dt.datetime.now().astimezone().isoformat()
+store = {"actions": {}, "applied": {"s1": {"key": "d" * 64, "action": "extend", "to": day(9), "status": "stale", "at": at},
+                                    "s2": {"key": "e" * 64, "action": "dismiss", "to": None, "status": "applied", "at": at}}}
+html(loops["rows"], rows, loops["meta"], "Loop fleet", store=store)
+EOF
+cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/acts.html"
+python3 - "$AGENT_OPS_DIR/acts.html" "$AGENT_OPS_DIR/readonly.html" <<'EOF2'
+import sys; s = open(sys.argv[1]).read()
+a = '"actions": {}'; assert s.count(a) == 1
+open(sys.argv[2], "w").write(s.replace(a, '"readonly": true, "actions": {"p1": {"key": "' + "a" * 64 + '", "action": "extend", "to": "2027-01-01", "at": "2026-01-01T09:00:00+00:00"}}'))
+EOF2
+
 # check <name> [scope]: the page's JSON line, killed after 30 s so a frozen tab fails rather than hangs
 check() { perl -e 'alarm 30; exec @ARGV' node tests/dashboard.check.mjs "$AGENT_OPS_DIR/$1.html" "${2:-}" > "$AGENT_OPS_DIR/$1.json"; }
 check clique Shop
@@ -74,7 +96,7 @@ if [ $? -eq 2 ]; then
   [ "${DASHBOARD_TEST:-}" = skip ] && { echo "skip  no Playwright, as DASHBOARD_TEST=skip asks"; exit 0; }
   echo "FAIL  no Playwright: install it, set PLAYWRIGHT to its index.mjs, or skip with DASHBOARD_TEST=skip"; exit 1
 fi
-check ladder Shop; check odd Shop; check big
+check ladder Shop; check odd Shop; check big; check acts; check readonly
 q() { jq -e "$2" "$AGENT_OPS_DIR/$1.json" >/dev/null 2>&1; }
 for f in clique ladder; do
   expect "$f: the Factory tab draws, scopes and shows its lines in under 3 s" "q $f '.ms.factory + .ms.checks + .ms.scope < 3000 and .factory.lines > 0'"
@@ -147,5 +169,22 @@ expect "Needs you shows 20 to look at"              "q big '.attention == 20'"
 expect "a loop opened from Needs you goes back to it" "q big '.back.loop != null and .back.title != .back.loop'"
 expect "a big fleet's Factory on All projects offers its projects, most problems first, and draws the one picked" \
   "q big '.factory.loops == 0 and .factory.note and .factory.picks == [\"Shop · 22 with a problem\", \"Blog · 40 loops\"] and .factory.picked == 30 and .errors == []'"
+expect "acts: an item the page can act on offers 1, 3, 7 and 14 days, 1 picked, beside Extend and Dismiss; a PR offers none" \
+  "q acts '.acts.opened.chips == [\"1d:true\", \"3d:false\", \"7d:false\", \"14d:false\"] and (.acts.opened.label | startswith(\"Extend to \")) and .errors == []'"
+expect "acts: Extend shows the new date at once, before the store has it, and writes {key, action, to, at}" \
+  "q acts '.acts.extendedAt.saved == 0 and .acts.extendedAt.due != .acts.opened.due and .acts.extendedSaved.saved == 1 and .acts.extendedSaved.store[0].to == .acts.want1 and .acts.extendedSaved.store[0].action == \"extend\" and (.acts.extendedSaved.store[0] | keys) == [\"action\", \"at\", \"key\", \"to\"] and .acts.extended.due != .acts.opened.due and .acts.extended.due == .acts.extendedSaved.due'"
+expect "acts: the pending line says how many wait since when" "q acts '.acts.extended.pending | test(\"^1 action waiting to reach the queue since [0-9]{2}:[0-9]{2}$\")'"
+expect "acts: Undo takes it back at once and deletes the row" "q acts '.acts.undone.due == .acts.opened.due and .acts.undone.pending == null and .acts.undoneSaved.store == []'"
+expect "acts: a picked 3 days extends by 3" "q acts '.acts.three.store[0].to == .acts.want3'"
+expect "acts: a decision's Dismiss asks once more, inline, and keeps it until Drop it" \
+  "q acts '.acts.asked.confirm == \"Drops it with no decision taken.\" and (.acts.asked.titles | index(\"Pick a price\")) != null and .acts.askFocus and .acts.dropped.store[0].action == \"dismiss\" and (.acts.dropped.titles | index(\"Pick a price\")) == null'"
+expect "acts: a dismissed item goes, the badge counts it out, two wait" \
+  "q acts '(.acts.two.titles | index(\"Send the invoice\")) == null and .acts.two.badge == \"2\" and (.acts.two.pending | startswith(\"2 actions waiting\")) and (.acts.two.store | length) == 2'"
+expect "acts: an applied dismiss stays hidden until the rebuilt data lands" "q acts '(.acts.first.titles | index(\"Already gone\")) == null and (.acts.first.titles | index(\"Renew the domain\")) != null'"
+expect "acts: a result the queue had changed under says to act again" "q acts '.acts.first.late | length == 1 and (.[0] | test(\"^Extend to [0-9]+ [A-Z][a-z]+. Changed since you acted. Act again.$\"))'"
+expect "acts: nothing wider than the phone or the desktop, no page errors" "q acts '.acts.overflow <= 0 and .acts.deskOverflow <= 0 and .errors == []'"
+expect "acts: a viewer who can't write sees a pending action with no Undo, Extend or Dismiss, and no page error" \
+  "q readonly '.acts.readonly.controls == 0 and (.acts.readonly.pending | startswith(\"Due \")) and .errors == []'"
+expect "a plain local page offers no actions" "q odd '.acts.offered == false'"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
