@@ -41,11 +41,11 @@ waiting["rows"] = [{**item, "title": f"due {d}", "due": d} for d in ("tomorrow",
 scope = {r["loop"]: r["scope"] for r in loops["rows"]}
 change = lambda i, loop, **k: {"id": f"c{i}", "date": f"2026-11-0{i}", "loop": loop, "scope": scope[loop], "pr": f"https://github.com/o/r/pull/{i}",
                                "change": f"Change {i} to {loop}", "trace": "https://example.com/run/1\nruns.jsonl:12", "hypothesis": "the fetch times out",
-                               "metric": "pass rate", "better": "higher", "runs": 7, "read_date": "2099-01-01",
+                               "metric": "pass rate", "better": "higher", "targets": "lacks: Published", "runs": 1, "read_date": "2099-01-01",
                                "outcome": "pending", "moved": None, "result": None, "revert_pr": None, **k}
-changes = [change(6, "shop1", outcome="closed"), change(5, "shop1", outcome="closed"), change(4, "ops-a", outcome="kept", moved=False), change(3, "shop1"), change(2, "shop1", outcome="reverted", revert_pr="https://github.com/o/r/pull/9"),
-           change(1, "shop1", outcome="kept", moved=True, result="pass rate 90%")]
-kpi = {"shop1": {"improver": True, "floor": "at least 62%", "kpi": "below", "kpi_value": 50, "kpi_of": 2, "kpi_attempts": 1, "kpi_since": "2026-11-15", "kpi_escalated": False, "kpi_as_of": "2026-11-21"},
+changes = [change(6, "shop1", outcome="closed"), change(5, "shop1", outcome="closed"), change(4, "ops-a", outcome="kept", moved=True), change(3, "shop1"), change(2, "shop1", outcome="reverted", revert_pr="https://github.com/o/r/pull/9"),
+           change(1, "shop1", outcome="kept", moved=True, result="the failure 'lacks: Published' is gone over 1 run; checks passed 100% vs 40% before")]
+kpi = {"shop1": {"improver": True, "floor": "at least 62%", "kpi": "below", "kpi_value": 50, "kpi_bar": 62, "kpi_of": 2, "kpi_attempts": 1, "kpi_since": "2026-11-15", "kpi_escalated": False, "kpi_as_of": "2026-11-21"},
        "ops-a": {"handle": "warden", "floor": "at most 3", "kpi": "met", "kpi_value": 2, "target": "at most 1", "target_value": 1, "target_state": "below", "achievements": "2026-11-26 | at most 2 | 2, 1, 2\n2026-11-05 | at most 4 tickets | 3, 4, 3"}, "lonely": {"kpi": "measured", "kpi_value": 5, "kpi_better": "higher", "kpi_as_of": "2026-11-22", "kpi_since": 7},
        "nobody": {"improver": False, "floor": "at least 2", "kpi": "below", "kpi_value": 1, "kpi_bar": 2, "kpi_since": "2026-11-20", "kpi_as_of": "2026-11-21"}}
 for r in loops["rows"]: r.update(kpi.get(r["loop"], {}))
@@ -118,8 +118,8 @@ expect "a loop named you or nobody leaves one You and one Nobody" "q odd '.facto
 expect "the scoped count counts the loops it draws"  "q odd '.factory as \$f | \$f.count | startswith(\"\(\$f.loops) loops\")'"
 expect "a right-to-left name keeps its count after it" "q odd '.loops.countsAfterNames'"
 expect "every waiting item is listed, dated or not"  "q odd '.waiting.badge == 7 and .waiting.rows == 7 and (.waiting.invalid | not)'"
-expect "a loop's drawer lists its changes"              "q odd '.loops.changes == 5'"
-expect "the Improver card lists the scope's changes and its hit rate, which a closed change doesn't count in" "q odd '.improver.rows == (if .improver.scope == \"Shop\" then 5 else 6 end) and (.improver.rate | startswith(\"1 of 2 moved their metric\")) and .improver.detail'"
+expect "a loop's drawer groups its changes under Testing, Confirmed and Reverted, closed ones left out" "q odd '.loops.changes == 3 and .loops.groups == [\"Testing\", \"Confirmed\", \"Reverted\"]'"
+expect "the Improver card lists the scope's changes and its hit rate, which a closed change doesn't count in" "q odd '.improver.rows == (if .improver.scope == \"Shop\" then 5 else 6 end) and .improver.rate == (if .improver.scope == \"Shop\" then \"1 confirmed of 2 read · 1 testing\" else \"2 confirmed of 3 read · 1 testing\" end) and .improver.detail'"
 expect "a fleet with no changes shows no Improver card" "q clique '.improver.rows == 0 and .improver.hidden'"
 expect "before its first change the Improver card lists the loops it watches" "q acts '(.improver.hidden | not) and .improver.rows == 1 and (.improver.rate | startswith(\"watches 1 loop,\"))'"
 # the form asks the spec's questions in its order and builds the prompt the skill reads, checked against the spec file itself
@@ -154,7 +154,7 @@ expect "a loop below its Floor with no improver comes to you, with no attempts" 
 expect "a loop's drawer shows its Good against its Floor and its attempts" "q odd '.loops.good == \"Good: 50 · Floor at least 62% (below since 15 Nov) · attempt 1 of 2 · as of 21 Nov\"'"
 expect "a loop's goal lists the Targets it met, newest first" "q odd '.loops.met == [\"Met Target at most 2, 3 weeks running (2, 1, 2) · 26 Nov\", \"Met Target at most 4, 3 weeks running (3, 4, 3) · 5 Nov\"]'"
 expect "a loop safe of its Floor shows its Good against its Target, and its supervisor owns the gap" "q odd '.loops.aim == [\"Floor safe, Target not met yet\", \"Its supervisor works toward the Target through its Orders.\", \"Good: 2 · Target at most 1 (below) · Floor at most 3 (safe)\"]'"
-expect "Evaluations, in the picked project, shows the fleet KPIs and lists the loops below the bar" "q odd '.evals.rows[\"Loops at or above their Floor\"] == \"0% of measured (0 of 2)\" and .evals.rows[\"Loops whose Good is measured\"] == \"50% (3 of 6)\" and .evals.rows[\"Improver hit rate\"] == \"1 of 2 read changes moved their Good\" and .evals.below == 2'"
+expect "Evaluations, in the picked project, shows the fleet KPIs and lists the loops below the bar" "q odd '.evals.rows[\"Loops at or above their Floor\"] == \"0% of measured (0 of 2)\" and .evals.rows[\"Loops whose Good is measured\"] == \"50% (3 of 6)\" and .evals.rows[\"Improver hit rate\"] == \"1 of 2 read changes confirmed\" and .evals.below == 2'"
 expect "with no data, every evaluation says not measured, none hidden" "q clique '.evals.rows[\"Loops at or above their Floor\"] == \"not measured\" and .evals.rows[\"Replay\"] == \"not measured\" and (.evals.rows[\"Improver hit rate\"] | startswith(\"not measured\")) and .evals.below == 0'"
 expect "nothing is wider than the phone"             "q odd '.ms.overflow == 0'"
 expect "Feeds: each dated line once, no unknown sender" "q odd '.talk.rows == 3 and (.talk.unknown | not)'"

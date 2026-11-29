@@ -868,16 +868,15 @@ const loopActs = (r) => {
   } else acts.append(copyBtn(retirePrompt(r), 'Copy retire prompt'));
   return acts.childElementCount ? acts : null;
 };
-/* the improver's changes, from improvements.jsonl: each is a PR to one loop with the metric it should move by a read
-   date. Of the merged changes that were read, kept and moved is a hit; kept and flat, or reverted, is a miss. Pending
-   is not read yet, and closed never merged, so neither counts. */
+/* the improver's changes, from improvements.jsonl: each is a PR to one loop that targets a check failure, read over a
+   window of 1 to 3 runs. Testing is not read yet; Confirmed is kept, its failure gone and nothing worse; Reverted is not.
+   Of the read changes, confirmed is a hit; closed never merged, so it doesn't count. */
 const changesOf = (loop) => { const c = dash.data('changes'); return c.status === 'ok' ? c.data.filter((x) => loop == null || x.loop === loop) : null; };
-const OUTCOME = (c) => c.outcome === 'reverted' ? ['bad', 'Reverted'] : c.outcome === 'pending' ? ['none', 'Pending'] : c.outcome === 'closed' ? ['none', 'Closed']
-  : c.moved === true ? ['ok', 'Moved'] : c.moved === false ? ['warn', 'Kept, flat'] : ['none', c.outcome];
-/* a change that adds a Good check or changes a check moves no Good, so it isn't a hit or a miss */
+const OUTCOMES = {pending: ['none', 'Testing'], kept: ['ok', 'Confirmed'], reverted: ['bad', 'Reverted'], closed: ['none', 'Closed']};
+const OUTCOME = (c) => OUTCOMES[c.outcome] || ['none', c.outcome];
 const hitRate = (rows) => { const read = rows.filter((c) => ['kept', 'reverted'].includes(c.outcome)); return [read.filter((c) => c.outcome === 'kept' && c.moved === true).length, read.length]; };
 const changeDetail = (c) => (more) => {
-  [['Why', c.hypothesis], ['Metric', c.metric], ['Read on', c.read_date], ['Result', c.result]]
+  [['Why', c.hypothesis], ['Target', c.targets], ['Window', c.runs && c.runs + (c.runs === 1 ? ' run' : ' runs')], ['Read on', c.read_date], ['Result', c.result]]
     .filter(([, v]) => v != null && v !== '').forEach(([k, v]) => { const p = el('p'); p.append(el('b', '', k + ': '), document.createTextNode(String(v))); more.append(p); });
   const acts = el('div', 'fx-acts');
   [[c.pr, 'Open PR'], [c.revert_pr, 'Revert PR']].forEach(([u, t]) => { const a = linkBtn(u, t); if (a) acts.append(a); });
@@ -989,16 +988,21 @@ const seen = (node) => {
 };
 addEventListener('resize', () => { if (FX.stack.length) dash.draw('sheet'); });
 const loopChanges = (r) => {
-  const rows = changesOf(r.loop);
-  if (!rows || !rows.length) return null;
-  const box = el('div'), ul = el('ul', 'fx-changes');
-  rows.forEach((c) => {
-    const [tone, label] = OUTCOME(c), li = el('li'), a = el(/^https?:\/\//.test(c.pr || '') ? 'a' : 'span', '', c.change || c.id);
-    if (a.tagName === 'A') { a.href = c.pr; a.target = '_blank'; a.rel = 'noopener'; }
-    li.append(dot(tone, label), a, el('span', '', label + (c.date ? ' · ' + dayMonth(c.date) : '')));
-    ul.append(li);
+  const rows = (changesOf(r.loop) || []).filter((c) => ['pending', 'kept', 'reverted'].includes(c.outcome));
+  if (!rows.length) return null;
+  const box = el('div'); box.append(el('b', '', 'Changes by the improver'));
+  ['pending', 'kept', 'reverted'].forEach((o) => {
+    const group = rows.filter((c) => c.outcome === o); if (!group.length) return;
+    const ul = el('ul', 'fx-changes');
+    group.forEach((c) => {
+      const [tone, label] = OUTCOME(c), li = el('li'), a = el(/^https?:\/\//.test(c.pr || '') ? 'a' : 'span', '', c.change || c.id);
+      if (a.tagName === 'A') { a.href = c.pr; a.target = '_blank'; a.rel = 'noopener'; }
+      const day = o === 'pending' ? c.read_date && 'read ' + dayMonth(c.read_date) : c.date && dayMonth(c.date);
+      li.append(dot(tone, label), a, el('span', '', day || ''));
+      ul.append(li);
+    });
+    box.append(el('p', 'fx-sub', OUTCOMES[o][1]), ul);
   });
-  box.append(el('b', '', 'Changes by the improver'), ul);
   return box;
 };
 /* a loop's KPI, read from its checks at each build: its Good against the Floor and, below it with Improver on, the
@@ -1789,13 +1793,13 @@ canvas.querySelector('.fx-cv-tools').addEventListener('click', (e) => {
   ({in: () => zoomTo(CV.s * 1.25), out: () => zoomTo(CV.s / 1.25), one: () => zoomTo(1), fit, big: () => expand(!CV.big)})[b.dataset.cv]();
 });
 
-/* the improver's history: every change, newest first, and its hit rate, the share of read changes that moved their metric.
+/* the improver's history: every change, newest first, and its hit rate, the share of read changes confirmed.
    Before its first change it lists the loops it watches (Improver on), so the card is there from the day one opts in. */
 const watched = () => { const l = dash.data('loops'); return l.status === 'ok' ? scoped(l.data).filter((r) => r.improver) : []; };
 dash.draw('improver-rate', (e) => {
   const rows = changesOf(); if (!rows) { e.textContent = '—'; return; }
   const mine = scoped(rows), [hits, read] = hitRate(mine), open = mine.filter((c) => c.outcome === 'pending').length, n = watched().length;
-  e.textContent = read ? hits + ' of ' + read + ' moved their metric' + (open ? ' · ' + open + ' pending' : '') : open ? open + ' pending, none read yet'
+  e.textContent = read ? hits + ' confirmed of ' + read + ' read' + (open ? ' · ' + open + ' testing' : '') : open ? open + ' testing, none read yet'
     : n ? 'watches ' + n + (n === 1 ? ' loop' : ' loops') + ', no change yet' : '';
 });
 dash.draw('improver-list', (ul) => {
@@ -1805,7 +1809,7 @@ dash.draw('improver-list', (ul) => {
   if (!rows.length) return capped(ul, watched(), 12, 'improver', (r) => expandRow('w:' + r.loop, [dot('none', 'Watched'), titleCell(loopTitle(r), 'Improver on · ' + ({met: 'at its Floor', below: 'below its Floor', measured: 'Good measured, no Floor'}[r.kpi] || 'Good not measured yet')), el('span', 'r', 'watched')], loopMore(r)));
   capped(ul, rows, 12, 'improver', (x) => {
     const [tone, label] = OUTCOME(x), right = el('span', 'r');
-    right.append(el('span', '', x.outcome === 'pending' && x.read_date ? 'read ' + rel(x.read_date) : label));
+    right.append(el('span', '', label + (x.outcome === 'pending' && x.read_date ? ' · read ' + rel(x.read_date) : '')));
     return expandRow('c:' + x.id, [dot(tone, label), titleCell(x.change || x.id, [shortName(x.loop), x.metric].filter(Boolean).join(' · ')), right], changeDetail(x), tone === 'bad' ? 'bad' : null);
   });
 });
@@ -1825,7 +1829,7 @@ dash.draw('evals', (box) => {
     ['Loops with a Floor', rows.length ? rows.filter((r) => r.floor).length + ' of ' + rows.length : 'not measured'],
     ['Health: checks passed', ran ? pct(passed, ran) + ' (' + passed + ' of ' + ran + ')' : 'not measured'],
     ...(l.meta || []).filter((m) => /^Eval: /.test(m.label)).map((m) => [m.label.slice(6), m.value]),
-    ['Improver hit rate', read ? hits + ' of ' + read + ' read changes moved their Good' : 'not measured: no change read yet']];
+    ['Improver hit rate', read ? hits + ' of ' + read + ' read changes confirmed' : 'not measured: no change read yet']];
   const dl = el('ul', 'fx-list');
   lines.forEach(([k, v]) => { const li = el('li', 'fx-eval'); li.append(el('span', '', k), el('b', '', String(v))); dl.append(li); });
   box.append(dl);
