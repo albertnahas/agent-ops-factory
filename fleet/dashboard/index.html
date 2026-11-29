@@ -101,6 +101,10 @@
 .fx-foot:hover { color: var(--color-fg); background: var(--fx-tint); }
 .fx-foot:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
 
+.fx-face { flex: none; vertical-align: -4px; margin-right: 6px; image-rendering: pixelated; }
+.fx-face.down { filter: grayscale(1); opacity: .55; }
+h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
+.fx-id { margin-left: 6px; font-weight: normal; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
 .fx-dot { width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; background: var(--color-fg-muted); }
 .fx-dot[data-tone="ok"] { background: var(--color-ok); }
 .fx-dot[data-tone="bad"] { background: var(--color-bad); }
@@ -528,7 +532,48 @@ document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => b.prepend(icon(
 const groupBy = (rows, key) => rows.reduce((m, r) => { const k = key(r); (m.get(k) || m.set(k, []).get(k)).push(r); return m; }, new Map());
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const dot = (tone, label) => { const d = el('span', 'fx-dot'); d.dataset.tone = tone; if (label) { d.setAttribute('role', 'img'); d.setAttribute('aria-label', label); } return d; };
-const nameOf = (r) => String(r.loop).replace(/^(?:[\w-]+\.)+(?=[^.]+$)/, '');
+const shortName = (loop) => String(loop).replace(/^(?:[\w-]+\.)+(?=[^.]+$)/, '');
+/* a loop's name in people's eyes: its registry Handle, else its Loop less any reverse-domain prefix */
+const nameOf = (r) => { if (r.handle) return r.handle; const l = dash.data('loops'); return (l.status === 'ok' && l.data.find((x) => x.loop === r.loop)?.handle) || shortName(r.loop); };
+/* a loop's face: a 16x16 sprite of its Avatar kit (else its Role's, else one its name picks) in its project's colour, grey
+   while it fails. Kits are gear on the head and a prop in hand; fleet.py's KITS lists the same names. Letters are colours:
+   S body, H gear (s and h their shade), K outline, F skin, E eyes, and the fixed ones in FACE_INK. */
+const FACE_BASE = ['', '', '', '.....KKKKKK', '....KFFFFFFK', '....KFFFFFFK', '....KFEFFEFK', '....KFFFFFFK', '....KFFEEFFK', '.....KKKKKK',
+  '....KSSSSSSK', '...KSSSSSSSSK', '...KSSsSSsSSK', '...KSSSSSSSSK', '...KSSSSSSSSK', '...KKKKKKKKKK'];
+const GEAR = {  /* [row, column, lines]; a dot keeps what is under it */
+  tophat: [0, 2, ['...HHHHHH', '...HHHHHH', '...AAAAAA', '.HHHHHHHHHH']], cap: [1, 4, ['.HHHHHH', 'HHHHHHHH', 'hhhhhhhhhhh']],
+  headset: [2, 3, ['..HHHHHH', '.H......H', 'H', 'H', 'H', 'H', '.AA']], goggles: [5, 3, ['HHHHHHHHHH', '.KAWHHAWK']],
+  helmet: [0, 4, ['...RR', '..RRRR', '.HHHHHH', 'HHHHHHHH']], beret: [1, 3, ['....HHHHH', '.HHHHHHHHH', '.hhhhhhhh']],
+  hardhat: [1, 2, ['...HHHHHH', '..HHHAHHHH', 'hhhhhhhhhhhh']], glasses: [5, 5, ['KKKKKK', 'K.KK.K']],
+};
+const PROP = {
+  key: ['.AAA', 'A.AAAAA', '.AAA.AA'], clipboard: ['.KAK', 'KPPPK', 'KLLPK', 'KPPPK', 'KLPPK', 'KKKKK'],
+  envelope: ['KKKKKKK', 'KKPPPKK', 'KPKRKPK', 'KPPPPPK', 'KKKKKKK'], telescope: ['.....KK', '...KKAK', '..KAAK', '.KAAK', 'KAK', 'KK'],
+  monitor: ['KKKKKKK', 'KDDGDDK', 'KGGDGGK', 'KDDDDDK', 'KKKKKKK'], quill: ['....W', '...WW', '..WWL', '.WWL', '.KL', 'K'],
+  wrench: ['...L.L', '...LLL', '..LL', '.LL', 'LL', 'L'], chart: ['KKKKKK', 'KPPPAK', 'KPPGAK', 'KPBGAK', 'KKKKKK'],
+};
+const KIT = {chief: ['tophat', 'key'], manager: ['cap', 'clipboard'], support: ['headset', 'envelope'], scout: ['goggles', 'telescope'],
+  medic: ['helmet', 'monitor'], writer: ['beret', 'quill'], builder: ['hardhat', 'wrench'], analyst: ['glasses', 'chart']};
+const FACE_INK = {K: '#231c24', F: '#f6e7cf', E: '#231c24', P: '#f4f1ea', L: '#9aa1ab', W: '#ffffff', R: '#d64545', D: '#12261c', G: '#4ade80', A: '#e8c55c', B: '#4cb4f0'};
+const pick = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const face = (r, size = 18) => {
+  const kits = Object.keys(KIT), [gear, prop] = KIT[r.avatar || (r.role in KIT && r.role) || kits[pick(r.loop) % kits.length]];
+  const grid = FACE_BASE.map((l) => [...l.padEnd(16, '.')]);
+  const stamp = (y, x, lines) => lines.forEach((l, i) => [...l].forEach((c, j) => { if (c !== '.') grid[y + i][x + j] = c; }));
+  stamp(...GEAR[gear]); const p = PROP[prop]; stamp(16 - p.length, 16 - Math.max(...p.map((l) => l.length)), p);
+  const c = dash.colors, n = pick(r.project || r.loop);
+  const ink = {...FACE_INK, S: c[n % c.length], s: c[n % c.length], H: c[(n + 3) % c.length], h: c[(n + 3) % c.length]};
+  const paths = {};
+  grid.forEach((row, y) => row.forEach((ch, x) => { if (ch === '.') return; const d = 'M' + x + ' ' + y + 'h1v1h-1z';
+    paths[ink[ch]] = (paths[ink[ch]] || '') + d; if (ch === 's' || ch === 'h') paths.shade = (paths.shade || '') + d; }));
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  [['viewBox', '0 0 16 16'], ['width', size], ['height', size], ['shape-rendering', 'crispEdges'], ['aria-hidden', 'true'], ['class', 'fx-face']].forEach(([k, v]) => svg.setAttribute(k, v));
+  if (TONE[r.status] === 'bad') svg.classList.add('down');
+  svg.innerHTML = Object.entries(paths).map(([fill, d]) => fill === 'shade' ? '<path d="' + d + '" fill="#000" opacity=".28"/>' : '<path d="' + d + '" fill="' + fill + '"/>').join('');
+  return svg;
+};
+/* a loop's title: face, handle, and the loop's own name beside a handle, so a row needs no lookup */
+const loopTitle = (r) => { const s = el('span', 'fx-who'); s.append(face(r), el('bdi', '', nameOf(r))); if (nameOf(r) !== shortName(r.loop)) s.append(el('span', 'fx-id', shortName(r.loop))); return s; };
 const today = () => new Date().toISOString().slice(0, 10);
 const dayDiff = (iso) => Math.round((new Date(iso + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
 const dayMonth = (iso) => new Date(iso.slice(0, 10) + 'T12:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
@@ -668,7 +713,7 @@ const titleCell = (main, sub, tag, mark) => {
   const t = el('span', 't'); const m = el('span');
   if (tag) m.append(el('span', 'fx-tag', tag));
   if (mark) m.append(mark);
-  m.append(el('bdi', '', main)); t.append(m);
+  m.append(main instanceof Node ? main : el('bdi', '', main)); t.append(m);
   if (sub) t.append(sub instanceof Node ? sub : el('small', '', sub));
   return t;
 };
@@ -973,7 +1018,7 @@ const loopMore = (r) => (more) => { const reg = registered(r); [loopHealth(r), r
 const loopRow = (r, key, grouped) => {
   const right = el('span', 'r');
   right.append(hist(r.history), el('span', '', r.last_run ? rel(r.last_run) : r.result || r.status === 'no record' ? 'unknown' : 'never'));
-  return expandRow(key + r.loop, [dot(TONE[r.status], LABEL[r.status]), titleCell(nameOf(r), whenLine(r, !grouped && r.project), null, runtimeMark(r)), right], loopMore(r));
+  return expandRow(key + r.loop, [dot(TONE[r.status], LABEL[r.status]), titleCell(loopTitle(r), whenLine(r, !grouped && r.project), null, runtimeMark(r)), right], loopMore(r));
 };
 const waitRow = (r, key) => {
   const d = dueIn(r);
@@ -1298,7 +1343,7 @@ const routeList = (box, g) => {
     capped(ul, ns, 25, 'route:' + k, (n) => {
       const li = el('li'), b = el('button', 'fx-row fx-lrow'); b.type = 'button'; b.dataset.loop = n.id;
       if (URGENT.includes(n.row.status)) b.dataset.tone = TONE[n.row.status];
-      b.append(dot(TONE[n.row.status], LABEL[n.row.status]), titleCell(nameOf(n.row), whenLine(n.row, n.row.project)), icon('right', 14, 'chev'));
+      b.append(dot(TONE[n.row.status], LABEL[n.row.status]), titleCell(loopTitle(n.row), whenLine(n.row, n.row.project)), icon('right', 14, 'chev'));
       b.onclick = () => openSheet({kind: 'loop', id: n.id}, b);
       li.append(b); return li;
     });
@@ -1340,6 +1385,7 @@ dash.draw('factory', (box) => {
     if (n.kind === 'loop') { b.dataset.tone = TONE[n.row.status]; b.append(dot(TONE[n.row.status], LABEL[n.row.status])); }
     /* one line per chip: status and name; where and how often it runs show on hover and in its drawer */
     const cad = n.kind === 'loop' && n.row.cadence;
+    if (n.kind === 'loop') b.append(face(n.row, 16));
     b.append(el('span', '', fname(n)));
     const when = n.kind === 'loop' && whenMark(n.row); if (when) b.append(when);
     if (read) b.append(el('b', '', String(read)));
@@ -1580,7 +1626,7 @@ dash.draw('evals', (box) => {
     const head = el('h3', 'fx-group'); head.append(el('span', '', 'Below the bar'), el('span', '', String(below.length)));
     const ul = el('ul', 'fx-list');
     below.forEach((r) => ul.append(expandRow('b:' + r.loop, [dot(r.kpi_escalated ? 'bad' : 'warn', 'Below'),
-    titleCell(nameOf(r), r.kpi_value + ' vs ' + r.kpi_bar + ' · attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2) + (r.kpi_escalated ? ' · sent to you' : ''))], loopMore(r))));
+    titleCell(loopTitle(r), r.kpi_value + ' vs ' + r.kpi_bar + ' · attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2) + (r.kpi_escalated ? ' · sent to you' : ''))], loopMore(r))));
     box.append(head, ul);
   }
 });
@@ -1642,7 +1688,7 @@ const needsBody = (box) => {
     if (!urgent.length) { const li = el('li', 'fx-empty'); li.append(icon('check', 16), el('span', '', health() ? 'Nothing is failing or late.' : 'Nothing is failing, flaky or unregistered.')); ul.append(li); }
     capped(ul, urgent, 20, 'attn', (r) => {
       const li = el('li'), b = el('button', 'fx-row fx-lrow'); b.type = 'button'; b.dataset.tone = TONE[r.status]; b.dataset.loop = r.loop;
-      b.append(dot(TONE[r.status], LABEL[r.status]), titleCell(nameOf(r), [r.project, reason(r)].filter(Boolean).join(' · '), null, runtimeMark(r)), icon('right', 14, 'chev'));
+      b.append(dot(TONE[r.status], LABEL[r.status]), titleCell(loopTitle(r), [r.project, reason(r)].filter(Boolean).join(' · '), null, runtimeMark(r)), icon('right', 14, 'chev'));
       b.onclick = () => openSheet({kind: 'loop', id: r.loop}, b);
       li.append(b); return li;
     });
@@ -1674,7 +1720,7 @@ const anyRow = (id) => { const l = dash.data('loops'); return l.status === 'ok' 
 const SHEETS = {
   loop: ({id}) => {
     const r = anyRow(id); if (!r) return null;
-    return {title: nameOf(r), tone: TONE[r.status], sub: [LABEL[r.status], r.project || 'General', r.loop !== nameOf(r) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
+    return {title: nameOf(r), face: r, tone: TONE[r.status], sub: [LABEL[r.status], r.project || 'General', r.loop !== nameOf(r) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
       const reg = registered(r);
       [loopHealth(r), reg && loopGoal(r), reg && loopWho(r), reg && loopOrders(r), loopChanges(r), defsRow(r), loopActs(r)].forEach((x) => x && box.append(x));
       if (registered(r)) loopTalk(r, box);
@@ -1702,6 +1748,7 @@ dash.draw('sheet', (box) => {
   if (FX.stack.length > 1) { const back = el('button', 'fx-icon fx-back'); back.type = 'button'; back.setAttribute('aria-label', 'Back'); back.append(icon('left', 16));
     back.onclick = () => { FX.stack.pop(); dash.draw('sheet'); }; head.append(back); }
   else head.append(page.tone ? dot(page.tone, LABEL[page.tone]) : el('span'));
+  if (page.face) h.prepend(face(page.face, 26));
   title.append(h); if (page.sub) title.append(el('small', '', page.sub));
   head.append(title, x);
   const more = el('div', 'fx-more'); page.fill(more);

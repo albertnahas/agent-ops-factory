@@ -605,6 +605,8 @@ def tables():
 
 opted_in = lambda reg: reg.get("Improver", "").lower() == "on"  # the improver may visit this loop
 
+KITS = ("chief", "manager", "support", "scout", "medic", "writer", "builder", "analyst")  # the avatars dashboard/index.html draws
+
 FAN_IN = 5  # more loops than this naming you in Read by is a fan-in warning, which --check prints but doesn't fail on
 
 def links(registry, services, glass, bad=(), health=False):
@@ -621,8 +623,17 @@ def links(registry, services, glass, bad=(), health=False):
     and Break-glass rows that name nothing, and warnings: more than FAN_IN loops read straight by you)."""
     named = [(r["Loop"], r["Job"]) for r in registry] + [(r["Service"], r["Job"]) for r in services]
     alias = {k: n for n, j in named for k in (j, j.partition(":")[2]) if k} | {n: n for n, _ in named}
-    resolve = lambda c: "you" if c.lower() == "you" else alias.get(c, c)
     cell = lambda r, k: r.get(k, "").strip()
+    # Handle: the loop's one-word name in messages and other tools, an alias for its Loop. Avatar: a kit the dashboard draws
+    taken, faces, said = {k.lower() for k in alias} | {"you", "nobody", "adhoc"}, {}, []
+    for r in registry:
+        h, kit, own = cell(r, "Handle").lower(), cell(r, "Avatar").lower(), {r["Loop"].lower(), r["Job"].lower(), r["Job"].partition(":")[2].lower()}
+        why = h and (not re.fullmatch(r"[a-z][a-z0-9-]{1,23}", h) and "a handle is one lowercase word of letters, digits and -"
+                     or h in taken - own and "its handle is already a loop's, service's, job's or another handle's name")
+        said += [f"{r['Loop']}: {why}"] * bool(why) + [f"{r['Loop']}: avatar {kit} is none of {', '.join(KITS)}"] * (kit not in ("", *KITS))
+        if h and not why: taken.add(h); alias[h] = r["Loop"]
+        faces[r["Loop"]] = {"handle": h if h and not why else None, "avatar": kit if kit in KITS else None}
+    resolve = lambda c: "you" if c.lower() == "you" else alias.get(c, alias.get(c.lower(), c))
     reasons = {resolve(cell(g, "Who")): cell(g, "Why") for g in glass if cell(g, "Who")}
     roles = {r["Loop"]: {"master": "chief"}.get(v := cell(r, "Role").lower(), v) or None for r in registry}  # master: its old name
     projects = {r["Loop"]: r.get("Project", "") for r in registry}
@@ -639,7 +650,7 @@ def links(registry, services, glass, bad=(), health=False):
                        "supervisor": resolve(cell(r, "Supervisor")) if cell(r, "Supervisor") else None,
                        "role": roles[r["Loop"]], "break_glass": reasons.get(r["Loop"]),
                        "escalates_to": resolve(cell(r, "Escalates to")) if cell(r, "Escalates to") else default(r["Loop"]),
-                       "escalates_default": not cell(r, "Escalates to"), "moves": cell(r, "Moves") or None} for r in registry}
+                       "escalates_default": not cell(r, "Escalates to"), "moves": cell(r, "Moves") or None, **faces[r["Loop"]]} for r in registry}
     def cycles(key, what):
         """loop -> what is wrong with its `key` chain, or None. Each loop is walked once."""
         fate, said = {}, {}  # loop -> (the cycle's first loop, the cycle drawn from it) or None; loop -> its issue
@@ -687,7 +698,7 @@ def links(registry, services, glass, bad=(), health=False):
         l["escalation_issue"] = "; ".join(i for i in issues if i) or None
     fan = [] if health else [l for l, rs in readers.items() if "you" in rs]
     warn = [f"you: {len(fan)} loops name you in Read by, more than {FAN_IN}; let a supervisor loop read most of them"] * (len(fan) > FAN_IN)
-    loose = list(bad) + [f"{who}: break-glass names no loop or service in the registry" for who in reasons if who not in known] + \
+    loose = list(bad) + said + [f"{who}: break-glass names no loop or service in the registry" for who in reasons if who not in known] + \
             [f"{who}: its break-glass row needs a reason" for who, why in reasons.items() if who in known - set(out) and not why]
     return out, reasons, loose, warn
 
@@ -853,7 +864,7 @@ def build():
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
             "next_due", "next_runs", "took", "pass_rate", "checks", "cost", "history", "read_by", "supervisor", "supervisor_issue",
-            "role", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves",
+            "role", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "avatar",
             "charter", "orders", "prompt", "runner", "report", "log", "floor", "target", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
 
