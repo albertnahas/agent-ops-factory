@@ -121,6 +121,9 @@
 .fx-ext:hover { color: var(--color-fg); }
 .fx-list > li.fx-day { position: sticky; top: 0; z-index: 1; padding: 14px 14px 4px; border-top: 0; font-size: var(--cds-font-size-caption); font-weight: 600; color: var(--color-fg-muted); background: var(--fx-card); }
 .fx-list > li.fx-day + li { border-top: 0; }
+.fx-ffilters { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 4px; }
+.fx-ffilters .fx-ltog .n { font-variant-numeric: tabular-nums; color: var(--color-fg-muted); font-weight: 400; }
+.fx-ffilters .fx-ltog[aria-pressed="false"] { opacity: .55; }
 .fx-name { all: unset; cursor: pointer; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-fg) 30%, transparent); text-underline-offset: 2px; }
 .fx-name:hover { text-decoration-color: currentColor; }
 .fx-name:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 2px; }
@@ -1583,13 +1586,40 @@ dash.draw('evals', (box) => {
 });
 
 /* feeds: everything said in the window, newest first, under a small label per day. The same line from two sources (a
-   commit seen in two repos) shows once */
-const FEED_FIRST = 40;
+   commit seen in two repos) shows once. Chips above it pick what to see, by what a post means for you: Asks want an
+   answer, Orders steer a loop, Messages were sent, Updates are for information. The choice is remembered in this browser */
+const FEED_FIRST = 40, FEED_VIEW = 'fx-feed-types';
+const FEED_TYPES = [
+  {id: 'asks', label: 'Asks', kinds: ['escalation', 'request'], help: 'Escalations and Orders requests: something wants an answer'},
+  {id: 'orders', label: 'Orders', kinds: ['order', 'change'], help: 'Standing orders and changes to them: what a loop is told to work on'},
+  {id: 'messages', label: 'Messages', kinds: ['message'], help: 'Messages a loop sent'},
+  {id: 'updates', label: 'Updates', kinds: ['rule', 'queue', 'report'], help: 'Charter changes, queue updates and reports: for information'},
+];
+const feedType = (k) => (FEED_TYPES.find((g) => g.kinds.includes(k)) || FEED_TYPES[3]).id;
+if (!FX.feedOff) {
+  let v = null; try { v = JSON.parse(localStorage.getItem(FEED_VIEW)); } catch (e) { /* storage blocked: everything shows */ }
+  FX.feedOff = new Set(Array.isArray(v) ? v.filter((id) => FEED_TYPES.some((g) => g.id === id)) : []);
+}
+const feedFilters = (rows) => {
+  const bar = el('div', 'fx-ffilters'); bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Show');
+  FEED_TYPES.forEach((g) => {
+    const b = el('button', 'fx-ltog'), on = !FX.feedOff.has(g.id); b.type = 'button'; b.title = g.help; b.dataset.feed = g.id;
+    b.setAttribute('aria-pressed', String(on));
+    b.append(kindDot(g.kinds[0]), g.label, el('span', 'n', String(rows.filter((e) => feedType(e.kind) === g.id).length)));
+    b.onclick = () => { FX.feedOff[on ? 'add' : 'delete'](g.id); try { localStorage.setItem(FEED_VIEW, JSON.stringify([...FX.feedOff])); } catch (e) { /* not remembered */ }
+      dash.draw('feed'); document.querySelector('[data-feed="' + g.id + '"]')?.focus(); };
+    bar.append(b);
+  });
+  return bar;
+};
 dash.draw('feed', (box) => {
   const t = dash.data('talk'); box.replaceChildren();
   if (t.status !== 'ok') return failed(box, 'feed', t.status);
-  const seen = new Set(), rows = scoped(t.data).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); });
-  if (!rows.length) { box.append(el('div', 'fx-empty', 'Nothing said in this window.')); return; }
+  const seen = new Set(), said = scoped(t.data).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); });
+  if (!said.length) { box.append(el('div', 'fx-empty', 'Nothing said in this window.')); return; }
+  box.append(feedFilters(said));
+  const rows = said.filter((e) => !FX.feedOff.has(feedType(e.kind)));
+  if (!rows.length) { box.append(el('div', 'fx-empty', 'Nothing of these kinds. Turn one back on above.')); return; }
   const ul = el('ul', 'fx-list'), all = FX.open.has('feed:all'); let day;
   (all ? rows : rows.slice(0, FEED_FIRST)).forEach((e) => {
     const d = e.at.slice(0, 10);
