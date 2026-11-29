@@ -81,6 +81,20 @@ const [everyBad, everyCount] = await every();
 await page.click('#tab-feeds'); await frames();
 const talk = await page.evaluate(() => ({rows: document.querySelectorAll('#feeds .fx-post').length, names: document.querySelectorAll('#feeds .fx-name').length,
   unknown: /unknown/.test(document.querySelector('#feeds').textContent)}));
+/* Feeds filters: a chip per kind of post with its count; off hides those posts, the choice survives a reload, all off says so */
+const chips = () => page.evaluate(() => ({chips: [...document.querySelectorAll('#feeds [data-feed]')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')),
+  rows: document.querySelectorAll('#feeds .fx-post').length, kinds: [...document.querySelectorAll('#feeds .fx-post .k')].map((k) => k.textContent.replace(/^ · /, '')),
+  empty: document.querySelector('#feeds .fx-empty')?.textContent ?? null}));
+talk.filters = {first: await chips()};
+if (talk.filters.first.chips.length) {
+  await page.click('#feeds [data-feed="messages"]'); await frames(); talk.filters.off = await chips();
+  talk.filters.focus = await page.evaluate(() => document.activeElement?.dataset.feed ?? null);
+  await page.reload(); await page.waitForFunction(() => dash.data('talk').status === 'ok'); await page.click('#tab-feeds'); await frames(); talk.filters.reloaded = await chips();
+  for (const id of ['asks', 'orders']) { await page.click(`#feeds [data-feed="${id}"]`); await frames(); }
+  talk.filters.none = await chips();
+  for (const id of ['asks', 'orders', 'messages']) { await page.click(`#feeds [data-feed="${id}"]`); await frames(); }
+  talk.filters.back = await chips();
+}
 if (talk.names) {
   await page.locator('#feeds .fx-name').first().click(); await frames();
   Object.assign(talk, await page.evaluate(() => ({sheet: document.querySelector('.fx-sheet h2')?.textContent ?? null,
