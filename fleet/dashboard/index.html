@@ -536,6 +536,7 @@ const ICONS = {
   compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
   siren: '<path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1"/><path d="M18.5 4.5 18 5"/><path d="M2 12h1"/><path d="M12 2v1"/><path d="m4.929 4.929.707.707"/><path d="M12 12v6"/>',
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  trophy: '<path d="M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978"/><path d="M14 14.66v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978"/><path d="M18 9h1.5a1 1 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6 9H4.5a1 1 0 0 1 0-5H6"/>',
 };
 /* how loops relate, one icon each, used the same way everywhere (the drawer, and the graph's line buttons): Read by checks a
    loop's output, Steered by writes its Orders, Escalates to gets what needs a person. Each has its inverse, with the same icon */
@@ -1058,6 +1059,9 @@ const loopGoal = (r) => {
   if (owner) { const p = el('p', 'fx-owner'); p.dataset.who = owner[0]; p.append(icon(owner[0] === 'you' ? 'user' : 'check', 14), el('span', '', owner[1])); box.append(p); }
   const read = ['met', 'below', 'measured'].includes(r.kpi), text = read ? goodText(r) : [r.floor && floorText(r), targetText(r)].filter(Boolean).join(' · ');
   if (text) { const p = el('p', 'fx-good'); p.append(el('b', '', read ? 'Good: ' : 'Goal: '), document.createTextNode(text)); box.append(p); }
+  /* the Targets it met, newest first: fleet/ratchet.py records each once it holds 3 weeks, and the record stays after the Target is raised */
+  String(r.achievements || '').split('\n').filter(Boolean).forEach((a) => { const [day, ...rest] = a.split(' | '), values = rest.pop() || '';
+    box.append(fact('trophy', 'Met Target ' + levelOf(rest.join(' | ')) + ', ' + values.split(', ').length + ' weeks running (' + values + ') · ' + dayMonth(day))); });
   return box;
 };
 const loopMore = (r) => (more) => { const reg = registered(r); [loopHealth(r), reg && loopGoal(r), reg && loopWho(r), loopChanges(r), defsRow(r), loopActs(r)].forEach((x) => x && more.append(x)); };

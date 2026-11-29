@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the bar and the ratchet: a parseable Floor sets the KPI's bar over the check's own, a Floor that doesn't parse falls
 # back to it, a Target reads met, below or none, and fleet/ratchet.py proposes a Target raise after 3 weeks at it and a Floor
-# raise after 4 weeks safe of it, and nothing with fewer weeks or a week missing. Made-up charters, Orders and ledger only.
+# raise after 4 weeks safe of it, and nothing with fewer weeks or a week missing. With --record each met Target lands once in
+# the achievements ledger and stays there after the Target is raised, and the dashboard's rows carry it. Made-up charters, Orders and ledger only.
 # Usage: tests/ratchet.test.sh   Needs bash, jq and python3. Writes only to a temp folder.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -55,7 +56,7 @@ python3 fleet/improve_read.py >/dev/null
 expect "the improver reads the same bar, by the same function" "jq -e 'select(.loop == \"lift\") | [.kpi, .bar, .target_value, .target_state] == [\"below\", 3500, 4000, \"below\"]' $D/kpi.jsonl >/dev/null"
 
 python3 fleet/ratchet.py --json > "$D/r.json"
-cand() { jq -c --arg l "$1" --arg k "$2" '.candidates[] | select(.loop == $l and .kind == $k) | del(.file, .project)' "$D/r.json"; }
+cand() { jq -c --arg l "$1" --arg k "$2" '.candidates[] | select(.loop == $l and .kind == $k) | del(.file, .project, .text)' "$D/r.json"; }
 expect "a Target met 3 weeks running: raise it to their median, from the latest value of each week" \
   "[ \"\$(cand steady target)\" = '{\"loop\":\"steady\",\"kind\":\"target\",\"owner\":\"supervisor\",\"better\":\"higher\",\"current\":45,\"proposed\":48,\"weeks\":[{\"week\":\"2026-W46\",\"value\":46},{\"week\":\"2026-W47\",\"value\":50},{\"week\":\"2026-W48\",\"value\":48}],\"from\":\"- **Target:** at least 45 orders a week\",\"to\":\"- **Target:** at least 48 orders a week\"}' ]"
 expect "a Floor safe 4 weeks running: raise it to the worst of them, the founder's call" \
@@ -68,5 +69,14 @@ expect "fewer weeks, or a week missing, proposes nothing" "jq -e '[.candidates[]
 expect "a loop below its Floor or Target, or met with no Target, proposes nothing" "jq -e '[.candidates[] | select(.loop == \"lift\" or .loop == \"lower\" or .loop == \"loose\" or .loop == \"hit\")] == []' $D/r.json >/dev/null"
 expect "with no value this week yet, the weeks end last week" "FLEET_NOW=2026-11-30T10:00:00 python3 fleet/ratchet.py --json | jq -e '[.candidates[] | select(.loop == \"steady\") | .kind] == [\"target\", \"floor\"]' >/dev/null"
 expect "the plain output prints one line a candidate" "python3 fleet/ratchet.py | grep -qF 'Floor raise steady (founder): 28 -> 38 from weeks 38, 46, 50, 48 in '"
+
+python3 fleet/ratchet.py --json --record > "$D/r.json"
+expect "--record adds each met Target to the ledger, never a Floor" "jq -e '[.recorded[] | [.loop, .target]] == [[\"steady\", \"at least 45 orders a week\"], [\"cap\", \"at least 1,200\"]]' $D/r.json >/dev/null && [ \$(wc -l < $D/achievements.jsonl) -eq 2 ]"
+expect "a second run records nothing new" "python3 fleet/ratchet.py --json --record | jq -e '.recorded == []' >/dev/null && [ \$(wc -l < $D/achievements.jsonl) -eq 2 ]"
+sed -i.bak 's/at least 45 orders a week/at least 48 orders a week/' "$D/docs/orders/steady.md"
+python3 fleet/fleet.py >/dev/null
+expect "the met goal outlives the raised Target, on the loop's dashboard row" \
+  "jq -e '.rows[] | select(.loop == \"steady\") | [.target, .achievements] == [\"at least 48 orders a week\", \"2026-11-26 | at least 45 orders a week | 46, 50, 48\"]' $D/fleet/loops.json >/dev/null"
+expect "a loop that met nothing has no achievements" "jq -e '.rows[] | select(.loop == \"lift\") | .achievements == null' $D/fleet/loops.json >/dev/null"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
