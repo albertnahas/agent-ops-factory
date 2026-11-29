@@ -63,6 +63,12 @@ if (acts.offered) {
   /* the stand-in store lands a write 100 ms after it resolves: wait until it holds n rows, however slow the machine */
   const settle = (n) => page.waitForFunction((n) => dash.data('actions').data.length === n, n, {timeout: 10000}).catch(() => {});
   await page.click('.fx-pill'); await frames();
+  if (await page.evaluate(() => FLEET.store.readonly)) {
+    /* a viewer who can't write: a pending action shows what was done, with nothing to press */
+    await page.click(rowSel('Renew the domain') + ' > .fx-row'); await frames();
+    acts.readonly = await page.evaluate(() => ({controls: document.querySelectorAll('.fx-sheet [data-undo], .fx-sheet [data-extend], .fx-sheet [data-dismiss]').length,
+      pending: document.querySelector('.fx-box[data-kind="pending"] .fx-pend li')?.textContent ?? null}));
+  } else {
   acts.first = await state('Renew the domain');
   await page.click(rowSel('Renew the domain') + ' > .fx-row'); await frames();
   acts.opened = await state('Renew the domain');
@@ -93,6 +99,7 @@ if (acts.offered) {
   const size = page.viewportSize(); await page.setViewportSize({width: 1280, height: 900}); await frames();
   acts.deskOverflow = await wide();
   await page.setViewportSize(size); await frames();
+  }
   await close();
 }
 

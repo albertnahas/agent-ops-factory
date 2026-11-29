@@ -44,7 +44,7 @@
       return {id: name, set: (row) => land(() => { store[id][name] = {...row}; }), delete: () => land(() => { delete store[id][name]; })}; };
     let n = 0;
     const db = {doc, collection: (path) => ({doc: (id) => doc(path + '/' + (id || 'a' + ++n))})};
-    window.claude = {use: async (name) => ({db, user: {canEdit: async () => true}})[name] || null};
+    window.claude = {use: async (name) => ({db, user: {canEdit: async () => !store.readonly}})[name] || null};
   }
   /* as on claude.ai, the first drawings run before the data has come: every dataset says loading, then the data lands */
   let loaded = false;

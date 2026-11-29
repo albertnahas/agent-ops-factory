@@ -83,6 +83,11 @@ store = {"actions": {}, "applied": {"s1": {"key": "d" * 64, "action": "extend", 
 html(loops["rows"], rows, loops["meta"], "Loop fleet", store=store)
 EOF
 cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/acts.html"
+python3 - "$AGENT_OPS_DIR/acts.html" "$AGENT_OPS_DIR/readonly.html" <<'EOF2'
+import sys; s = open(sys.argv[1]).read()
+a = '"actions": {}'; assert s.count(a) == 1
+open(sys.argv[2], "w").write(s.replace(a, '"readonly": true, "actions": {"p1": {"key": "' + "a" * 64 + '", "action": "extend", "to": "2027-01-01", "at": "2026-01-01T09:00:00+00:00"}}'))
+EOF2
 
 # check <name> [scope]: the page's JSON line, killed after 30 s so a frozen tab fails rather than hangs
 check() { perl -e 'alarm 30; exec @ARGV' node tests/dashboard.check.mjs "$AGENT_OPS_DIR/$1.html" "${2:-}" > "$AGENT_OPS_DIR/$1.json"; }
@@ -91,7 +96,7 @@ if [ $? -eq 2 ]; then
   [ "${DASHBOARD_TEST:-}" = skip ] && { echo "skip  no Playwright, as DASHBOARD_TEST=skip asks"; exit 0; }
   echo "FAIL  no Playwright: install it, set PLAYWRIGHT to its index.mjs, or skip with DASHBOARD_TEST=skip"; exit 1
 fi
-check ladder Shop; check odd Shop; check big; check acts
+check ladder Shop; check odd Shop; check big; check acts; check readonly
 q() { jq -e "$2" "$AGENT_OPS_DIR/$1.json" >/dev/null 2>&1; }
 for f in clique ladder; do
   expect "$f: the Factory tab draws, scopes and shows its lines in under 3 s" "q $f '.ms.factory + .ms.checks + .ms.scope < 3000 and .factory.lines > 0'"
@@ -178,6 +183,8 @@ expect "acts: a dismissed item goes, the badge counts it out, two wait" \
 expect "acts: an applied dismiss stays hidden until the rebuilt data lands" "q acts '(.acts.first.titles | index(\"Already gone\")) == null and (.acts.first.titles | index(\"Renew the domain\")) != null'"
 expect "acts: a result the queue had changed under says to act again" "q acts '.acts.first.late | length == 1 and (.[0] | test(\"^Extend to [0-9]+ [A-Z][a-z]+. Changed since you acted. Act again.$\"))'"
 expect "acts: nothing wider than the phone or the desktop, no page errors" "q acts '.acts.overflow <= 0 and .acts.deskOverflow <= 0 and .errors == []'"
+expect "acts: a viewer who can't write sees a pending action with no Undo, Extend or Dismiss, and no page error" \
+  "q readonly '.acts.readonly.controls == 0 and (.acts.readonly.pending | startswith(\"Due \")) and .errors == []'"
 expect "a plain local page offers no actions" "q odd '.acts.offered == false'"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
