@@ -87,12 +87,15 @@ def read():
         with open(f, "a") as out: out.writelines(json.dumps({k: v for k, v in r.items() if v is not None}) + "\n" for r in new)
     for o in outcomes: merged[o["id"]] = {**merged[o["id"]], **o}
     hits, n = hit_rate(merged)
+    out = C["out"] / "loops.json"
+    status = {r.get("loop"): r.get("status") for r in json.loads(out.read_text()).get("rows", [])} if out.exists() else {}
     return {"date": today, "kpi": kpis, "outcomes": outcomes,
             "reverts_owed": [c["id"] for c in merged.values() if c.get("outcome") == "reverted" and not c.get("revert_pr")],
             "open": [{k: c.get(k) for k in ("id", "loop", "change", "targets", "read_date")} for c in unread
                      if c["id"] not in unreadable and c["id"] not in {o["id"] for o in outcomes}],
             "unreadable": unreadable, "unreachable": unreachable, "frictions": {r["Loop"]: rubs.get(r["Loop"], []) for r in on},
-            "hit_rate": {"hits": hits, "read": n, "stopped": n >= AFTER and hits / n < FLOOR}}
+            "hit_rate": {"hits": hits, "read": n, "stopped": n >= AFTER and hits / n < FLOOR},
+            "not_running": [r["Loop"] for r in on if status.get(r["Loop"]) in ("silent", "paused")]}
 
 if __name__ == "__main__":
     r = read()

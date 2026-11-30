@@ -39,6 +39,6 @@ A loop is a trigger, one job written down as a charter (`docs/AGENT_LOOP.md`), a
 - **A crash can look like success.** A Claude run that dies on a usage limit still says `subtype: success`; its exit code doesn't. `ops-check` fails when the loop's last ledger line is a crashed run.
 - **Every runner names its loop** (`OPS_LOOP`). Unnamed runs can't be costed or alerted on.
 - **Chronic failure:** a check failing 3 of its last 7 runs is broken, either the loop or the check. The day it turns Flaky, its owner writes a fix-by date on a queue line, sized to the fix; a loop not fixed by then is paused.
-- **Nobody reads it:** a loop whose output changed no decision, PR or post between two of its checkpoints is retired at the second.
+- **Nobody reads it:** a loop whose output changed no decision, PR or post between two of its Next checks is retired at the second.
 - **Attention is the budget.** At most one message a day to you across the whole fleet. When it goes over, merge alerts or raise thresholds; don't add a loop that pings you.
 - **Where it runs** follows the kit's [RUNTIMES.md](https://github.com/albertnahas/agent-ops-kit/blob/main/docs/RUNTIMES.md), and every runtime leaves a ledger line the heartbeat reads.

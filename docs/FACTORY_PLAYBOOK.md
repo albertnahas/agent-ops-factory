@@ -121,7 +121,7 @@ Three kinds of number stay fixed:
 
 ## Fix or retire
 
-The two health rules live in the catalog: a check failing 3 of its last 7 runs is broken and gets a fix-by date, and a loop whose output changed no decision, PR or post between two of its checkpoints is retired. The dashboard marks the first as Flaky. Its supervisor, or you for a loop with none, looks for the second at every checkpoint.
+The two health rules live in the catalog: a check failing 3 of its last 7 runs is broken and gets a fix-by date, and a loop whose output changed no decision, PR or post between two of its Next checks is retired. The dashboard marks the first as Flaky. Its supervisor, or you for a loop with none, looks for the second at every checkpoint.
 
 Retiring is real removal: stop the schedule, delete the registry row, keep the charter in git, and write down why in one line. The `fleet` skill does it on your yes ("Retire a loop" in [skills/fleet/SKILL.md](../skills/fleet/SKILL.md)).
 
