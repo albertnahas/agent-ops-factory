@@ -20,7 +20,7 @@ A loop is a trigger, one job written down as a charter (`docs/AGENT_LOOP.md`), a
 | **Fix on demand** | support escalates bugs | on "fix it" | a fix PR | the PR exists and CI is green | daily ops, which grades and merges | $1–3 a fix |
 | **Incident** | it has an uptime probe | on an alert | a diagnosis in the incident row, a fix PR when obvious | the row has a diagnosis | you | $1–3 an incident |
 | **Growth** | it needs traffic: SEO, pages, experiments | weekly | one shipped page or experiment as a PR, the last week's numbers | the PR exists and links its metric | daily ops grades it; strategy reads the numbers | $2–6 a run |
-| **Social** | it has an audience channel | one to four sittings a day | posts and replies | each post reads back from the platform | you, weekly; the post's numbers | $0.5–2 a sitting |
+| **Social** | it has an audience channel | one to four sittings a day | posts and replies | each post reads back from the platform | you, on the dates you set; the post's numbers | $0.5–2 a sitting |
 | **Strategy** | it's past launch and earns or could | monthly | a memo of at most three bets, each with a 2-week test, a yes number and a kill rule | the memo has a ceiling, the bets and their read dates | you: approve, reject or defer by its deadline | $3–8 a run |
 
 ## Per person (the fleet itself)
@@ -38,7 +38,7 @@ A loop is a trigger, one job written down as a charter (`docs/AGENT_LOOP.md`), a
 - **A check reads something the run didn't write.** "The report says it posted" is not a check; the post reading back from the platform is. A check that only reads the agent's own words passes on a run that lied.
 - **A crash can look like success.** A Claude run that dies on a usage limit still says `subtype: success`; its exit code doesn't. `ops-check` fails when the loop's last ledger line is a crashed run.
 - **Every runner names its loop** (`OPS_LOOP`). Unnamed runs can't be costed or alerted on.
-- **Chronic failure:** a check failing 3 of its last 7 runs is broken, either the loop or the check. Fix one within a week; pause the loop if neither is fixed in two.
-- **Nobody reads it:** a loop whose output hasn't changed a decision, a PR or a post in 30 days is retired.
+- **Chronic failure:** a check failing 3 of its last 7 runs is broken, either the loop or the check. The day it turns Flaky, its owner writes a fix-by date on a queue line, sized to the fix; a loop not fixed by then is paused.
+- **Nobody reads it:** a loop whose output changed no decision, PR or post between two of its checkpoints is retired at the second.
 - **Attention is the budget.** At most one message a day to you across the whole fleet. When it goes over, merge alerts or raise thresholds; don't add a loop that pings you.
 - **Where it runs** follows the kit's [RUNTIMES.md](https://github.com/albertnahas/agent-ops-kit/blob/main/docs/RUNTIMES.md), and every runtime leaves a ledger line the heartbeat reads.

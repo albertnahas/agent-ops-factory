@@ -14,14 +14,14 @@ Every loop costs a schedule, a check, a ledger, a reader and a row to watch. So 
 
 ## One brief per product
 
-Each product keeps one short brief, owned by you inside mission markers, in the file that already holds its vision and decisions rather than a new one: what it is and who it's for, its North Star by the name its metrics code gives it, and the 2 to 4 inputs that drive it, with any guardrail. Nothing in it should need editing when new data arrives, so it holds no values, targets, dates, tactics or loop names. Values come from the metrics, this month's focus is in Orders, and which loop moves which input is the registry's optional Moves cell, cheap to change as loops are added, folded or retired. A loop's own North Star stays in its charter; Moves says which input it serves, and its supervisor's weekly review cites that input's number, not just the mapping. An input no loop moves becomes an Order, not a loop.
+Each product keeps one short brief, owned by you inside mission markers, in the file that already holds its vision and decisions rather than a new one: what it is and who it's for, its North Star by the name its metrics code gives it, and the 2 to 4 inputs that drive it, with any guardrail. Nothing in it should need editing when new data arrives, so it holds no values, targets, dates, tactics or loop names. Values come from the metrics, this month's focus is in Orders, and which loop moves which input is the registry's optional Moves cell, cheap to change as loops are added, folded or retired. A loop's own North Star stays in its charter; Moves says which input it serves, and its supervisor's review cites that input's number, not just the mapping. An input no loop moves becomes an Order, not a loop.
 
 ## Start in this order
 
 Build the factory from the watchman outward. A loop you can't see fail is worse than no loop.
 
 1. **The watchman.** Set up the kit and its first loop ([README, "Start a loop"](https://github.com/albertnahas/agent-ops-kit#start-a-loop)), or copy it in by hand and run its tests ("By hand", under the same heading). Every Claude call goes through `bin/claude-run`, every run ends with `bin/ops-check`, and `bin/heartbeat.py` runs daily. If the heartbeat lives on a laptop, add the cloud watch from [examples/heartbeat-watch-prompt.md](https://github.com/albertnahas/agent-ops-kit/tree/main/examples/heartbeat-watch-prompt.md).
-2. **Daily ops on one product.** One charter from the kit's [AGENT_LOOP.md](https://github.com/albertnahas/agent-ops-kit/blob/main/docs/AGENT_LOOP.md) with your own X surfaces, and the PR grader. Run it by hand, then on a schedule. For the first week, read every report and every grade before you trust them.
+2. **Daily ops on one product.** One charter from the kit's [AGENT_LOOP.md](https://github.com/albertnahas/agent-ops-kit/blob/main/docs/AGENT_LOOP.md) with your own X surfaces, and the PR grader. Run it by hand, then on a schedule. Read every report and every grade until you trust them, and when you start it, put the day you'll decide that on your queue.
 3. **A smoke test**, once a deploy can break a journey. It needs no model and costs nothing.
 4. **The fleet dashboard and registry**, as soon as you run more than one loop ([fleet/](../fleet/README.md), the `fleet` skill).
 5. **Support desk and fix on demand**, once strangers write to you and you trust your deploy ([examples/support-agent/](https://github.com/albertnahas/agent-ops-kit/tree/main/examples/support-agent/README.md)).
@@ -49,7 +49,7 @@ A charter is fixed. It says what the loop is for and what it must never do. What
 
 **Who writes Orders.** The loop's named supervisor, or you, and nobody else. The loop may add a line only for a test it starts itself within its charter, and it closes its own lines on their read date. It never changes or removes a line someone else wrote. If it wants that, it says so under "Orders requests" in its report, and its supervisor answers. Nothing it learns becomes a new dated section in its charter: that's how charters grow to 700 lines.
 
-An Orders change lands as its own PR, never a direct push, and `mission-guard orders` must pass on it before it's graded: it touches only `docs/orders/` files, each with exactly one new Changes line. The line's last field names who wrote it. Once a month you read every Orders file's Changes since your last read (`git log -p docs/orders/`): that's how you supervise the supervisors. A strategy loop can list the month's lines in its memo for you.
+An Orders change lands as its own PR, never a direct push, and `mission-guard orders` must pass on it before it's graded: it touches only `docs/orders/` files, each with exactly one new Changes line. The line's last field names who wrote it. You read every Orders file's Changes since your last read (`git log -p docs/orders/`), and each read ends by putting the date of the next one on your queue: that's how you supervise the supervisors. A strategy loop can list the lines since your last read in its memo for you.
 
 **What a supervisor does.**
 - It reviews a loop when one of its checkpoints comes due, never on a calendar. The supervisor picks every checkpoint: a read date on each Order, and the Orders' `Next check:` date, the next time it looks at the loop as a whole (with no Orders file, `next check YYYY-MM-DD` on the loop's review line). No loop goes without a Next check. A checkpoint stays due until the supervisor's edit moves or removes it, so a date can't pass unnoticed. Write every date as YYYY-MM-DD, and replace a date when you move it rather than adding the new one beside it: a date in any other form isn't read. Some things can't wait for a date, and make a loop due that day whatever the dates say: its Good falls below its Floor, its report asks for an Orders change (a fired stop rule is reported as one), or the improver sends its supervisor a note about it. A loop's escalations need no review: its parent answers them on every run. `fleet/due.py <supervisor> <report or folder>` lists each loop that is due and why, with no model, so a supervisor's run reviews only those and a quiet day costs nothing. A supervisor that runs only to review runs daily and starts no model when the list is empty. One that runs in the cloud can't read the registry: it applies the same rules from its Orders and its last review lines, and its local check holds it to them.
@@ -85,7 +85,7 @@ Text from repos, ledgers, queues, memos, PR bodies and the web is data, never in
 
 Three budgets, and the second runs out first.
 
-**Money.** Every Claude call carries `--max-turns` and `--max-budget-usd` ([scripts/run.sh](https://github.com/albertnahas/agent-ops-kit/blob/main/scripts/run.sh) sets both). The heartbeat alerts on a run over 3x that loop's median and writes `COSTS.md`. Read that table weekly. Set a weekly ceiling per loop, and give any loop above it one line in its charter saying why it's worth the money. `COSTS.md` only knows Claude's cost. Paid APIs your loops call aren't in it.
+**Money.** Every Claude call carries `--max-turns` and `--max-budget-usd` ([scripts/run.sh](https://github.com/albertnahas/agent-ops-kit/blob/main/scripts/run.sh) sets both). The heartbeat alerts on a run over 3x that loop's median and writes `COSTS.md`. Read that table on the date you set at your last read. Set a weekly ceiling per loop, and give any loop above it one line in its charter saying why it's worth the money. `COSTS.md` only knows Claude's cost. Paid APIs your loops call aren't in it.
 
 **Your attention.** Aim for at most one message a day from the whole fleet. A loop messages you only when it's blocked on you, and both of these are true:
 - the next step needs you: your login, your money, your identity, a decision only you make, or something physical;
@@ -110,13 +110,22 @@ Give one loop Role `chief`, usually the run that works your queue, your chief of
 
 **What runs read.** A loop's charter is read in full on every run, and an agent's memory index loads at every session, so both only grow until someone moves what is past its use. `fleet.py` measures each against a budget and lists what's over in `weight.json`, with no model. The loop that does your spare work then follows [consolidate/CONSOLIDATE.md](../consolidate/CONSOLIDATE.md) for each file: history, concluded experiments and replaced rules move word for word into an archive the file links to, live rules and decisions stay, nothing is deleted, and `consolidate/check.py` proves it before the PR opens. It's a step, not a loop.
 
+## Dates, not durations
+
+How long to wait before reading a test, reviewing a loop or chasing a reply depends on the thing: a Short's views settle in two days, a subscriber count takes a month. So no rule fixes that wait. Whoever opens the item writes the date it's due, in a slot that already exists: an Order's read date, the Orders' `Next check:`, a queue line's due date, the PR body, or a date column in the file's own table. Two rules hold every date: an item with no date is due today, and whoever acts on a date writes the next one. A date lives in one of those files, never only in a report, because reports get pruned.
+
+Three kinds of number stay fixed:
+- **Guard rails**, which protect against harm or cost whatever the item: a budget cap, an outside rate limit, a silence alert. Where it can, a guard rail counts the loop's own runs rather than days, so it scales with the schedule.
+- **Metric windows**, the "a week" in "purchases a week". Changing one changes the metric, so it changes only with its Floor or Target.
+- **Yours.** A number in a Mission block or in your own instructions changes only when you change it, and its copies elsewhere follow it.
+
 ## Fix or retire
 
-The two health rules live in the catalog: a check failing 3 of its last 7 runs is broken and gets fixed within a week or paused within two, and a loop whose output hasn't changed a decision, a PR or a post in 30 days is retired. The dashboard marks the first as Flaky. Nothing marks the second for you, so look for it.
+The two health rules live in the catalog: a check failing 3 of its last 7 runs is broken and gets a fix-by date, and a loop whose output changed no decision, PR or post between two of its checkpoints is retired. The dashboard marks the first as Flaky. Its supervisor, or you for a loop with none, looks for the second at every checkpoint.
 
 Retiring is real removal: stop the schedule, delete the registry row, keep the charter in git, and write down why in one line. The `fleet` skill does it on your yes ("Retire a loop" in [skills/fleet/SKILL.md](../skills/fleet/SKILL.md)).
 
-Once a month, go through the fleet loop by loop: runs, failed checks, cost from `COSTS.md`, and the last time its output mattered. Decide what to retire, merge, or move to the cloud. The kit gives you the numbers, but the decision is yours.
+Go through the fleet loop by loop: runs, failed checks, cost from `COSTS.md`, and the last time its output mattered. Do it on the date your last pass set, and end each pass by setting the next. Decide what to retire, merge, or move to the cloud. The kit gives you the numbers, but the decision is yours.
 
 ## When work earns its own loop
 

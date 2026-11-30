@@ -21,7 +21,7 @@ Follow `KIT/README.md`, "Start a loop", in the project: set up its first loop wi
 
 ## 3. Loops
 
-Use the `plan-loops` skill to propose and build the project's loops. Daily ops comes first, and the user reads every grade for the first week before anything else is added.
+Use the `plan-loops` skill to propose and build the project's loops. Daily ops comes first, and the user reads every grade until they trust them, on a date they set when it starts, before anything else is added.
 
 ## 4. The control room
 
