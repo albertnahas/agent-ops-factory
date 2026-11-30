@@ -21,7 +21,7 @@ A loop is a trigger, one job written down as a charter (`docs/AGENT_LOOP.md`), a
 | **Incident** | it has an uptime probe | on an alert | a diagnosis in the incident row, a fix PR when obvious | the row has a diagnosis | you | $1–3 an incident |
 | **Growth** | it needs traffic: SEO, pages, experiments | weekly | one shipped page or experiment as a PR, the last week's numbers | the PR exists and links its metric | daily ops grades it; strategy reads the numbers | $2–6 a run |
 | **Social** | it has an audience channel | one to four sittings a day | posts and replies | each post reads back from the platform | you, on the dates you set; the post's numbers | $0.5–2 a sitting |
-| **Strategy** | it's past launch and earns or could | monthly | a memo of at most three bets, each with a 2-week test, a yes number and a kill rule | the memo has a ceiling, the bets and their read dates | you: approve, reject or defer by its deadline | $3–8 a run |
+| **Strategy** | it's past launch and earns or could | monthly | a memo of at most `bets_per_memo` bets, each with a test answered within `bet_test_days`, a yes number and a kill rule | the memo has a ceiling, the bets and their read dates | you: approve, reject or defer by its deadline | $3–8 a run |
 
 ## Per person (the fleet itself)
 

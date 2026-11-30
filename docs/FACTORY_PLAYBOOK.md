@@ -154,16 +154,28 @@ The kit doesn't ship a chief of staff charter. Write one from these rules.
 
 Small changes ship through the loops and the merge policy. Anything that changes what a product is, who it's for or who pays is a bet, and every bet goes through the same path.
 
-**Where bets come from.** Each product past launch gets one monthly strategy loop (in the catalog). It proposes at most three bets in a memo and does nothing else. Pages, copy and single-screen tests belong to the ops and growth loops. A bet you think up in a session goes into the next memo, not straight into code.
+**Where bets come from.** Each product past launch gets one monthly strategy loop (in the catalog). It proposes at most `bets_per_memo` bets in a memo and does nothing else. Pages, copy and single-screen tests belong to the ops and growth loops. A bet you think up in a session goes into the next memo, not straight into code.
 
 **What a bet carries.**
 - The arithmetic: which term of the revenue equation it moves, from what to what.
 - Every rate either linked to a comparable or named as the riskiest assumption.
 - Outside evidence, with links and dates.
-- The cheapest test of that assumption, run within 14 days of approval.
+- The cheapest test of that assumption, answered within `bet_test_days` of approval.
 - A yes number and a kill rule, both written down before the test starts, and a read date.
 
-The test measures demand directly, with signups, replies or pre-orders, because at small volumes you can't read conversion in two weeks. A fake door can be the test. It's never the bet.
+The test measures demand directly, with signups, replies or pre-orders, because at small volumes you can't read conversion in that window. A fake door can be the test. It's never the bet.
+
+**The experiment numbers are settings.** How many bets a memo holds, how soon a test answers and how far trials reach are your settings, in one file per product, `docs/experiments.json`. A product starts from the kit's [examples/experiments.json](https://github.com/albertnahas/agent-ops-kit/blob/main/examples/experiments.json), which holds the fleet's defaults. There's no shared file that products inherit from at run time, because a loop in the cloud can read only its own repo. Charters, checks and tests name a key and never its value, so tuning one is a one-line edit that every loop picks up on its next run. Put the file on the product's X paths, so that only you change it.
+
+| Key | What it bounds |
+|---|---|
+| `bets_per_memo` | bets in one strategy memo |
+| `bet_test_days` | days from a bet's approval to its test's answer |
+| `bet_read_max_days` | days from the memo to a bet's read date |
+| `trials_running` | trials live at once |
+| `trial_max_pct` | the share of an eligible group a trial may reach, in percent. The product's code can set a lower hard ceiling |
+| `trial_max_days` | the longest a trial runs |
+| `funnel_tests_running` | 50/50 tests on the money funnel at once |
 
 **Your part.** Approve, reject or defer each bet in the memo's "Founder decisions" section by its deadline. The dashboard lists open decision sections from your repos' `docs/` and `bets/` (`waiting.github.memo_roots` in `fleet.json`). Silence means undecided: the bet is carried to the next memo, never assumed approved. A bet that reopens a settled decision says which one and what's different this time.
 
