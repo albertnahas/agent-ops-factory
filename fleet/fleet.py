@@ -1390,7 +1390,13 @@ def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()
         f'<title>{title}</title></head><body>\n<script>window.FLEET = {data};</script>\n<script>{shim}</script>\n'
         f'<div id="dash-root">\n{page}\n</div>\n</body></html>\n')
 
+USAGE = "usage: fleet.py [--check | --apply <actions.json>]\n  (no argument) build the data files and the dashboard\n  --check        check the registry only\n  --apply FILE   apply the dashboard's actions"
+
 if __name__ == "__main__":
+    if sys.argv[1:] and sys.argv[1] not in ("--apply", "--check"):  # never build on an argument it doesn't know
+        help = sys.argv[1] in ("-h", "--help")
+        print(f"{__doc__}\n\n{USAGE}" if help else USAGE, file=sys.stdout if help else sys.stderr)
+        sys.exit(0 if help else 2)
     if sys.argv[1:2] == ["--apply"]:  # the dashboard's actions (fleet/SYNC.md's Apply step): a JSON list in, {id: result} out
         res = apply(json.loads(Path(sys.argv[2]).read_text()))
         if res is not None: print(json.dumps(res, indent=1))

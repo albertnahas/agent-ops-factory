@@ -20,6 +20,8 @@ L="$AGENT_OPS_DIR/fleet/loops.json"
 status() { jq -r --arg l "$1" '.rows[] | select(.loop == $l) | .status' "$L"; }
 
 echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\"}" > "$AGENT_OPS_DIR/fleet.json"
+expect "--help prints usage and builds nothing" "python3 fleet/fleet.py --help | grep -q '^usage: fleet.py' && [ ! -e $L ]"
+expect "an unknown argument prints usage, exits 2 and builds nothing" 'out=$(python3 fleet/fleet.py --bogus 2>&1 >/dev/null); [ $? -eq 2 ] && [[ $out == usage:* ]] && [ ! -e "$L" ]'
 expect "builds with no registry and no ledger" "python3 fleet/fleet.py >/dev/null && jq -e '.rows == []' $L >/dev/null"
 
 day() { date -v-"$1"d +%FT10:00:00 2>/dev/null || date -d "$1 days ago" +%FT10:00:00; }
