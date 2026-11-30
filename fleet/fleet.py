@@ -423,10 +423,27 @@ def goal(reg, roots):
     orders = next((f for f in (charter.parent / "orders" / n for n in re.findall(r"orders/([\w.-]+\.md)", text)) if exists(f)), None)
     kept = "".join(re.findall(r"<!-- mission -->(.*?)<!-- /mission -->", text, re.S))
     floor = re.search(r"^[-*\s]*\*\*Floor:\*\*\s*(.+?)\s*$", kept, re.M)
-    target = orders and re.search(r"^[-*\s]*\**Target(?::\**|\**:)\s*(.+?)\s*$", read(orders), re.M | re.I)
-    return {"charter_file": charter, "text": text, "orders_file": orders, "mission": re.sub(r"\A#+[ \t]*Mission[ \t]*\n", "", kept.strip()).strip() or None,
+    md = read(orders) if orders else ""
+    target = re.search(r"^[-*\s]*\**Target(?::\**|\**:)\s*(.+?)\s*$", md, re.M | re.I)
+    return {"charter_file": charter, "text": text, "orders_file": orders, "checkpoints": checkpoints(md), "mission": re.sub(r"\A#+[ \t]*Mission[ \t]*\n", "", kept.strip()).strip() or None,
             "floor": floor.group(1) if floor else None, "target": target.group(1) if target else None,
             "floor_line": floor.group(0).strip() if floor else None, "target_line": target.group(0).strip() if target else None}
+
+def iso(s):
+    try: return dt.date.fromisoformat(s)
+    except (TypeError, ValueError): return None
+
+NEXT = re.compile(r"^[-*\s]*\**Next check(?::\**|\**:)\**\s*(\S+)", re.M | re.I)
+def checkpoints(md):
+    """An Orders file's checkpoints, the dates its supervisor chose to look again: its `Next check:` date (None when it has
+    none) and each date in an Order row's Read date cell, with the Order's name. A date stays a checkpoint until the
+    supervisor's edit moves or removes it."""
+    m = NEXT.search(md)
+    rows = []
+    for head, body in tables_in(md):
+        due = next((i for i, h in enumerate(head) if "read" in h), None) if head[0] == "order" else None
+        rows += [(d, plain(c[0], 80)) for c in body if due is not None and due < len(c) for d in map(iso, DAY.findall(c[due])) if d]
+    return {"next": iso(m.group(1).rstrip(".,;")) if m else None, "orders": rows}
 
 def memo_checkouts():
     gh = C["waiting"].get("github") or {}
@@ -440,6 +457,7 @@ def definitions(reg, kind, ref, item, roots):
     charter, text, orders = g["charter_file"], g["text"], g["orders_file"]
     task = C["tasks"] / ref / "SKILL.md"
     return {"charter": where(charter), "orders": where(orders), "mission": g["mission"], "floor": g["floor"], "target": g["target"],
+            "next_check": g["checkpoints"]["next"] and g["checkpoints"]["next"].isoformat(),
             "prompt": f"https://claude.ai/code/routines/{item['id']}" if kind == "routine" and (item or {}).get("id")
                       else where(task) if kind == "task" and task.is_file() else None,
             "report": where(report := newest_report(charter, text) if charter else None),
@@ -976,11 +994,11 @@ def build():
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
             "next_due", "next_runs", "took", "pass_rate", "checks", "cost", "history", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "name", "avatar", "look",
-            "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "friction", "friction_at", *KPI.values()]
+            "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
     won = {}  # the Targets each loop met, from the ledger fleet/ratchet.py --record appends to: a line each, newest first, as
-    for a in map(json.loads, filter(str.strip, lines(C["achievements"]))):  # `date | target | weekly values`, since cells are scalars
-        won.setdefault(a["loop"], []).insert(0, f"{a['date']} | {a['target']} | " + ", ".join(str(w["value"]) for w in a["weeks"]))
+    for a in map(json.loads, filter(str.strip, lines(C["achievements"]))):  # `checkpoint | target | Good`, since cells are scalars
+        won.setdefault(a["loop"], []).insert(0, f"{a['checkpoint']} | {a['target']} | {a['value']}")
     for r in rows: r["achievements"] = "\n".join(won.get(r["loop"], [])) or None
 
     meta = [{"label": "Built", "value": now.isoformat(timespec="minutes")},
