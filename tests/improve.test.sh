@@ -96,7 +96,9 @@ sed 's/| you | |$/| you | maybe |/' "$D/REGISTRY.md" > "$D/bad.md" && echo "{\"r
 expect "--check rejects any other Improver value" "! FLEET_CONFIG=$D/bad.json python3 fleet/fleet.py --check > $D/said && grep -q 'Registry row off: Improver is on or blank' $D/said"
 
 # The reading
+jq '(.rows[] | select(.loop == "down") | .status) = "silent" | (.rows[] | select(.loop == "even") | .status) = "paused"' "$D/fleet/loops.json" > "$D/l.json" && mv "$D/l.json" "$D/fleet/loops.json"
 python3 fleet/improve_read.py --json > "$D/read.json"
+expect "not_running lists each loop with Improver on that the fleet shows silent or paused" "jq -e '.not_running == [\"down\", \"even\"]' $D/read.json >/dev/null"
 K=$D/kpi.jsonl
 kpi() { jq -c --arg l "$1" 'select(.loop == $l) | del(.date)' "$K"; }
 expect "met: the latest value at or past its bar, as of its date"        "[ \"\$(kpi up)\" = '{\"loop\":\"up\",\"as_of\":\"2026-11-21\",\"value\":0.9,\"better\":\"higher\",\"target_state\":\"none\",\"bar\":0.8,\"kpi\":\"met\"}' ] && [ \"\$(kpi even)\" = '{\"loop\":\"even\",\"as_of\":\"2026-11-21\",\"value\":5,\"better\":\"higher\",\"target_state\":\"none\",\"bar\":5,\"kpi\":\"met\"}' ]"
