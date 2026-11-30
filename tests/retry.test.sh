@@ -71,9 +71,9 @@ expect "a quota failure waits for its reset" "said 2026-11-29T10:50:00 posts | g
 expect "and is retried once the reset has passed" "said 2026-11-29T11:05:00 posts | grep -q 'retry, quota, reset 11:00'"
 expect "a run with no new limit waits for the latest reset any run logged" "echo '{\"loop\":\"other\",\"date\":\"2026-11-29T10:59:00\",\"exit\":1,\"is_error\":true,\"reason\":\"quota\",\"resets_at\":\"2026-11-29T16:00:00\"}' >> $D/runs.jsonl && said 2026-11-29T11:05:00 posts | grep -q 'wait, quota until 29 Nov 16:00'"
 sed -i.bak '$d' "$D/runs.jsonl"
-echo '{"loop":"other","date":"2026-11-29T10:59:00","exit":1,"is_error":true,"reason":"quota","resets_at":"never"}' >> "$D/runs.jsonl"; echo '{"loop":"fleet-retry","date":"2026-11-29T10:59:00","check":"pass","retried":{"x":1},"retry_of":"2026-11-29T10:00:00"}' >> "$D/runs.jsonl"
+echo '{"loop":"other","date":"2026-11-29T10:59:00","exit":1,"is_error":true,"reason":"quota","resets_at":"never"}' >> "$D/runs.jsonl"; echo '{"loop":"fleet-retry","date":"2026-11-29T10:59:00","check":"pass","retried":{"x":1},"retry_of":"2026-11-29T10:00:00"}' >> "$D/runs.jsonl"; echo '{"loop":"ads","date":"2026-11-29T09:33:16","exit":1,"is_error":true,"reason":7}' >> "$D/runs.jsonl"
 expect "a reset or a retry line it can't read is passed over, not a crash" "said 2026-11-29T11:05:00 posts | grep -q 'retry, quota'"
-sed -i.bak '$d' "$D/runs.jsonl"; sed -i.bak '$d' "$D/runs.jsonl"
+sed -i.bak '$d' "$D/runs.jsonl"; sed -i.bak '$d' "$D/runs.jsonl"; sed -i.bak '$d' "$D/runs.jsonl"
 expect "a content failure waits for a fix" "said 2026-11-29T11:05:00 ads | grep -q 'wait, a fix'"
 touch -t 202611291055 "$D/loops/ads/heard.py"
 expect "a code file beside the runner changed after the failure is the fix, and the loop is retried" "said 2026-11-29T11:05:00 ads | grep -q 'retry, content, fixed 29 Nov 10:55'"
@@ -103,6 +103,7 @@ expect "the first tick of the day also logs its own check" "[ \$(grep -c '\"loop
 run 2026-11-29T11:35:00 >/dev/null; run 2026-11-29T12:05:00 >/dev/null
 expect "ticks while the retry runs don't rerun it, and the next loop gets its turn" "[ \"\$(sort $D/kicked | uniq -c | awk '{print \$1}' | sort -u)\" = 1 ] && grep -q com.t.posts $D/kicked"
 expect "the daily check is logged once a day" "[ \$(grep -c '\"loop\":\"fleet-retry\",\"date\":\"[^\"]*\",\"check\"' $D/runs.jsonl) = 1 ]"
+expect "--check passes while retries run, even with another loop waiting its turn" "run 2026-11-29T11:50:00 --check >/dev/null"
 expect "--check passes once every due retry is done, even one done within the hour" "run 2026-11-29T12:10:00 --check >/dev/null && run 2026-11-29T13:10:00 --check >/dev/null"
 # the retry of ads fails again on content, a second fix lands, and so on: two retries a slot at most
 echo '{"loop":"ads","date":"2026-11-29T12:10:00","check":"fail","detail":"still wrong"}' >> "$D/runs.jsonl"; touch -t 202611291215 "$D/loops/ads/heard.py"
@@ -115,6 +116,10 @@ echo "{\"at\": \"2026-11-29T07:25:00+01:00\", \"routines\": [{\"id\": \"trig_1\"
 expect "a failed cloud routine marked safe gets one queue line saying how to rerun it" "run 2026-11-29T08:00:00 --routines | grep -q '| retry | rerun routine boss (trig_1).* | chief | run it once now with RemoteTrigger (action run, id trig_1)'"
 echo '{"routines": [{"name": "boss", "enabled": true, "last_status": "failed"}]}' > "$D/fleet/cloud.json"
 expect "a routine with no id in the snapshot is passed over" "[ -z \"\$(run 2026-11-29T08:00:00 --routines)\" ]"
+for bad in '' 'not json' '[]' '{"routines": null}' '{"routines": "x"}' '{"routines": [1, {"id": "t"}]}' '{"routines": [{"name": "boss", "id": "t", "enabled": true, "last_status": "failed", "next_run_at": "junk"}]}' '{"routines": [{"name": "boss", "id": "t", "enabled": true, "last_status": "failed", "next_run_at": "2026-11-29T09:00:00"}]}'; do
+  printf '%s' "$bad" > "$D/fleet/cloud.json"; run 2026-11-29T08:00:00 --routines >/dev/null 2>&1 || echo "$bad" >> "$D/crashed"
+done
+expect "a snapshot of any shape never crashes --routines" "[ ! -e $D/crashed ]"
 sed -i.bak 's/| boss | safe |/| boss | no |/' "$D/REGISTRY.md"
 expect "and none when it isn't marked safe" "[ -z \"\$(run 2026-11-29T08:00:00 --routines)\" ]"
 exit $fail

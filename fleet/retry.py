@@ -20,7 +20,7 @@ Usage: retry.py            one tick: retry what is due, print what it did, exit 
 import datetime as dt, json, os, re, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, check_of, clock, failed, fires, goal, launchd_jobs, lines, memo_checkouts, nth, table, when
+from fleet import C, check_of, clock, failed, fires, goal, launchd_jobs, lines, memo_checkouts, nth, snapshot, table, when
 
 NAME = "fleet-retry"
 QUIET = dt.timedelta(minutes=15)   # a crash or overload is tried again no sooner than this
@@ -36,7 +36,7 @@ def ledger(now):
         try: r = json.loads(l)
         except ValueError: continue
         if isinstance(r, dict) and isinstance(r.get("loop"), str) and (d := when(r.get("date"))) and d <= now:
-            by.setdefault(r["loop"], []).append({**r, "at": d})
+            by.setdefault(r["loop"], []).append({**r, "at": d, **({"reason": str(r["reason"])} if r.get("reason") is not None else {})})
     for rs in by.values(): rs.sort(key=lambda r: r["at"])
     return by
 
@@ -134,26 +134,28 @@ def tick(dry):
         subprocess.run([str(C["kit"] / "bin/ops-check"), "-l", NAME, "--", sys.executable, __file__, "--check"], env=env, stdout=subprocess.DEVNULL)
 
 def check():
-    now = clock()  # what has happened up to now, judged as of an hour ago: a retry done since then isn't late
-    late = [(loop, why) for fail, loop, _, (what, why) in plan(ledger(now), now - LATE) if what == "retry"]
+    """Fails when a retry has been due over an hour and none ran in that hour. One a tick, a quiet moment first: a loop
+    queued behind another's retry isn't overdue while retries go on."""
+    now = clock(); by = ledger(now)
+    if any(r["at"] > now - LATE and "retried" in r for r in by.get(NAME, [])): return print("retries ran in the last hour") or 0
+    late = [(loop, why) for fail, loop, _, (what, why) in plan(by, now - LATE) if what == "retry"]
     print("; ".join(f"{l}: retry due over an hour ago ({w})" for l, w in late) or "no retry overdue")
     return 1 if late else 0
 
 def routines():
     """A queue line for each cloud routine marked safe whose last run failed, unless its next run is near."""
     rows, safe = registry()
-    snap = C["out"] / "cloud.json"
-    cloud = {r["name"]: r for r in (json.loads(snap.read_text()).get("routines", []) if snap.is_file() else [])}
-    now = dt.datetime.now(dt.timezone.utc)
+    _, cloud, _ = snapshot()
+    now = clock()
     for reg in rows:
         loop, job = reg["Loop"].strip("`"), reg.get("Job", "").strip("`")
-        r = cloud.get(job.removeprefix("routine:")) if job.startswith("routine:") else None
-        if not r or loop.casefold() not in safe or not r.get("enabled") or r.get("last_status") != "failed" or not r.get("id"): continue
-        nxt = r.get("next_run_at") and dt.datetime.fromisoformat(r["next_run_at"].replace("Z", "+00:00"))
+        name, r = job.removeprefix("routine:"), cloud.get(job.removeprefix("routine:")) if job.startswith("routine:") else None
+        if not r or loop.casefold() not in safe or not r["enabled"] or r["last_status"] != "failed" or not r["id"]: continue
+        nxt, ended = r["next_run_at"], r["last_finished_at"] and r["last_finished_at"].isoformat()
         if nxt and nxt - now < AHEAD: continue
-        print(f"{dt.date.today()} | retry | rerun routine {r['name']} ({r['id']}): its run that ended {r.get('last_finished_at')} failed | chief"
-              f" | run it once now with RemoteTrigger (action run, id {r['id']}), unless its next run ({r.get('next_run_at') or 'none'}) has come"
-              f" | its last run after {r.get('last_finished_at')} succeeded | agent")
+        print(f"{now:%Y-%m-%d} | retry | rerun routine {name} ({r['id']}): its run that ended {ended} failed | chief"
+              f" | run it once now with RemoteTrigger (action run, id {r['id']}), unless its next run ({nxt and nxt.isoformat() or 'none'}) has come"
+              f" | its last run after {ended} succeeded | agent")
 
 if __name__ == "__main__":
     arg = sys.argv[1:2]
