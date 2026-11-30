@@ -952,6 +952,7 @@ const tellPrompt = (r, text) => 'Tell the loop "' + r.loop + '" this from me: "'
 /* its standing orders: what its supervisor (or you) has it working on, each with when it gets read */
 const loopOrders = (r) => {
   const orders = talkOf(r.loop).filter((e) => !e.at), box = section('orders', 'Orders now');
+  if (r.next_check) box.append(el('p', 'fx-muted', 'Next check ' + dayMonth(r.next_check)));
   if (!orders.length) { box.append(el('p', '', r.orders ? 'No standing orders right now.' : 'It has no Orders file, so only its charter steers it.')); return box; }
   const ul = el('ul', 'fx-orders'); orders.forEach((e) => { const li = el('li'); li.append(el('p', '', e.text), el('small', '', [e.from && 'from ' + e.from, e.read_date && 'read ' + dayMonth(e.read_date)].filter(Boolean).join(' · '))); ul.append(li); });
   box.append(ul);
@@ -1115,9 +1116,9 @@ const loopGoal = (r) => {
   if (owner) { const p = el('p', 'fx-owner'); p.dataset.who = owner[0]; p.append(icon(owner[0] === 'you' ? 'user' : 'check', 14), el('span', '', owner[1])); box.append(p); }
   const read = ['met', 'below', 'measured'].includes(r.kpi), text = read ? goodText(r) : [r.floor && floorText(r), targetText(r)].filter(Boolean).join(' · ');
   if (text) { const p = el('p', 'fx-good'); p.append(el('b', '', read ? 'Good: ' : 'Goal: '), document.createTextNode(text)); box.append(p); }
-  /* the Targets it met, newest first: fleet/ratchet.py records each once it holds 3 weeks, and the record stays after the Target is raised */
-  String(r.achievements || '').split('\n').filter(Boolean).forEach((a) => { const [day, ...rest] = a.split(' | '), values = rest.pop() || '';
-    box.append(fact('trophy', 'Met Target ' + levelOf(rest.join(' | ')) + ', ' + values.split(', ').length + ' weeks running (' + values + ') · ' + dayMonth(day))); });
+  /* the Targets it met, newest first: fleet/ratchet.py records each met at its checkpoint, and the record stays after the Target is raised */
+  String(r.achievements || '').split('\n').filter(Boolean).forEach((a) => { const [day, ...rest] = a.split(' | '), value = rest.pop() || '';
+    box.append(fact('trophy', 'Met Target ' + levelOf(rest.join(' | ')) + ' at its checkpoint (Good ' + value + ') · ' + dayMonth(day))); });
   return box;
 };
 const loopMore = (r) => (more) => { const reg = registered(r); [loopHealth(r), reg && loopGoal(r), reg && loopWho(r), loopChanges(r), defsRow(r), loopActs(r)].forEach((x) => x && more.append(x)); };

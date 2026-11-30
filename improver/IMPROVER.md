@@ -49,7 +49,7 @@ The improver is execution, the supervisor is strategy. The supervisor decides wh
 
 ## Report
 
-`<reports>/YYYY-MM-DD.md`: it leads with three lists: Testing (each open change: loop, change, target, read date), Confirmed today and Reverted today. Then each loop's KPI, the loops picked with no change opened and why, notes sent to supervisors, and escalations. Hard cap 40 lines.
+`<reports>/YYYY-MM-DD.md`: it leads with three lists: Testing (each open change: loop, change, target, read date), Confirmed today and Reverted today. Then each loop's KPI, the loops picked with no change opened and why, a `## Notes` list with one `- <loop>: <note>` line for each note sent to a supervisor (that supervisor's `fleet/due.py` lists the loop the same day), and escalations. Hard cap 40 lines.
 
 ## Outcome check
 

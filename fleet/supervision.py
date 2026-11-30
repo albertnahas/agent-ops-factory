@@ -1,40 +1,37 @@
 #!/usr/bin/env python3
-"""A supervisor's weekly review, checked by a script, no model. Its review report must give every loop the registry's
-Supervisor column assigns it one line, `- <loop>: <kept|changed|retired|paused> · read through YYYY-MM-DD`, and a loop
-that left a ledger line before the report's date must have been read through at least that date. This proves coverage
-and that each claim fits the ledger. It can't prove the reading was good.
-Usage: supervision.py <supervisor> <report.md>   The report's date is the YYYY-MM-DD in its file name. Exits 1 with
-each gap, else 0 with the loops reviewed."""
-import collections, datetime as dt, re, sys
+"""A supervisor's coverage, checked by a script, no model. Its newest report must give every loop the registry gives it one
+line, `- <loop>: <kept|changed|retired|paused> · read through YYYY-MM-DD` (fleet/due.py has the optional `reviewed` and
+`next check` dates), and nothing fleet/due.py owes may be left from before today: a checkpoint passed and still in place, an
+event since the loop's last review, a loop with no Next check. A loop that left a ledger line before its review must have been
+read through at least that date. This proves coverage, that each checkpoint was acted on and that each claim fits the ledger.
+It can't prove the reading was good.
+Usage: supervision.py <supervisor> <report or reports folder>   Exits 1 with each gap, else 0 with the loops reviewed."""
+import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, jsonl, links, tables, when
+from fleet import C, iso, jsonl, when
+from due import owed
 
-LINE = re.compile(r"^\s*[-*]\s*\**`?([A-Za-z0-9_.-]+)`?\**:\s*\**(kept|changed|retired|paused)\b.*?read through (\S+?)[,;.)]?(?=\s|$)", re.M | re.I)
-
-def date(s):
-    try: return dt.date.fromisoformat(s)
-    except ValueError: return None
-
-def review(supervisor, report):
-    """(loops it supervises, gaps). A loop's Supervisor cell may name the supervisor by its job, as fleet.py allows."""
-    day = date((re.search(r"\d{4}-\d{2}-\d{2}", Path(report).name) or [""])[0])
-    if not day: return [], [f"{report}: no YYYY-MM-DD in the file name, so its date is unknown"]
-    found = LINE.findall(Path(report).read_text(errors="replace"))
-    said, twice = {loop: read for loop, _, read in found}, [l for l, n in collections.Counter(l for l, _, _ in found).items() if n > 1]
-    mine = [loop for loop, v in links(*tables())[0].items() if v["supervisor"] == supervisor]
-    last = {}
+def review(supervisor, path):
+    """(loops it supervises, gaps)."""
+    today, day, said, out = owed(supervisor, path)
+    if not day: return [], [f"{path}: no report named YYYY-MM-DD.md, so no review is known"]
+    runs = {}
     for r in jsonl(C["ledger"]):
         at = when(str(r.get("date", "")))
-        if r.get("loop") in mine and at and at.date() < day: last[r["loop"]] = max(last.get(r["loop"], at.date()), at.date())
+        if r.get("loop") in out and at: runs.setdefault(r["loop"], []).append(at.date())
     gaps = []
-    for loop in mine:
-        read = date(said.get(loop, ""))
-        if loop not in said: gaps.append(f"{loop}: no `- {loop}: <decision> · read through <date>` line")
-        elif loop in twice: gaps.append(f"{loop}: named on more than one line, so which verdict stands is unclear")
-        elif not read or read > day: gaps.append(f"{loop}: read through {said[loop]}, which is no date on or before {day}")
-        elif loop in last and last[loop] > read: gaps.append(f"{loop}: read through {read}, but it ran on {last[loop]}")
-    return mine, gaps or ([] if mine else [f"no registry row names {supervisor} as its Supervisor"])
+    for loop, why in out.items():
+        mine = said.get(loop)
+        if not mine: gaps.append(f"{loop}: no `- {loop}: <decision> · read through <date>` line"); continue
+        if len(mine) > 1: gaps.append(f"{loop}: named on more than one line, so which verdict stands is unclear"); continue
+        through, reviewed = iso(mine[0][0]), iso(mine[0][1])
+        ran = reviewed and max((d for d in runs.get(loop, []) if d < reviewed), default=None)
+        if not reviewed or reviewed > day: gaps.append(f"{loop}: reviewed {mine[0][1]}, which is no date on or before {day}")
+        elif not through or through > reviewed: gaps.append(f"{loop}: read through {mine[0][0]}, which is no date on or before {reviewed}")
+        elif ran and ran > through: gaps.append(f"{loop}: read through {through}, but it ran on {ran}")
+        gaps += [f"{loop}: {w}" for d, w in why if d is None or d < today]
+    return list(out), gaps or ([] if out else [f"no registry row names {supervisor} as its Supervisor"])
 
 if __name__ == "__main__":
     if len(sys.argv) != 3: sys.exit(__doc__)
