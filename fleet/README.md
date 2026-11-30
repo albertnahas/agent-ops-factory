@@ -122,6 +122,10 @@ The picker at the top of the page narrows both tabs to one project: the status l
 
 The build is a service, not a loop: schedule `python3 fleet/fleet.py` every 30 minutes with launchd or cron, and list it under Services in your registry. The claude.ai dashboard (`SYNC.md`) is an optional second view: it adds your cloud routines and desktop tasks, and opens on any device you're signed in on.
 
+## Retries
+
+`fleet/retry.py` reruns a loop's failed run once its cause has cleared, no model, so nobody has to ask. Schedule it twice an hour, a few minutes after the hour and the half hour, when usage limits reset, and list it under Services as `fleet-retry`. A usage limit is retried after its reset (the kit's claude-run logs `reason` and `resets_at`), an overload or crash at the next quiet moment, and a check that failed on content only after a fix lands beside the runner or in the check, so ordering a fix is enough. It leaves a run alone once its next scheduled run is near or has come, and caps retries at 2 a slot. Only loops your registry's `## Reruns` table marks `safe` are retried; blank means never. A cloud routine gets a queue line (`--routines`), since nothing without a model can run one. `--dry-run` says what it would do with each failed loop. The rules are in the script's docstring.
+
 ## Actions
 
 The page can't change your machine, so each action copies something for you to run: launchd's run-now and stop commands, and a retire prompt you paste into Claude Code. The prompt asks for your reason, shows what it will remove and waits for your yes before it unloads the job and deletes its registry row.

@@ -36,6 +36,15 @@ Daemons, dashboards and model-free jobs: they run with no model, so they have no
 | Fleet dashboard build | com.me.fleet-build | rebuilds `fleet/dashboard.html` every 30 minutes, no model |
 | payments-watch | com.me.payments-watch | hourly script: disputes and refunds |
 
+## Reruns
+
+Which loops `fleet/retry.py` may rerun after a failed run. `safe` means a rerun can't double what the loop does outside your machine (a post, an upload, an email): it does nothing outward, or its runner checks before acting. Anything else, or no row, is never retried. Give the reason either way.
+
+| Loop | Rerun | Why |
+|---|---|---|
+| shop-ops | safe | its PRs use one branch a day, so a rerun's push is refused |
+| social | no | a direct message has no sent marker |
+
 ## Break-glass
 
 Loops and services that may message you directly, skipping the chief of staff, and why. Keep it to money at risk, production down and security. Each row is a standing exception, so give it a reason you'd defend.

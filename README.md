@@ -59,7 +59,7 @@ git clone https://github.com/albertnahas/agent-ops-factory ~/.agent-ops/factory 
 ```
 
 ```bash
-tests/fleet.test.sh && tests/health-demo.sh && tests/fleet-demo.sh
+tests/fleet.test.sh && tests/retry.test.sh && tests/health-demo.sh && tests/fleet-demo.sh
 ```
 
 Every test line should say `ok`. `tests/health-demo.sh` builds the loop-health page from a made-up machine with no registry. The fleet demo builds a dashboard from a made-up fleet of 30 loops and prints its path, so you can see every status before you have a fleet of your own.

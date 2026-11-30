@@ -127,6 +127,8 @@ Retiring is real removal: stop the schedule, delete the registry row, keep the c
 
 Go through the fleet loop by loop: runs, failed checks, cost from `COSTS.md`, and the last time its output mattered. Do it on the date your last pass set, and end each pass by setting the next. Decide what to retire, merge, or move to the cloud. The kit gives you the numbers, but the decision is yours.
 
+A run that failed for a reason that passes (a usage limit, an overload, a crash) isn't a fix: `fleet/retry.py` reruns it when the reason clears, if the loop is marked safe to rerun. A run that failed on content is retried once its fix lands. Nobody should have to ask for a retry.
+
 ## When work earns its own loop
 
 **A project** earns its first loop when it has users or revenue. That's when daily ops' "needs it when" holds. Before that, it needs no loop.
