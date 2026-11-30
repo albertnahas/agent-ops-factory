@@ -114,7 +114,9 @@ expect "a review after it went below clears it" "U $D/rev && ! grep -q 'ads' $D/
 printf '# 2026-12-01\n\n## Escalations\n\n1. ad budget question, first raised 2026-10-03\n\n## Orders requests\n\n- end E2 early: its stop rule fired\n' > "$D/docs/reports/posts/2026-12-01.md"
 expect "an Orders request after its last review is due" "U $D/2026-11-23.md && grep -q 'posts: 1 Orders request(s) in its 2026-12-01 report' $D/due"
 expect "one the supervisor reviewed after isn't, nor are escalations carried forward" "U $D/rev && ! grep -q 'posts' $D/due"
-printf '# Improver 2026-12-03\n\n## Notes sent\n\n- ads: listings never pay off, a strategy call\n' > "$D/docs/imp/2026-12-03.md"
+printf '# 2026-12-01\n\n## Orders requests\n\n- None this run.\n' > "$D/docs/reports/ads/2026-12-01.md"
+expect "an Orders requests list that says none asks nothing" "U $D/2026-11-23.md && ! grep -q 'ads: .*Orders request' $D/due"
+printf '# Improver 2026-12-03\n\n## Notes sent\n\n- ads: listings never pay off, a strategy call\n- fixes-two: unlike posts, it never ships\n' > "$D/docs/imp/2026-12-03.md"
 expect "an improver note about a loop after its last review is due" "U $D/rev && [ \"\$(cat $D/due)\" = 'ads: an improver note in its 2026-12-03 report' ]"
 expect "due.py lists a loop with no line as never reviewed" "U $D/b-2026-11-23.md && grep -q 'fixes: never reviewed' $D/due"
 

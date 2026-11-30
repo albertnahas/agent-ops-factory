@@ -66,10 +66,10 @@ def owed(supervisor, path):
             why.append((iso(k["since"]), f"below its Floor since {k['since']} ({k['value']} against {k['bar']})"))
         rep = g["charter_file"] and newest_report(g["charter_file"], g["text"])
         at = rep and iso(DAY.search(rep.name).group(0))
-        if at and (not reviewed or at > reviewed) and (asks := items_under(read(rep), "orders? requests?")):
+        if at and (not reviewed or at > reviewed) and (asks := [a for a in items_under(read(rep), "orders? requests?") if not re.match(r"(none|nothing)\b", a, re.I)]):
             why.append((at, f"{len(asks)} Orders request(s) in its {at} report"))
         at = notes and iso(DAY.search(notes.name).group(0))
-        if at and (not reviewed or at > reviewed) and any(re.search(rf"(?<![\w.-]){re.escape(loop)}(?![\w.-])", n) for n in items_under(read(notes), "notes?")):
+        if at and (not reviewed or at > reviewed) and any(re.match(rf"{re.escape(loop)}\s*:", n) for n in items_under(read(notes), "notes?")):
             why.append((at, f"an improver note in its {at} report"))
         out[loop] = why
     return today, day, said, out
