@@ -4,7 +4,7 @@ A loop's latest run failed when its last check failed, or, with no check after i
 (the kit's claude-run logs a failed run's `reason`) decides when it is tried again:
   - quota: after the limit resets (`resets_at`), and never before the latest reset any run logged, as none can run until then;
   - overloaded, network, crash (and an older crash that logged no reason): at its next quiet moment, a quarter of an hour on;
-  - content (Claude finished, or never ran, and the check failed): only after a fix lands, a code file beside the loop's
+  - content (Claude finished, hit a turn or budget cap, or never ran, and the check failed): only after a fix lands, a code file beside the loop's
     runner or its check changed on disk after the failure. Ordering the fix is enough; the retry follows it.
 A retry happens only while that run's slot is still due: no scheduled run since the failure, the next one over an hour
 away and past halfway from the failed slot (a daily loop fixed the next morning waits for that day's run), nothing of the fleet running now, one per tick, at most 2 a slot and 1 a failed run. Only loops the registry's
@@ -52,7 +52,8 @@ def failure(rs):
         run = before[-1] if before and before[-1]["at"] > prev else None
     elif failed(last): run = last
     else: return None
-    if run and failed(run): return run["at"], run.get("reason") or "crash", when(run.get("resets_at"))
+    if run and failed(run) and not str(run.get("subtype")).startswith("error_max"):  # a turn or budget cap its owner set needs a fix, not a rerun
+        return run["at"], run.get("reason") or "crash", when(run.get("resets_at"))
     return last["at"], "content", None
 
 def decide(fail, now, spec, retried, blocked, fixed, busy):
