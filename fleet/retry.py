@@ -101,10 +101,10 @@ def plan(by, now):
     jobs = launchd_jobs()
     mac = {r["Loop"].strip("`"): r for r in rows if r.get("Runtime", "").startswith("mac")}
     busy = any(jobs[l]["running"] for l in {r.get("Job", "").strip("`") for r in mac.values()} if l in jobs)
-    blocked = max((when(r.get("resets_at")) for rs in by.values() for r in rs if r.get("resets_at")), default=None)
+    blocked = max(filter(None, (when(r.get("resets_at")) for rs in by.values() for r in rs)), default=None)
     retried = {}
     for r in by.get(NAME, []):
-        if r.get("retried") and when(r.get("retry_of")): retried.setdefault(r["retried"], []).append((when(r["retry_of"]), r["at"]))
+        if isinstance(r.get("retried"), str) and when(r.get("retry_of")): retried.setdefault(r["retried"], []).append((when(r["retry_of"]), r["at"]))
     out, roots = [], None
     for loop, reg in mac.items():
         fail = loop.casefold() in safe and failure(by.get(loop, []))
@@ -134,8 +134,8 @@ def tick(dry):
         subprocess.run([str(C["kit"] / "bin/ops-check"), "-l", NAME, "--", sys.executable, __file__, "--check"], env=env, stdout=subprocess.DEVNULL)
 
 def check():
-    then = clock() - LATE
-    late = [(loop, why) for fail, loop, _, (what, why) in plan(ledger(then), then) if what == "retry"]
+    now = clock()  # what has happened up to now, judged as of an hour ago: a retry done since then isn't late
+    late = [(loop, why) for fail, loop, _, (what, why) in plan(ledger(now), now - LATE) if what == "retry"]
     print("; ".join(f"{l}: retry due over an hour ago ({w})" for l, w in late) or "no retry overdue")
     return 1 if late else 0
 
@@ -148,12 +148,12 @@ def routines():
     for reg in rows:
         loop, job = reg["Loop"].strip("`"), reg.get("Job", "").strip("`")
         r = cloud.get(job.removeprefix("routine:")) if job.startswith("routine:") else None
-        if not r or loop.casefold() not in safe or not r.get("enabled") or r.get("last_status") != "failed": continue
+        if not r or loop.casefold() not in safe or not r.get("enabled") or r.get("last_status") != "failed" or not r.get("id"): continue
         nxt = r.get("next_run_at") and dt.datetime.fromisoformat(r["next_run_at"].replace("Z", "+00:00"))
         if nxt and nxt - now < AHEAD: continue
-        print(f"{dt.date.today()} | retry | rerun routine {r['name']} ({r['id']}): its run that ended {r['last_finished_at']} failed | chief"
+        print(f"{dt.date.today()} | retry | rerun routine {r['name']} ({r['id']}): its run that ended {r.get('last_finished_at')} failed | chief"
               f" | run it once now with RemoteTrigger (action run, id {r['id']}), unless its next run ({r.get('next_run_at') or 'none'}) has come"
-              f" | its last run after {r['last_finished_at']} succeeded | agent")
+              f" | its last run after {r.get('last_finished_at')} succeeded | agent")
 
 if __name__ == "__main__":
     arg = sys.argv[1:2]
