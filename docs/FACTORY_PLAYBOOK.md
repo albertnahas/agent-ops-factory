@@ -112,7 +112,7 @@ Give one loop Role `chief`, usually the run that works your queue, your chief of
 
 ## Dates, not durations
 
-How long to wait before reading a test, reviewing a loop or chasing a reply depends on the thing: a Short's views settle in two days, a subscriber count takes a month. So no rule fixes that wait. Whoever opens the item writes the date it's due, in a slot that already exists: an Order's read date, the Orders' `Next check:`, a queue line's due date, the PR body, or a date column in the file's own table. Two rules hold every date: an item with no date is due today, and whoever acts on a date writes the next one. A date lives in one of those files, never only in a report, because reports get pruned.
+How long to wait before reading a test, reviewing a loop or chasing a reply depends on the thing: a Short's views settle in two days, a subscriber count takes a month. So no rule fixes that wait. Whoever opens the item writes the date it's due, in a slot that already exists: an Order's read date, the Orders' `Next check:`, a queue line's due date, the PR body, or a date column in the file's own table. Two rules hold every date: an item with no date is due today, and whoever acts on a date writes the next one. A date lives in one of those files, or on a line every report carries forward to the next, never only in one report, because reports get pruned.
 
 Three kinds of number stay fixed:
 - **Guard rails**, which protect against harm or cost whatever the item: a budget cap, an outside rate limit, a silence alert. Where it can, a guard rail counts the loop's own runs rather than days, so it scales with the schedule.
