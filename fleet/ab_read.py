@@ -30,7 +30,7 @@ def read(loop, start, end):
         check = next((c for _, c in rs[i + 1:] if "subtype" in c or "check" in c), None)
         check = check if check and "check" in check else None
         total = total or bool(check and finite(check.get("total")) is not None)
-        finished = r.get("exit") in (0, None) and r.get("is_error") is not True and r.get("subtype") != "no_json"
+        finished = r.get("exit") in (0, None) and r.get("is_error") is not True and r.get("subtype") == "success"
         if finished and r.get("arm") != arm(began.date()): wrong.append(f"{began:%Y-%m-%d %H:%M} logged {r.get('arm') or 'no arm'}, owed {arm(began.date())}")
         runs.append((began.date(), arm(began.date()), check))
     out = {"loop": loop, "from": start.isoformat(), "to": end.isoformat(), "runs": len(runs)}

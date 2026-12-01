@@ -35,6 +35,8 @@ for d in days:
     # a crashed run (usage limit) logs no arm and its check fails: still readable, and the failure counts against the pass rate of 4 Dec's arm, A
     day("crashed", d, lambda a: {"A": 10, "B": 20}[a] + d.day % 3, arm="-" if d == days[3] else None,
         check="fail" if d == days[3] else "pass", run={"exit": 1, "is_error": True} if d == days[3] else None)
+    day("maxturns", d, lambda a: {"A": 10, "B": 20}[a] + d.day % 3, arm="-" if d == days[3] else None,
+        run={"subtype": "error_max_turns"} if d == days[3] else None)  # ran out of turns before its arm line
     day("oldtotal", d, lambda a: {"A": 10, "B": 20}[a] + d.day % 3)                  # a total from before the window
     day("same", d, lambda a: {"A": 10, "B": 10.5}[a]) if d in days[:10] else None     # 5 days an arm, no spread at all
 out.insert(0, {"loop": "oldtotal", "date": "2026-11-01T09:00:00", "check": "pass", "value": 3, "better": "higher", "total": 40})
@@ -52,6 +54,7 @@ expect "B higher but its checks failed more: no difference" "[ \"\$(v broke)\" =
 expect "a running total is unreadable" "[ \"\$(v total)\" = unreadable ] && r total | jq -e '.why | test(\"running total\")' >/dev/null"
 expect "a run that logged no arm makes it unreadable and says which" "[ \"\$(v skip)\" = unreadable ] && r skip | jq -e '.why | test(\"2026-12-04.*no arm\")' >/dev/null"
 expect "a run that crashed before its arm line still owes its day's arm, and its failed check counts" "[ \"\$(v crashed)\" != unreadable ] && r crashed | jq -e '.arms.A.pass_rate < 1 and .arms.B.pass_rate == 1' >/dev/null"
+expect "a run that ran out of turns before its arm line is a crash too" "[ \"\$(v maxturns)\" != unreadable ]"
 expect "a running total from before the window doesn't block it" "[ \"\$(v oldtotal)\" = 'B wins' ]"
 expect "exactly 5 days an arm with no spread: any gap is real" "[ \"\$(v same)\" = 'B wins' ] && r same | jq -e '.margin == 0 and .arms.A.days == 5' >/dev/null"
 expect "fewer than 5 days an arm: too few" "[ \"\$(v short)\" = 'too few' ]"
