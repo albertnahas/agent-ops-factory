@@ -110,7 +110,7 @@ def plan(by, now):
         if isinstance(r.get("retried"), str) and when(r.get("retry_of")): retried.setdefault(r["retried"], []).append((when(r["retry_of"]), r["at"]))
     out, roots = [], None
     for loop, reg in mac.items():
-        fail = loop.casefold() in safe and failure(by.get(loop, []))
+        fail = loop in safe and failure(by.get(loop, []))
         if not fail: continue
         label = reg.get("Job", "").strip("`"); job = jobs.get(label)
         if not job or not job["loaded"]: out.append((fail, loop, label, ("skip", "paused: its job isn't loaded"))); continue
@@ -153,7 +153,7 @@ def routines():
     for reg in rows:
         loop, job = reg["Loop"].strip("`"), reg.get("Job", "").strip("`")
         name, r = job.removeprefix("routine:"), cloud.get(job.removeprefix("routine:")) if job.startswith("routine:") else None
-        if not r or loop.casefold() not in safe or not r["enabled"] or r["last_status"] != "failed" or not r["id"]: continue
+        if not r or loop not in safe or not r["enabled"] or r["last_status"] != "failed" or not r["id"]: continue
         nxt, ended = r["next_run_at"], r["last_finished_at"] and r["last_finished_at"].isoformat()
         if nxt and nxt - now < AHEAD: continue
         print(f"{now:%Y-%m-%d} | retry | rerun routine {name} ({r['id']}): its run that ended {ended} failed | chief"
