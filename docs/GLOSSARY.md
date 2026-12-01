@@ -51,6 +51,7 @@ Two loops can change a loop without the founder. Its Parent sets strategy throug
 | trial | An additive test that runs without the founder behind one switch, with a cap, an end date and a kill rule. Cleared by an assessor, a fresh-context judge separate from the grader | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#big-changes-are-bets) (limits); the product's `OPS_LOOP.md` (rule) |
 | bet | A change to what a product is, who it's for or who pays. Goes through the memo and the founder's decision | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#big-changes-are-bets) |
 | memo | The monthly strategy loop's output: at most `bets_per_memo` bets and a Founder decisions section | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#big-changes-are-bets) |
+| A/B Order | An Order that alternates its current way (A) and a change (B) by day and is read by `fleet/ab_read.py`, not before and after | [playbook](FACTORY_PLAYBOOK.md#supervisors-and-orders) |
 | ratchet | Floors and Targets only move up. `fleet/ratchet.py` lists the candidates | [fleet README](../fleet/README.md) |
 | achievement | A Target met at its checkpoint, recorded once in the achievements ledger by `ratchet.py --record` | [fleet README](../fleet/README.md) |
 | friction, 1% | The last line of each run: the one thing that slowed it down and what would fix it. Logged as `friction`; the improver reads it | [fleet README](../fleet/README.md), [kit README](https://github.com/albertnahas/agent-ops-kit#readme) (`bin/claude-run`) |
