@@ -13,12 +13,12 @@ echo "{\"launch_agents\": \"$D/none\", \"tasks\": \"$D/none\"}" > "$D/fleet.json
 python3 - "$D/runs.jsonl" <<'PY'
 import datetime as dt, json, sys
 out = []
-def day(loop, d, value, arm=None, check="pass", runs=1, extra=None, secs=600, at="09:00:00"):
+def day(loop, d, value, arm=None, check="pass", runs=1, extra=None, secs=600, at="09:00:00", run=None):
     """runs claude-run lines on day d, each followed by its check line; arm defaults to the one the day owes."""
     owed = "AB"[d.toordinal() % 2]
     for n in range(runs):
         end = dt.datetime.fromisoformat(f"{d}T{at}") + dt.timedelta(hours=n)
-        run = {"loop": loop, "date": end.isoformat(), "subtype": "success", "secs": secs}
+        run = {"loop": loop, "date": end.isoformat(), "subtype": "success", "secs": secs, "exit": 0, **(run or {})}
         if (arm or owed) != "-": run["arm"] = arm or owed
         out.append(run)
         out.append({"loop": loop, "date": (end + dt.timedelta(minutes=1)).isoformat(), "check": check, "value": value(owed), "better": "higher", **(extra or {})})
@@ -30,7 +30,14 @@ for d in days:
     day("broke", d, lambda a: {"A": 10, "B": 20}[a] + d.day % 3, check="fail" if "AB"[d.toordinal() % 2] == "B" else "pass")
     day("total", d, lambda a: 5, extra={"total": 100 + d.day})
     day("skip", d, lambda a: 10, arm="-" if d == days[3] else None)            # one run logged no arm
-for d in days[:6]: day("short", d, lambda a: 10)
+for d in days:
+    if d in days[:6]: day("short", d, lambda a: 10)
+    # a crashed run (usage limit) logs no arm and its check fails: still readable, and the failure counts against the pass rate of 4 Dec's arm, A
+    day("crashed", d, lambda a: {"A": 10, "B": 20}[a] + d.day % 3, arm="-" if d == days[3] else None,
+        check="fail" if d == days[3] else "pass", run={"exit": 1, "is_error": True} if d == days[3] else None)
+    day("oldtotal", d, lambda a: {"A": 10, "B": 20}[a] + d.day % 3)                  # a total from before the window
+    day("same", d, lambda a: {"A": 10, "B": 10.5}[a]) if d in days[:10] else None     # 5 days an arm, no spread at all
+out.insert(0, {"loop": "oldtotal", "date": "2026-11-01T09:00:00", "check": "pass", "value": 3, "better": "higher", "total": 40})
 # a run that starts before midnight and ends after it owes the arm of its start date
 for d in days: day("midnight", d, lambda a: {"A": 10, "B": 20}[a] + d.day % 3, arm="AB"[(d - dt.timedelta(1)).toordinal() % 2], at="00:10:00", secs=1800)
 open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in out) + "\n")
@@ -44,6 +51,9 @@ expect "A higher past the margin: A wins" "[ \"\$(v worse)\" = 'A wins' ]"
 expect "B higher but its checks failed more: no difference" "[ \"\$(v broke)\" = 'no difference' ]"
 expect "a running total is unreadable" "[ \"\$(v total)\" = unreadable ] && r total | jq -e '.why | test(\"running total\")' >/dev/null"
 expect "a run that logged no arm makes it unreadable and says which" "[ \"\$(v skip)\" = unreadable ] && r skip | jq -e '.why | test(\"2026-12-04.*no arm\")' >/dev/null"
+expect "a run that crashed before its arm line still owes its day's arm, and its failed check counts" "[ \"\$(v crashed)\" != unreadable ] && r crashed | jq -e '.arms.A.pass_rate < 1 and .arms.B.pass_rate == 1' >/dev/null"
+expect "a running total from before the window doesn't block it" "[ \"\$(v oldtotal)\" = 'B wins' ]"
+expect "exactly 5 days an arm with no spread: any gap is real" "[ \"\$(v same)\" = 'B wins' ] && r same | jq -e '.margin == 0 and .arms.A.days == 5' >/dev/null"
 expect "fewer than 5 days an arm: too few" "[ \"\$(v short)\" = 'too few' ]"
 expect "a run owes the arm of the day it started, not the day it ended" "[ \"\$(v midnight)\" != unreadable ]"
 expect "unreadable exits 1, a verdict exits 0" "! python3 fleet/ab_read.py skip 2026-12-01 2026-12-14 >/dev/null && python3 fleet/ab_read.py flat 2026-12-01 2026-12-14 >/dev/null"

@@ -4,8 +4,10 @@ A run follows arm A when its local start date's ordinal is even and B when odd, 
 followed. Each run is paired with its loop's next check line before the next run. Days average their runs' Goods, so two
 runs on one day count once, and each arm needs MIN days with a Good. B wins when its mean beats A's by more than two
 standard errors and its checks passed at least as often; A wins the other way round; anything else is no difference, and
-A stays. A run that logged no arm, or the wrong one, makes the window unreadable, and so does a running total, whose
-Goods are 7-day gains that leak across arms.
+A stays. A run that ended without its final reply (a crash, a usage limit) logs no arm: it still owes its day's arm, and
+its check counts in that arm's pass rate. A run that finished but logged no arm, or the wrong one, makes the window
+unreadable, and so does a check in the window that carries a running total, whose Goods are 7-day gains that leak
+across arms.
 Usage: ab_read.py <loop> <from YYYY-MM-DD> [<to YYYY-MM-DD>] [--json]   The window is from..to inclusive, to defaulting
 to today. Exits 0 with a verdict, 1 when the window can't be read."""
 import datetime as dt, json, statistics, sys
@@ -20,14 +22,16 @@ def arm(day): return "AB"[day.toordinal() % 2]
 def read(loop, start, end):
     rs = sorted(((when(r.get("date")), r) for r in jsonl(C["ledger"]) if name(r.get("loop")) == loop), key=lambda x: x[0] or dt.datetime.min)
     rs = [(at, r) for at, r in rs if at and at <= clock()]
-    runs, wrong, total = [], [], any(finite(r.get("total")) is not None for _, r in rs if "check" in r)
+    runs, wrong, total = [], [], False
     for i, (at, r) in enumerate(rs):
         if "subtype" not in r: continue
         began = at - dt.timedelta(seconds=finite(r.get("secs")) or 0)
         if not start <= began.date() <= end: continue
         check = next((c for _, c in rs[i + 1:] if "subtype" in c or "check" in c), None)
         check = check if check and "check" in check else None
-        if r.get("arm") != arm(began.date()): wrong.append(f"{began:%Y-%m-%d %H:%M} logged {r.get('arm') or 'no arm'}, owed {arm(began.date())}")
+        total = total or bool(check and finite(check.get("total")) is not None)
+        finished = r.get("exit") in (0, None) and r.get("is_error") is not True and r.get("subtype") != "no_json"
+        if finished and r.get("arm") != arm(began.date()): wrong.append(f"{began:%Y-%m-%d %H:%M} logged {r.get('arm') or 'no arm'}, owed {arm(began.date())}")
         runs.append((began.date(), arm(began.date()), check))
     out = {"loop": loop, "from": start.isoformat(), "to": end.isoformat(), "runs": len(runs)}
     if total: return {**out, "verdict": "unreadable", "why": "its Good is a running total, whose 7-day gains leak across arms"}
