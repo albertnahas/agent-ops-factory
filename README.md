@@ -70,6 +70,7 @@ Every test line should say `ok`. `tests/health-demo.sh` builds the loop-health p
 |---|---|
 | `docs/FACTORY_PLAYBOOK.md` | The front door: the order to start loops in, the registry, budgets, fix or retire, when work earns a loop, bets and scaling. |
 | `docs/LOOP_CATALOG.md` | The loop types a product needs, when it needs each, what checks it and who reads its output. |
+| `docs/GLOSSARY.md` | One line per concept and the file that owns it, and who outranks whom. |
 | `fleet/` | The dashboard: `fleet.py` builds `loops.json`, `waiting.json` and `dashboard.html`; `README.md` says what it reads and how each status is decided; `SYNC.md` puts it on claude.ai with your cloud routines. |
 | `skills/` | `loop-health` scans the machine and shows each loop's health with no setup, `factory` walks the playbook for a project, `plan-loops` designs and builds the loops a project needs, `fleet` sets up and runs the dashboard and retires loops. |
 | `plugins/loop-health/` | The `loop-health` plugin: links to `skills/loop-health` and `fleet/`, so both plugins run the same code. |
