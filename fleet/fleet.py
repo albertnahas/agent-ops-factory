@@ -25,6 +25,7 @@ def load_config():
             "jobs": cfg.get("jobs") and Path(cfg["jobs"]).expanduser(),
             "kit": Path(cfg.get("kit", os.environ.get("AGENT_OPS_KIT", Path.home() / ".agent-ops/kit"))).expanduser(),
             "improvements": path("improvements", "improvements.jsonl"), "kpi": path("kpi", "kpi.jsonl"), "goods": path("goods", "goods.jsonl"),
+            "reruns": path("reruns", "reruns.json"),
             "achievements": path("achievements", "achievements.jsonl"),
             "eval": path("eval", "eval/result.json"),
             "refresh": cfg.get("refresh", "Rebuilt by fleet.py"), "waiting": cfg.get("waiting", {}), "talk": cfg.get("talk", {})}

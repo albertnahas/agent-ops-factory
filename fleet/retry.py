@@ -7,9 +7,10 @@ A loop's latest run failed when its last check failed, or, with no check after i
   - content (Claude finished, hit a turn or budget cap, or never ran, and the check failed): only after a fix lands, a code file beside the loop's
     runner or its check changed on disk after the failure. Ordering the fix is enough; the retry follows it.
 A retry happens only while that run's slot is still due: no scheduled run since the failure, the next one over an hour
-away and past halfway from the failed slot (a daily loop fixed the next morning waits for that day's run), nothing of the fleet running now, one per tick, at most 2 a slot and 1 a failed run. Only loops the registry's
-`## Reruns` table marks `safe` are retried: a rerun runs the loop's normal runner, so its locks, dedupe and check apply, and
-`safe` says a rerun can't double a post, upload or email. A paused loop (job unloaded, or `status:` other than active in its
+away and past halfway from the failed slot (a daily loop fixed the next morning waits for that day's run), nothing of the fleet running now, one per tick, at most 2 a slot and 1 a failed run. Only loops
+reruns.json (beside fleet.json's `home`, or its `reruns` key) gives {"rerun": "safe"} are retried; no file, no retries. It's
+the kit's format, which its bin/wake reads too, and a file outside the registry so runs can be kept from editing it. A rerun
+runs the loop's normal runner, so its locks, dedupe and check apply, and `safe` says a rerun can't double a post, upload or email. A paused loop (job unloaded, or `status:` other than active in its
 charter) is left alone. A Mac loop is rerun with `launchctl kickstart`; a cloud routine gets a queue line (`--routines`),
 since nothing without a model can run one. Each retry is a `fleet-retry` check line in the ledger with `retried`,
 `retry_of` (the failed run's date) and `reason`. Once a day it also logs its own check through the kit's ops-check.
@@ -89,9 +90,10 @@ def paused(reg, roots):
     return bool(m) and m.group(1).lower() != "active"
 
 def registry():
+    """The registry's rows, and the loops reruns.json marks safe to rerun."""
     md = C["registry"].read_text() if C["registry"].is_file() else ""
-    safe = {r["Loop"].strip("`").casefold() for r in table(md, "Reruns", "Loop")[0] if r.get("Rerun", "").strip().lower() == "safe"}
-    return table(md, "Registry", "Loop")[0], safe
+    reruns = json.loads(C["reruns"].read_text()) if C["reruns"].is_file() else {}
+    return table(md, "Registry", "Loop")[0], {loop for loop, r in reruns.items() if r.get("rerun") == "safe"}
 
 def log(entry):
     with C["ledger"].open("a") as f: f.write(json.dumps({"loop": NAME, "date": clock().isoformat(), **entry}) + "\n")
