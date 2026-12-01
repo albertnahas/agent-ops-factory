@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks fleet/retry.py from a made-up registry, launchd jobs and ledger: a run that hit its usage limit is retried after the
-# reset and not before, a check that failed on content waits for a fix, and the guards (safe list, paused, slot, cap, next
+# reset and not before, a check that failed on content waits for a fix, and the guards (reruns.json's safe list, paused, slot, cap, next
 # run, quiet moment) hold. launchctl is a stand-in that records each kickstart. Nothing real is read or started.
 # Usage: tests/retry.test.sh   Needs bash, jq and python3. Writes only to a temp folder.
 set -uo pipefail
@@ -36,16 +36,13 @@ cat > "$D/REGISTRY.md" <<'R'
 | ads | Shop | mac | com.t.ads | 09:30 | |
 | mail | Shop | mac | com.t.mail | 08:00 | |
 | boss | Shop | cloud | routine:boss | 06:00 | |
-
-## Reruns
-
-| Loop | Rerun | Why |
-|---|---|---|
-| posts | safe | it skips a slot already posted |
-| ads | safe | no outward action |
-| mail | no | the email has no sent marker |
-| boss | safe | its report is per day |
 R
+cat > "$D/reruns.json" <<'J'
+{"posts": {"rerun": "safe", "why": "it skips a slot already posted"},
+ "ads": {"rerun": "safe", "why": "no outward action"},
+ "mail": {"rerun": "no", "why": "the email has no sent marker"},
+ "boss": {"rerun": "safe", "why": "its report is per day"}}
+J
 printf '# Posts\nstatus: active\n' > "$D/loops/posts/POSTS.md"
 for l in posts ads mail; do
   printf '#!/bin/sh\n' > "$D/loops/$l/run.sh"; touch -t 202611010000 "$D/loops/$l/run.sh"
@@ -85,6 +82,9 @@ echo '{"loop":"posts","date":"2026-11-29T10:41:00","exit":1,"subtype":"error_max
 expect "a run stopped by its turn or budget cap waits for a fix" "said 2026-11-29T11:05:00 posts | grep -q 'wait, a fix'"
 sed -i.bak '$d' "$D/runs.jsonl"
 expect "a loop not marked safe is never retried" "! run 2026-11-29T11:05:00 --dry-run | grep -q '^mail:'"
+mv "$D/reruns.json" "$D/reruns.off"
+expect "with no reruns.json nothing is retried" "[ -z \"\$(run 2026-11-29T11:05:00 --dry-run)\" ]"
+mv "$D/reruns.off" "$D/reruns.json"
 expect "a run whose next scheduled run comes first is left to it" "said 2026-11-30T09:10:00 posts | grep -q 'skip, its next run at 30 Nov 10:00 comes first'"
 expect "a run whose slot a scheduled run has passed is left alone" "said 2026-11-30T10:30:00 posts | grep -q 'skip, a scheduled run came since'"
 
@@ -123,6 +123,6 @@ for bad in '' 'not json' '[]' '{"routines": null}' '{"routines": "x"}' '{"routin
   printf '%s' "$bad" > "$D/fleet/cloud.json"; run 2026-11-29T08:00:00 --routines >/dev/null 2>&1 || echo "$bad" >> "$D/crashed"
 done
 expect "a snapshot of any shape never crashes --routines" "[ ! -e $D/crashed ]"
-sed -i.bak 's/| boss | safe |/| boss | no |/' "$D/REGISTRY.md"
+sed -i.bak 's/"boss": {"rerun": "safe"/"boss": {"rerun": "no"/' "$D/reruns.json"
 expect "and none when it isn't marked safe" "[ -z \"\$(run 2026-11-29T08:00:00 --routines)\" ]"
 exit $fail

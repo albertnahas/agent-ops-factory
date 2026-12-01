@@ -38,12 +38,12 @@ Daemons, dashboards and model-free jobs: they run with no model, so they have no
 
 ## Reruns
 
-Which loops `fleet/retry.py` may rerun after a failed run. `safe` means a rerun can't double what the loop does outside your machine (a post, an upload, an email): it does nothing outward, or its runner checks before acting. Anything else, or no row, is never retried. Give the reason either way.
+Which loops `fleet/retry.py` may rerun after a failed run, and the kit's `bin/wake` may start on demand, live in `reruns.json` beside this file, not in a table here, so you can make that one file read-only to every run. `safe` means a rerun can't double what the loop does outside your machine (a post, an upload, an email): it does nothing outward, or its runner checks before acting. Anything else, or no entry, is never rerun. Give the reason either way:
 
-| Loop | Rerun | Why |
-|---|---|---|
-| shop-ops | safe | its PRs use one branch a day, so a rerun's push is refused |
-| social | no | a direct message has no sent marker |
+```json
+{"shop-ops": {"rerun": "safe", "why": "its PRs use one branch a day, so a rerun's push is refused"},
+ "social": {"rerun": "no", "why": "a direct message has no sent marker"}}
+```
 
 ## Break-glass
 
