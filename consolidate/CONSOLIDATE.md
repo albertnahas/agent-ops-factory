@@ -36,7 +36,7 @@ The check proves nothing was lost, not that what moved was past its use, so whoe
 
 **Charter.** The archive is `<NAME>.archive.md` beside it (`docs/OPS_LOOP.archive.md` for `docs/OPS_LOOP.md`), newest on top, each move under a heading `## Moved YYYY-MM-DD from "<section>"`. The charter keeps one line where the moved text was, or one near the top, linking the archive. One PR per charter, in its repo, graded like any other. Don't consolidate a charter while an improver change on it is still being read; it would muddy the read.
 
-**Lessons.** The loop merges and folds its own lessons; it reached you because it couldn't, or asked. Pick the line with the weakest or oldest evidence, ask its loop's parent if two are close, and move it word for word to `<name>.archive.md` beside the file, under `## Moved YYYY-MM-DD`. Never rewrite a lesson here.
+**Lessons.** The loop merges and folds its own lessons; it reached you because it couldn't, or asked. Pick the line with the weakest or oldest evidence, ask its loop's parent if two are close, and move it word for word to `<name>.archive.md` beside the file, under `## Moved YYYY-MM-DD`, and add one line under the header linking that archive (`Moved lessons: [<name>.archive.md](<name>.archive.md)`, not a `- ` line, which would count as a lesson). Never rewrite a lesson here. One PR per file, graded like any other, with `check.py`'s proof in it.
 
 **Report folder.** `git mv` the dated reports older than the newest 30 into `<folder>/archive/`, in a PR whose diff is renames only. Nothing else changes.
 
