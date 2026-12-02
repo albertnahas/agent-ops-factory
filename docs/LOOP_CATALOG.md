@@ -10,14 +10,14 @@ A loop is a trigger, one job written down as a charter (`docs/AGENT_LOOP.md`), a
 
 | Loop | Needs it when | Trigger | Output | Outcome check | Output read by | Cost |
 |---|---|---|---|---|---|---|
-| **Daily ops** | it has users or revenue | daily, early | a report PR with metrics, anomalies and fixes; sweeps and grades open PRs | the report PR exists for today with every section | you, reading the report; grades by a fresh-context grader | $1–5 a run |
+| **Daily ops** | it has users or revenue | daily, early | a report PR with metrics, anomalies and fixes; sweeps and grades open PRs | the report PR exists for today with every section | you, reading the report; grades by a fresh-context grader | $1 to 5 a run |
 | **Smoke test** | it has a deploy that can break a journey | daily, before you wake | pass or fail per journey | the test runner's exit | heartbeat; daily ops reads failures | free (no model) |
 | **Support desk** | strangers can email or chat you | on a ticket | a reply sent, or an escalation with a one-tap decision | the server checks every reply before it sends | you, on escalations; daily ops reads the ticket log | cents a ticket |
-| **Fix on demand** | support escalates bugs | on "fix it" | a fix PR | the PR exists and CI is green | daily ops, which grades and merges | $1–3 a fix |
-| **Incident** | it has an uptime probe | on an alert | a diagnosis in the incident row, a fix PR when obvious | the row has a diagnosis | you | $1–3 an incident |
-| **Growth** | it needs traffic: SEO, pages, experiments | weekly | one shipped page or experiment as a PR, the last week's numbers | the PR exists and links its metric | daily ops grades it; strategy reads the numbers | $2–6 a run |
-| **Social** | it has an audience channel | one to four sittings a day | posts and replies | each post reads back from the platform | you, on the dates you set; the post's numbers | $0.5–2 a sitting |
-| **Strategy** | it's past launch and earns or could | monthly | a memo of at most `bets_per_memo` bets, each with a test answered within `bet_test_days`, a yes number and a kill rule | the memo has a ceiling, the bets and their read dates | you: approve, reject or defer by its deadline | $3–8 a run |
+| **Fix on demand** | support escalates bugs | on "fix it" | a fix PR | the PR exists and CI is green | daily ops, which grades and merges | $1 to 3 a fix |
+| **Incident** | it has an uptime probe | on an alert | a diagnosis in the incident row, a fix PR when obvious | the row has a diagnosis | you | $1 to 3 an incident |
+| **Growth** | it needs traffic: SEO, pages, experiments | weekly | one shipped page or experiment as a PR, the last week's numbers | the PR exists and links its metric | daily ops grades it; strategy reads the numbers | $2 to 6 a run |
+| **Social** | it has an audience channel | one to four sittings a day | posts and replies | each post reads back from the platform | you, on the dates you set; the post's numbers | $0.5 to 2 a sitting |
+| **Strategy** | it's past launch and earns or could | monthly | a memo of at most `bets_per_memo` bets, each with a test answered within `bet_test_days`, a yes number and a kill rule | the memo has a ceiling, the bets and their read dates | you: approve, reject or defer by its deadline | $3 to 8 a run |
 
 ## Per person (the fleet itself)
 
@@ -25,9 +25,9 @@ A loop is a trigger, one job written down as a charter (`docs/AGENT_LOOP.md`), a
 |---|---|---|---|---|---|---|
 | **Heartbeat** | always: the kit's built-in, written with your first loop | daily | alerts on failed, silent and costly loops; `COSTS.md` | its own liveness line | a cloud watch that alerts if the heartbeat goes quiet | free |
 | **Cloud watch** | the heartbeat runs on a laptop | daily, in the cloud | an alert if the heartbeat stopped | the routine's run status | you | cents |
-| **Chief of staff** | one-off work has no owning loop: the kit's opt-in built-in, `new-loop --chief` | daily | due queue items done, follow-ups added as new lines | the queue parses and nothing due is left untouched | you, through owner-you lines | $1–3 a run |
+| **Chief of staff** | one-off work has no owning loop: the kit's opt-in built-in, `new-loop --chief` | daily | due queue items done, follow-ups added as new lines | the queue parses and nothing due is left untouched | you, through owner-you lines | $1 to 3 a run |
 | **Fleet dashboard** | you can't name every loop from memory | twice a day (model-free build) | `fleet/dashboard.html`, optionally the claude.ai dashboard | the sync receipt matches the data | you | free; sync cents |
-| **Radar** | you want to hear about jobs, events, papers or competitors | weekly | a digest with links | the digest was sent and has entries | you | $0.5–2 a run |
+| **Radar** | you want to hear about jobs, events, papers or competitors | weekly | a digest with links | the digest was sent and has entries | you | $0.5 to 2 a run |
 
 ## Rules that came from running these
 
