@@ -389,7 +389,9 @@ def locate(cell, project, roots):
             cands |= {top.joinpath(*t.parts[k:]) for k in range(len(t.parts)) if k == 0 or top.parts[-k:] == t.parts[:k]}
             if norm(repo) == norm(project): cands.add(top / "docs" / t)
     found = {c.resolve() for c in cands if c.is_file()}
-    return found.pop() if len({where(f) for f in found}) == 1 else None
+    # the same file in a repo's main checkout and a linked worktree (whose .git is a file): the main checkout's, every time
+    linked = lambda f: next(((a / ".git").is_file() for a in f.parents if (a / ".git").exists()), False)
+    return min(found, key=lambda f: (linked(f), str(f))) if len({where(f) for f in found}) == 1 else None
 
 def report_folder(charter, text):
     """The folder the charter's report section names (a heading with "report" in it, then `docs/ops-reports/YYYY-MM-DD.md`),
