@@ -219,6 +219,9 @@ expect "weight: a lessons file the charter names counts its '- ' lines against b
 mkdir -p "$AGENT_OPS_DIR/docs/loops" && mv "$AGENT_OPS_DIR/docs/OPS.md" "$AGENT_OPS_DIR/docs/loops/OPS.md" && sed -i.bak 's|docs/OPS.md|docs/loops/OPS.md|' "$AGENT_OPS_DIR/REGISTRY.md"; python3 fleet/fleet.py >/dev/null
 expect "a charter in docs/loops/ finds its Orders and lessons one folder up" "[ \"\$(def ops orders)\" = docs/orders/ops.md ] && jq -e '[.rows[] | select(.kind == \"lessons\")] | length == 1' $W >/dev/null"
 mv "$AGENT_OPS_DIR/docs/loops/OPS.md" "$AGENT_OPS_DIR/docs/OPS.md" && mv "$AGENT_OPS_DIR/REGISTRY.md.bak" "$AGENT_OPS_DIR/REGISTRY.md"
+r=$(mktemp -d) && git -C "$r" init -q -b main main && mkdir "$r/main/docs" && echo x > "$r/main/docs/X.md" && git -C "$r/main" remote add origin https://github.com/o/shop.git && git -C "$r/main" add -A && git -C "$r/main" -c user.name=t -c user.email=t@t commit -qm x && git -C "$r/main" update-ref refs/remotes/origin/main HEAD && git -C "$r/main" branch -q -u origin/main && git -C "$r/main" worktree add -q "$r/aa-wt" -b side 2>/dev/null
+expect "a charter in a main checkout and a linked worktree resolves to the main checkout" "[ \"\$(cd fleet && python3 -c 'import sys; from pathlib import Path; import fleet; r=Path(sys.argv[1]).resolve(); print(fleet.locate(\"\`docs/X.md\`\", \"shop\", {\"shop\": [r / \"aa-wt\", r / \"main\"]}))' \"$r\")\" = \"\$(cd $r/main && pwd -P)/docs/X.md\" ]"
+rm -rf "$r"
 # The prompt builder's questions: the kit's spec, flattened to rows of scalars in its order, choices after their question.
 Q="$AGENT_OPS_DIR/fleet/questions.json"
 qs() { python3 -c "import sys; sys.path.insert(0, 'fleet'); import fleet; r, p, why = fleet.questions(); print(why or '')"; }
