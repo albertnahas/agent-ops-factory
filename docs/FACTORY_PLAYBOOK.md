@@ -113,9 +113,13 @@ Give one loop Role `chief`, usually the run that works your queue, your chief of
 
 ## The escalation ledger
 
-A report's Escalations section is the part a person has to act on, so it holds only that: a decision or an action only you can take. Each line names the ask and its date, as `n. <what you must decide or do> — by YYYY-MM-DD — first raised YYYY-MM-DD — cost of waiting`. A line that can't name both doesn't go in. Status, watches and numbers that recovered belong in the rest of the report.
+A report's Escalations section is the part a person has to act on, so it holds only that: a decision or an action only you can take. Each line stands on its own for someone who hasn't read the charter. In plain sentences it says what happened, with the real number and date, why it matters, what you have to decide or do, and by when. It ends with the date it was first raised, so you can see how long it has waited. Name things rather than giving internal ids, codes or file names, unless you need them to open something. A line that can't say what you must do and by when doesn't go in. Status, watches and numbers that recovered belong in the rest of the report.
 
-Every run tests each carried line again and keeps it only while the ask still stands. The rest close that run: `DECIDED — <what>` when you answered, `RESOLVED — <how>` when the problem went away, `moved to <loop>` when a loop owns the work, as an Order its parent writes or an Orders request to the parent. The closing note shows once in that report, outside Escalations, and isn't carried. An empty ledger keeps its heading and says `none`.
+Every run tests each carried line again and keeps it only while the ask still stands. The rest close that run: `DECIDED` when you answered, `RESOLVED` when the problem went away, `moved to <loop>` when a loop owns the work, as an Order its parent writes or an Orders request to the parent. The closing note shows once in that report, outside Escalations, and isn't carried. An empty ledger keeps its heading and says `none`.
+
+## Reports a person reads
+
+Write every report for someone who hasn't read the charter. Use short sentences and plain words. Give each number its unit and something to compare it with: "44 a day, normal is about 30". Run the text through the kit's [human-voice](https://github.com/albertnahas/agent-ops-kit/tree/main/skills/human-voice) skill before it's sent. Lines a check reads, such as a fixed prefix or a supervised loop's review line, keep their exact format.
 
 ## Dates, not durations
 

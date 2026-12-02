@@ -37,7 +37,7 @@ Two loops can change a loop without the founder. Its Parent sets strategy throug
 | wake | Leave a note and start the loop's job now instead of at its next turn | [kit README](https://github.com/albertnahas/agent-ops-kit#readme) |
 | receipt | The loop's reply to a handled note, sent back to the sender's inbox | [kit AGENT_LOOP.md](https://github.com/albertnahas/agent-ops-kit/blob/main/docs/AGENT_LOOP.md) (Supervising) |
 | escalation | Something only a person can settle, sent up the Parent chain to the chief of staff | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#budgets) |
-| escalation ledger | A report's Escalations section: only what a person must decide or do, each line with its date, re-tested every run | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#the-escalation-ledger) |
+| escalation ledger | A report's Escalations section: only what a person must decide or do, each line saying what happened, why it matters, the ask and by when, re-tested every run | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#the-escalation-ledger) |
 | queue line | One line of the chief of staff's queue: a task with a due date and an owner. It grants no permission | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#when-work-earns-its-own-loop) |
 | Registry | The one list of loops, one row each | [REGISTRY.example.md](../fleet/REGISTRY.example.md) |
 | Parent | The one loop that reads a loop's output, writes its Orders and takes its escalations. Replaces the older Read by, Supervisor and Escalates to columns | [REGISTRY.example.md](../fleet/REGISTRY.example.md) |
