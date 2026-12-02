@@ -417,11 +417,12 @@ def job_links(j):
     return {"runner": where(j.get("runner")), "log": tilde(Path(j["log"]).resolve()) if j.get("log") else None}
 
 def goal(reg, roots):
-    """A registry loop's charter and its text, its Orders (the first `orders/<name>.md` its charter names that is beside it),
+    """A registry loop's charter and its text, its Orders and lessons (the first `orders/<name>.md` or `lessons/<name>.md` its charter names that is beside it, or one folder up),
     its Mission (the text inside `mission` markers, less a leading `## Mission` heading, the box's own title), the Floor that Mission keeps and the Target of its Orders, each with its whole line."""
     charter = locate(reg.get("Charter"), reg.get("Project", ""), roots)
     text = read(charter) if charter else ""
-    beside = lambda d: next((f for f in (charter.parent / d / n for n in re.findall(rf"{d}/([\w.-]+\.md)", text)) if exists(f)), None)
+    # beside the charter, or one folder up for a charter in docs/loops/, as new-loop writes them
+    beside = lambda d: next((f for n in re.findall(rf"{d}/([\w.-]+\.md)", text) for f in (charter.parent / d / n, charter.parent.parent / d / n) if exists(f)), None)
     orders = beside("orders")
     kept = "".join(re.findall(r"<!-- mission -->(.*?)<!-- /mission -->", text, re.S))
     floor = re.search(r"^[-*\s]*\*\*Floor:\*\*\s*(.+?)\s*$", kept, re.M)
@@ -452,7 +453,7 @@ def memo_checkouts():
     return checkouts(gh.get("owner"), tuple(gh.get("memo_roots", ())))
 
 def definitions(reg, kind, ref, item, roots):
-    """A registry loop's charter, its Orders (the first `orders/<name>.md` its charter names that is beside it), its prompt (a
+    """A registry loop's charter, its Orders and lessons (the first `orders/<name>.md` or `lessons/<name>.md` its charter names that is beside it, or one folder up), its prompt (a
     routine's claude.ai page, a desktop task's SKILL.md), its latest report, whether the charter says `status: paused`, the
     Mission it keeps inside `mission` markers and that Mission's Floor, and the Target line of its Orders."""
     g = goal(reg, roots)

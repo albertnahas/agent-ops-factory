@@ -216,6 +216,9 @@ expect "weight: a charter names the loops that read it" "jq -e '.rows[] | select
 printf '\nKeep [lessons/ops.md](./lessons/ops.md).\n' >> "$AGENT_OPS_DIR/docs/OPS.md"; mkdir -p "$AGENT_OPS_DIR/docs/lessons" && printf -- '# Lessons\n\n- a\n- b\n- c\nnot a lesson\n' > "$AGENT_OPS_DIR/docs/lessons/ops.md"
 echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"tasks\": \"$AGENT_OPS_DIR/tasks\", \"budgets\": {\"lessons\": 2}}" > "$AGENT_OPS_DIR/fleet.json"; python3 fleet/fleet.py >/dev/null
 expect "weight: a lessons file the charter names counts its '- ' lines against budgets.lessons" "jq -e '[.rows[] | select(.kind == \"lessons\")] | length == 1 and .[0].size == 3 and .[0].over and .[0].budget == 2 and .[0].loops == [\"ops\"]' $W >/dev/null"
+mkdir -p "$AGENT_OPS_DIR/docs/loops" && mv "$AGENT_OPS_DIR/docs/OPS.md" "$AGENT_OPS_DIR/docs/loops/OPS.md" && sed -i.bak 's|docs/OPS.md|docs/loops/OPS.md|' "$AGENT_OPS_DIR/REGISTRY.md"; python3 fleet/fleet.py >/dev/null
+expect "a charter in docs/loops/ finds its Orders and lessons one folder up" "[ \"\$(def ops orders)\" = docs/orders/ops.md ] && jq -e '[.rows[] | select(.kind == \"lessons\")] | length == 1' $W >/dev/null"
+mv "$AGENT_OPS_DIR/docs/loops/OPS.md" "$AGENT_OPS_DIR/docs/OPS.md" && mv "$AGENT_OPS_DIR/REGISTRY.md.bak" "$AGENT_OPS_DIR/REGISTRY.md"
 # The prompt builder's questions: the kit's spec, flattened to rows of scalars in its order, choices after their question.
 Q="$AGENT_OPS_DIR/fleet/questions.json"
 qs() { python3 -c "import sys; sys.path.insert(0, 'fleet'); import fleet; r, p, why = fleet.questions(); print(why or '')"; }
