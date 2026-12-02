@@ -421,12 +421,13 @@ def goal(reg, roots):
     its Mission (the text inside `mission` markers, less a leading `## Mission` heading, the box's own title), the Floor that Mission keeps and the Target of its Orders, each with its whole line."""
     charter = locate(reg.get("Charter"), reg.get("Project", ""), roots)
     text = read(charter) if charter else ""
-    orders = next((f for f in (charter.parent / "orders" / n for n in re.findall(r"orders/([\w.-]+\.md)", text)) if exists(f)), None)
+    beside = lambda d: next((f for f in (charter.parent / d / n for n in re.findall(rf"{d}/([\w.-]+\.md)", text)) if exists(f)), None)
+    orders = beside("orders")
     kept = "".join(re.findall(r"<!-- mission -->(.*?)<!-- /mission -->", text, re.S))
     floor = re.search(r"^[-*\s]*\*\*Floor:\*\*\s*(.+?)\s*$", kept, re.M)
     md = read(orders) if orders else ""
     target = re.search(r"^[-*\s]*\**Target(?::\**|\**:)\s*(.+?)\s*$", md, re.M | re.I)
-    return {"charter_file": charter, "text": text, "orders_file": orders, "checkpoints": checkpoints(md), "mission": re.sub(r"\A#+[ \t]*Mission[ \t]*\n", "", kept.strip()).strip() or None,
+    return {"charter_file": charter, "text": text, "orders_file": orders, "lessons_file": beside("lessons"), "checkpoints": checkpoints(md), "mission": re.sub(r"\A#+[ \t]*Mission[ \t]*\n", "", kept.strip()).strip() or None,
             "floor": floor.group(1) if floor else None, "target": target.group(1) if target else None,
             "floor_line": floor.group(0).strip() if floor else None, "target_line": target.group(0).strip() if target else None}
 
@@ -462,7 +463,7 @@ def definitions(reg, kind, ref, item, roots):
             "prompt": f"https://claude.ai/code/routines/{item['id']}" if kind == "routine" and (item or {}).get("id")
                       else where(task) if kind == "task" and task.is_file() else None,
             "report": where(report := newest_report(charter, text) if charter else None),
-            "charter_file": charter, "orders_file": orders, "report_file": report,
+            "charter_file": charter, "orders_file": orders, "lessons_file": g["lessons_file"], "report_file": report,
             "reports_dir": charter and report_folder(charter, text),
             "charter_paused": bool(re.search(r"^status:[ \t]*paused\b", text, re.M))}
 
@@ -1350,16 +1351,18 @@ def apply(actions):
 
 # --- weight: what every run loads, against its budget
 
-BUDGETS = {"charter_kb": 32, "reports": 30, "index_lines": 150, "index_kb": 20}
+BUDGETS = {"charter_kb": 32, "reports": 30, "index_lines": 150, "index_kb": 20, "lessons": 15}
 
 def weight(rows):
-    """Each loop's charter (read in full every run), its report folder and each agent memory index, measured against the
+    """Each loop's charter (read in full every run), its lessons (one `- ` line each), its report folder and each agent memory index, measured against the
     budgets in fleet.json (`budgets`, defaults BUDGETS; `memory` globs the indexes). Over budget is work for
     consolidate/CONSOLIDATE.md, which moves what is past its use into an archive the file links to and never deletes it."""
     b = {**BUDGETS, **C.get("budgets", {})}
     by = lambda key: {r[key]: [x["loop"] for x in rows if x.get(key) == r[key]] for r in rows if r.get(key)}
     items = [{"kind": "charter", "path": tilde(f), "where": where(f), "loops": ls, "size": round(len(read(f).encode()) / 1024, 1),
               "unit": "KB", "budget": b["charter_kb"]} for f, ls in by("charter_file").items() if f.suffix == ".md"]  # a script as charter is code, not context
+    items += [{"kind": "lessons", "path": tilde(f), "where": where(f), "loops": ls, "size": sum(l.startswith("- ") for l in read(f).splitlines()),
+               "unit": "lessons", "budget": b["lessons"]} for f, ls in by("lessons_file").items()]
     items += [{"kind": "reports", "path": tilde(d), "where": where(d), "loops": ls, "size": len(dated(d)), "unit": "files",
                "budget": b["reports"]} for d, ls in by("reports_dir").items()]
     for f in sorted({Path(p) for g in C.get("memory", []) for p in glob.glob(os.path.expanduser(g))}):

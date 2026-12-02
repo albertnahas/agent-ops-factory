@@ -213,6 +213,9 @@ expect "weight: a charter, a report folder (dated files only) and a memory index
 expect "weight: a dated file with a suffix isn't the latest report" "[ \"\$(def ops report)\" = docs/reports/2026-11-21.md ]"
 expect "weight: a memory index carries its KB and KB budget too" "jq -e '[.rows[] | select(.kind == \"memory\") | (.kb | type) == \"number\" and .kb_budget == 20] | all' $W >/dev/null"
 expect "weight: a charter names the loops that read it" "jq -e '.rows[] | select(.kind == \"charter\") | .loops == [\"ops\"]' $W >/dev/null"
+printf '\nKeep [lessons/ops.md](./lessons/ops.md).\n' >> "$AGENT_OPS_DIR/docs/OPS.md"; mkdir -p "$AGENT_OPS_DIR/docs/lessons" && printf -- '# Lessons\n\n- a\n- b\n- c\nnot a lesson\n' > "$AGENT_OPS_DIR/docs/lessons/ops.md"
+echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"tasks\": \"$AGENT_OPS_DIR/tasks\", \"budgets\": {\"lessons\": 2}}" > "$AGENT_OPS_DIR/fleet.json"; python3 fleet/fleet.py >/dev/null
+expect "weight: a lessons file the charter names counts its '- ' lines against budgets.lessons" "jq -e '[.rows[] | select(.kind == \"lessons\")] | length == 1 and .[0].size == 3 and .[0].over and .[0].budget == 2 and .[0].loops == [\"ops\"]' $W >/dev/null"
 # The prompt builder's questions: the kit's spec, flattened to rows of scalars in its order, choices after their question.
 Q="$AGENT_OPS_DIR/fleet/questions.json"
 qs() { python3 -c "import sys; sys.path.insert(0, 'fleet'); import fleet; r, p, why = fleet.questions(); print(why or '')"; }

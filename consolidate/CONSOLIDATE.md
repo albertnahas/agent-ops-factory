@@ -11,6 +11,7 @@ Set in `fleet.json` under `budgets`; these are the defaults.
 | What | Budget | Why |
 |---|---|---|
 | A loop's charter (`charter_kb`) | 32 KB | read in full on every run of the loop |
+| A loop's lessons (`lessons`) | 15 lines | read on every run; the loop merges its own, so one over budget is the chief's call on what goes |
 | A report folder (`reports`) | 30 dated files | runs read the latest few, people browse the rest |
 | An agent memory index (`index_lines`, `index_kb`) | 150 lines, 20 KB | Claude Code loads the first 200 lines or 25 KB of `MEMORY.md` and drops the rest |
 
@@ -34,6 +35,8 @@ The check proves nothing was lost, not that what moved was past its use, so whoe
 ## How, by kind
 
 **Charter.** The archive is `<NAME>.archive.md` beside it (`docs/OPS_LOOP.archive.md` for `docs/OPS_LOOP.md`), newest on top, each move under a heading `## Moved YYYY-MM-DD from "<section>"`. The charter keeps one line where the moved text was, or one near the top, linking the archive. One PR per charter, in its repo, graded like any other. Don't consolidate a charter while an improver change on it is still being read; it would muddy the read.
+
+**Lessons.** The loop merges and folds its own lessons; it reached you because it couldn't, or asked. Pick the line with the weakest or oldest evidence, ask its loop's parent if two are close, and move it word for word to `<name>.archive.md` beside the file, under `## Moved YYYY-MM-DD`. Never rewrite a lesson here.
 
 **Report folder.** `git mv` the dated reports older than the newest 30 into `<folder>/archive/`, in a PR whose diff is renames only. Nothing else changes.
 
