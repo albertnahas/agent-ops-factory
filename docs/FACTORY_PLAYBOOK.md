@@ -111,6 +111,16 @@ Give one loop Role `chief`, usually the run that works your queue, your chief of
 
 **What runs read.** A loop's charter is read in full on every run, and an agent's memory index loads at every session, so both only grow until someone moves what is past its use. `fleet.py` measures each against a budget and lists what's over in `weight.json`, with no model. The loop that does your spare work then follows [consolidate/CONSOLIDATE.md](../consolidate/CONSOLIDATE.md) for each file: history, concluded experiments and replaced rules move word for word into an archive the file links to, live rules and decisions stay, nothing is deleted, and `consolidate/check.py` proves it before the PR opens. It's a step, not a loop.
 
+## The escalation ledger
+
+A report's Escalations section is the part a person has to act on, so it holds only that: a decision or an action only you can take. Each line stands on its own for someone who hasn't read the charter. In plain sentences it says what happened, with the real number and date, why it matters, what you have to decide or do, and by when. It ends with the date it was first raised, so you can see how long it has waited. Name things rather than giving internal ids, codes or file names, unless you need them to open something. A line that can't say what you must do and by when doesn't go in. Status, watches and numbers that recovered belong in the rest of the report.
+
+Every run tests each carried line again and keeps it only while the ask still stands. The rest close that run: `DECIDED` when you answered, `RESOLVED` when the problem went away, `moved to <loop>` when a loop owns the work, as an Order its parent writes or an Orders request to the parent. The closing note shows once in that report, outside Escalations, and isn't carried. An empty ledger keeps its heading and says `none`.
+
+## Reports a person reads
+
+Write every report for someone who hasn't read the charter. Use short sentences and plain words. Give each number its unit and something to compare it with: "44 a day, normal is about 30". Run the text through the kit's [human-voice](https://github.com/albertnahas/agent-ops-kit/tree/main/skills/human-voice) skill before it's sent. Lines a check reads, such as a fixed prefix or a supervised loop's review line, keep their exact format.
+
 ## Dates, not durations
 
 How long to wait before reading a test, reviewing a loop or chasing a reply depends on the thing: a Short's views settle in two days, a subscriber count takes a month. So no rule fixes that wait. Whoever opens the item writes the date it's due, in a slot that already exists: an Order's read date, the Orders' `Next check:`, a queue line's due date, the PR body, or a date column in the file's own table. Two rules hold every date: an item with no date is due today, and whoever acts on a date writes the next one. A date lives in one of those files, or on a line every report carries forward to the next, never only in one report, because reports get pruned.
