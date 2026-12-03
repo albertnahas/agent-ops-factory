@@ -977,7 +977,8 @@ def build():
         if spec and row["last_run"]:
             ran = dt.datetime.fromisoformat(row["last_run"])  # late: 12h past the gap after its last run's fire, so Mon, Thu waits 4 days after a Thursday
             fire = nth(fires(spec, ran + dt.timedelta(hours=1), -1), 0); after = fire and nth(fires(spec, fire, 1), 0)
-            late = bool(after) and now - ran > (after - fire) + dt.timedelta(hours=12)
+            usual = led[loop]["gap"] if loop in led else dt.timedelta()  # one that logs under half as often as it fires: twice its usual gap
+            late = bool(after) and now - ran > max((after - fire) + dt.timedelta(hours=12), 2 * usual if usual > 2 * (after - fire) else dt.timedelta())
         elif j and j["interval"] and row["last_run"]:  # three periods, at least an hour; a job that logs less often than it runs, 1.5 times its usual gap
             usual = led[loop]["gap"] * 1.5 if loop in led else dt.timedelta()
             late = now - dt.datetime.fromisoformat(row["last_run"]) > max(dt.timedelta(seconds=3 * j["interval"]), dt.timedelta(hours=1), usual)

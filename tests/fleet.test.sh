@@ -409,6 +409,15 @@ at() { date -v-"$1"d +%FT00:01:00 2>/dev/null || date -d "$1 days ago" +%FT00:01
 printf '{"loop":"ran","date":"%s","check":"pass"}\n{"loop":"missed","date":"%s","check":"pass"}\n' "$(at 4)" "$(at 5)" > "$O/runs.jsonl"
 expect "a job that ran at its latest fire isn't silent before its next, however uneven its week" "build && [ \"\$(get ran .status)\" = healthy ] && [ \"\$(get missed .status)\" = silent ]"
 expect "cadence reads the weekdays" "[ \"\$(get ran .cadence)\" = '2× weekly' ]"
+mk retry; python3 - "$O/la" <<'P'
+import plistlib, sys
+for n in ("quiet", "gone"): open(f"{sys.argv[1]}/{n}.plist", "wb").write(plistlib.dumps({"Label": f"com.t.{n}", "StartCalendarInterval": [{"Minute": 5}, {"Minute": 35}]}))
+P
+printf 'PID\tStatus\tLabel\n-\t0\tcom.t.quiet\n-\t0\tcom.t.gone\n' > "$O/launchctl.txt"
+reg '| quiet | P | mac | com.t.quiet | :05 and :35 | | | you | |' '| gone | P | mac | com.t.gone | :05 and :35 | | | you | |' > "$O/REGISTRY.md"
+for h in 97 73 49 25; do printf '{"loop":"quiet","date":"%s","check":"pass"}\n' "$(ago $h)"; done > "$O/runs.jsonl"
+for h in 121 97 73 49; do printf '{"loop":"gone","date":"%s","check":"pass"}\n' "$(ago $h)"; done >> "$O/runs.jsonl"
+expect "a job that fires every 30 min and logs daily isn't silent 25 hours on, and is past twice its gap" "build && [ \"\$(get quiet .status)\" = healthy ] && [ \"\$(get gone .status)\" = silent ]"
 
 mk statuses; reg "$(row run)" "$(row can)" "$(row tmo)" "$(row gone)" "$(row late)" > "$O/REGISTRY.md"
 cloud "$(for r in run:running can:cancelled tmo:timed_out; do routine "\"${r%%:*}\"" true null "\"${r#*:}\"" "\"$(day 1)\""; printf ,; done)$(routine '"late"' true "\"$(day 2)\"")"
