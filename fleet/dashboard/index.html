@@ -1169,6 +1169,12 @@ const goodText = (r) => r.kpi === 'met' || r.kpi === 'below'
     r.kpi === 'below' && r.kpi_attempts != null && 'attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2), r.kpi_escalated && 'sent to you', r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of))].filter(Boolean).join(' · ')
   : r.kpi === 'measured' ? [r.kpi_value, r.kpi_better && r.kpi_better + ' is better', targetText(r), r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of)), floorText(r)].filter(Boolean).join(' · ')
   : ['not measured', targetText(r), floorText(r)].filter(Boolean).join(' · ');
+/* Quality: the share of the last run's outputs its rubric's counted criteria all pass, against the rubric's bar; advisory
+   criteria are judges not yet calibrated against a person's labels, shown and never counted */
+const qualityText = (r) => r.quality == null ? 'no rubric grades its output yet'
+  : [r.quality + ' of 100', r.quality_bar != null && 'bar ' + r.quality_bar + (r.quality >= r.quality_bar ? ' (met)' : ' (below)'),
+     r.quality_failed && 'failing ' + r.quality_failed, r.quality_advisory && 'advisory ' + r.quality_advisory,
+     r.quality_as_of && 'as of ' + dayMonth(String(r.quality_as_of))].filter(Boolean).join(' · ');
 /* a section of the drawer: a titled box whose kind sets its colour, and whose tone (ok, warn, bad) tints it */
 const section = (kind, title, tone) => {
   const s = el('section', 'fx-box'); s.dataset.kind = kind; if (tone) s.dataset.tone = tone;
@@ -1217,6 +1223,8 @@ const loopGoal = (r) => {
   if (owner) { const p = el('p', 'fx-owner'); p.dataset.who = owner[0]; p.append(icon(owner[0] === 'you' ? 'user' : 'check', 14), el('span', '', owner[1])); box.append(p); }
   const read = ['met', 'below', 'measured'].includes(r.kpi), text = read ? goodText(r) : [r.floor && floorText(r), targetText(r)].filter(Boolean).join(' · ');
   if (text) { const p = el('p', 'fx-good'); p.append(el('b', '', read ? 'Good: ' : 'Goal: '), document.createTextNode(text)); box.append(p); }
+  /* its Quality: how good its output is, not whether it ran, from the rubric agent-ops-kit's bin/score grades each run against */
+  const q = el('p', 'fx-good'); q.append(el('b', '', 'Quality: '), document.createTextNode(qualityText(r))); box.append(q);
   /* the Targets it met, newest first: fleet/ratchet.py records each met at its checkpoint, and the record stays after the Target is raised */
   String(r.achievements || '').split('\n').filter(Boolean).forEach((a) => { const [day, ...rest] = a.split(' | '), value = rest.pop() || '';
     box.append(fact('trophy', 'Met Target ' + levelOf(rest.join(' | ')) + ' at its checkpoint (Good ' + value + ') · ' + dayMonth(day))); });
