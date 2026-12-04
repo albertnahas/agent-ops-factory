@@ -28,6 +28,8 @@ loops = {
     "young":   ([("12-03", 10)], [("12-01", 5, "higher", None), ("12-03", 5, "higher", None)]),
     "stale":   ([("12-03", 10)], [("11-20", 5, "higher", None), ("11-26", 5, "higher", None)]),
     "silent":  ([("12-03", 10)], []),
+    "ancient": ([("12-03", 10)], [("09-01", 1, "higher", None), ("12-03", 5, "higher", None)]),
+    "lapsed":  ([("12-03", 10)], [("11-26", 7, "higher", None), ("12-03", 7, "higher", None)]),
 }
 reg = ["## Registry", "", "| Loop | Project | Runtime | Job | Schedule | Parent |", "|---|---|---|---|---|---|"]
 runs = []
@@ -37,18 +39,23 @@ for loop, (costs, vals) in loops.items():
     runs += [json.dumps({"loop": loop, "date": f"2026-{at}T09:00:01", "check": "pass", "value": v, "better": b, **({"total": t} if t is not None else {})}) for at, v, b, t in vals]
 open(f"{d}/REGISTRY.md", "w").write("\n".join(reg) + "\n")
 open(f"{d}/runs.jsonl", "w").write("\n".join(runs) + "\n")
-# flat was noise from 21 Nov, unjudged on 3 Dec; stuck was noise until 2 Dec, then signal on 3 Dec
+# flat: noise every day from 20 Nov but unjudged on 28 Nov, so 13 recorded noise days and today's is the 14th; stuck was
+# noise until 2 Dec, then signal on 3 Dec; lapsed was noise on 1 Oct, then unjudged, so its run carries but counts 2 days
 day = lambda date, entries: json.dumps({"date": date, "loops": [{"loop": l, "label": lb, "noise_since": s} for l, lb, s in entries]})
-open(f"{d}/signal.jsonl", "w").write("\n".join([day("2026-11-21", [("flat", "noise", "2026-11-21"), ("stuck", "noise", "2026-11-21")]),
-                                                 day("2026-12-03", [("flat", "unjudged", "2026-11-21"), ("stuck", "signal", None)])]) + "\n")
+days = [day("2026-10-01", [("lapsed", "noise", "2026-10-01")])]
+for n in range(20, 34):
+    date = f"2026-11-{n}" if n <= 30 else f"2026-12-0{n - 30}"
+    days.append(day(date, [("flat", "unjudged" if n == 28 else "noise", "2026-11-20"), ("stuck", "signal" if n == 33 else "noise", None if n == 33 else "2026-11-20")]))
+open(f"{d}/signal.jsonl", "w").write("\n".join(days) + "\n")
 PY
 
 python3 fleet/signal_read.py --json > "$D/r.json"
 get() { jq -c --arg l "$1" '.loops[] | select(.loop == $l) | [.label, .cost, .move, .dir, .unit_cost, .noise_since]' "$D/r.json"; }
+days() { jq -c --arg l "$1" '.loops[] | select(.loop == $l) | .noise_days' "$D/r.json"; }
 expect "a level that rose is signal, its cost a unit"           "[ \"\$(get rising)\" = '[\"signal\",6,10,\"up\",0.6,null]' ]"
 expect "a lower-is-better level that fell is signal"            "[ \"\$(get falling)\" = '[\"signal\",2,5,\"up\",0.4,null]' ]"
 expect "flat at \$5 or more is noise, a cost older than 7 days left out, its run carried over an unjudged day" \
-       "[ \"\$(get flat)\" = '[\"noise\",6,0,\"flat\",null,\"2026-11-21\"]' ]"
+       "[ \"\$(get flat)\" = '[\"noise\",6,0,\"flat\",null,\"2026-11-20\"]' ] && [ \"\$(days flat)\" = 14 ]"
 expect "worse under \$5 is quiet"                               "[ \"\$(get cheap)\" = '[\"quiet\",1,-1,\"down\",null,null]' ]"
 expect "a loop that never logs a cost is unmeasured, never noise" "[ \"\$(get cloud)\" = '[\"quiet\",null,0,\"flat\",null,null]' ]"
 expect "a running total's value is its 7-day gain"              "[ \"\$(get grower)\" = '[\"signal\",10,4,\"up\",2.5,null]' ]"
@@ -56,6 +63,8 @@ expect "a total that gained nothing is noise, a new run after a signal day" "[ \
 expect "readings under 6 days apart are unjudged"               "[ \"\$(get young)\" = '[\"unjudged\",10,null,null,null,null]' ]"
 expect "no reading in the last 7 days is unjudged"              "[ \"\$(get stale)\" = '[\"unjudged\",10,null,null,null,null]' ]"
 expect "no Good at all is unjudged"                             "[ \"\$(get silent)\" = '[\"unjudged\",10,null,null,null,null]' ]"
+expect "a baseline over 14 days old is no baseline"             "[ \"\$(get ancient)\" = '[\"unjudged\",10,null,null,null,null]' ]"
+expect "a long-lapsed run carries but counts only recorded noise days" "[ \"\$(get lapsed)\" = '[\"noise\",10,0,\"flat\",null,\"2026-10-01\"]' ] && [ \"\$(days lapsed)\" = 2 ]"
 expect "noise for 14 days or more is due, a new run isn't"      "[ \"\$(jq -c .due $D/r.json)\" = '[\"flat\"]' ]"
 expect "the parent rides along"                                 "[ \"\$(jq -r '.loops[0].parent' $D/r.json)\" = boss ]"
 
