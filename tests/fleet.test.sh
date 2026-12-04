@@ -476,7 +476,7 @@ echo cap >> "$O/q/QUEUE.md" && git -C "$O/q" -c user.name=t -c user.email=t@t co
 jq '.talk.history[0].link = "https://github.com/o/q/blob/main/QUEUE.md"' "$O/fleet.json" > "$O/f" && mv "$O/f" "$O/fleet.json"
 printf '#!/bin/sh\necho "$*" >> "%s/gh.calls"\necho %s\nexit 1\n' "$O" \''{"data":{"repository":{"n7":{"state":"MERGED","isDraft":false},"n8":{}}},"errors":[]}'\' > "$AGENT_OPS_DIR/bin/gh" && chmod +x "$AGENT_OPS_DIR/bin/gh"
 build; rm "$AGENT_OPS_DIR/bin/gh"
-expect "talk: a line's PRs carry their state, an issue and another repo's ref left out, one gh call per repo" "t '[.rows[] | select(.kind == \"queue\" and (.text | test(\"cap\")))][0].prs == \"o/q#7:merged\"' && t '[.rows[] | select(.prs != null)] | length == 1' && [ \$(wc -l < $O/gh.calls) -eq 1 ] && grep -q 'owner: \"o\", name: \"q\"' $O/gh.calls"
+expect "talk: a line's PRs carry their state, an issue and another repo's ref left out, one gh call per repo" "t '[.rows[] | select(.kind == \"queue\" and (.text | test(\"cap\")))][0].prs == \"o/q#7:merged\"' && t '[.rows[] | select(.prs != null)] | length == 1' && t 'all(.rows[]; has(\"src\") | not)' && [ \$(wc -l < $O/gh.calls) -eq 1 ] && grep -q 'owner: \"o\", name: \"q\"' $O/gh.calls"
 
 # Schedules: the next two fires after 10:00 on Sunday 22 Nov 2026 (or the day given), as crontab reads them.
 fires() { python3 -c "import sys, datetime as dt; sys.path.insert(0, 'fleet'); from fleet import cron_spec, fires, nth

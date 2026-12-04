@@ -1069,7 +1069,7 @@ def commits(path, since):
 
 names = lambda cell: [n for n in (cell or "").split(", ") if n]
 
-REF, REPO = re.compile(r"(?<![\w/.-])#(\d+)\b"), re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/")
+REF, REPO = re.compile(r"(?<![\w/.&-])#(\d+)\b"), re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/")
 
 def pr_states(repo, numbers):
     """owner/name -> {number: open, draft, merged or closed} for the numbers that are its PRs, in one GitHub query;
@@ -1077,18 +1077,19 @@ def pr_states(repo, numbers):
     if not GH or not numbers: return {}
     owner, name = repo.split("/")
     q = " ".join(f"n{n}: issueOrPullRequest(number: {n}) {{ ... on PullRequest {{ state isDraft }} }}" for n in numbers)
-    res = subprocess.run([GH, "api", "graphql", "-f", f'query=query {{ repository(owner: "{owner}", name: "{name}") {{ {q} }} }}'],
-                         capture_output=True, text=True)
-    try: found = json.loads(res.stdout)["data"]["repository"] or {}
-    except (ValueError, KeyError, TypeError): return {}
+    try:
+        res = subprocess.run([GH, "api", "graphql", "-f", f'query=query {{ repository(owner: "{owner}", name: "{name}") {{ {q} }} }}'],
+                             capture_output=True, text=True, timeout=60)
+        found = json.loads(res.stdout)["data"]["repository"] or {}
+    except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError): return {}
     return {int(k[1:]): "draft" if p["isDraft"] and p["state"] == "OPEN" else p["state"].lower() for k, p in found.items() if p and p.get("state")}
 
 def with_prs(said):
     """Each line's bare #N refs, read against the GitHub repo its link is in, as `owner/name#N:state` cells, PRs only."""
     want = {}
     for e in said:
-        r = REPO.match(e["link"] or "")
-        e["prs"] = r and [(r.group(1), int(n)) for n in dict.fromkeys(REF.findall(e.pop("src")))]
+        src, r = e.pop("src"), REPO.match(e["link"] or "")
+        e["prs"] = r and [(r.group(1), int(n)) for n in dict.fromkeys(REF.findall(src))]
         for repo, n in e["prs"] or []: want.setdefault(repo, set()).add(n)
     state = {repo: pr_states(repo, sorted(ns)) for repo, ns in want.items()}
     for e in said:
@@ -1144,7 +1145,7 @@ def talk(rows, now):
                 sender = name(m.get("from")) or name(m.get("loop"))
                 sender = alias.get(sender, sender)
                 add(kind=log.get("kind", "message"), at=t.isoformat(timespec="minutes"), to=name(m.get("to")) or log.get("to"),
-                    loop=sender if sender in loops else None, text=plain(str(m["subject"])), link=log.get("link"), **{"from": sender})
+                    loop=sender if sender in loops else None, text=plain(str(m["subject"])), src=str(m["subject"]), link=log.get("link"), **{"from": sender})
     for h in cfg.get("history", []):
         f = Path(h["path"]).expanduser()
         if not f.is_file(): continue

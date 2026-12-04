@@ -940,7 +940,7 @@ const postLinks = (e) => {
   const out = el('span', 'fx-links');
   String(e.prs || '').split(' ').filter(Boolean).forEach((p) => {
     const [, repo, n, state] = p.match(/^(.+)#(\d+):(\w+)$/) || [];
-    if (!ICONS[state]) return;
+    if (!['open', 'draft', 'merged', 'closed'].includes(state)) return;
     const a = el('a', 'fx-pr'); a.href = 'https://github.com/' + repo + '/pull/' + n; a.target = '_blank'; a.rel = 'noopener';
     a.dataset.state = state; a.title = 'PR #' + n + ', ' + state; a.setAttribute('aria-label', a.title);
     a.append(icon(state, 13), '#' + n); out.append(a);
