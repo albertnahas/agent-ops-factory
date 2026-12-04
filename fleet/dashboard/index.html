@@ -222,6 +222,9 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-compose { position: sticky; bottom: 0; display: grid; gap: 6px; margin: 0 -16px -24px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--fx-card); border-top: 1px solid var(--color-border-line); }
 .fx-compose textarea { border-radius: 18px; padding: 9px 14px; resize: none; }
 .fx-compose .fx-built:empty { display: none; }
+.fx-note { display: grid; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--color-border-line); }
+.fx-note .fx-acts, .fx-compose .fx-acts { justify-content: flex-start; }
+.fx-bubble .fx-btn { margin-top: 6px; }
 .fx-primary { background: var(--color-fg); color: var(--fx-card); border-color: var(--color-fg); }
 [data-draw="sheet"] { position: relative; }
 .fx-sheet-bg { position: absolute; z-index: 20; background: rgb(0 0 0 / .3); }
@@ -460,7 +463,7 @@ textarea.fx-input { resize: vertical; }
   </section>
 
   <section class="fx-pane" id="feeds" role="tabpanel" aria-labelledby="tab-feeds" hidden>
-    <div class="fx-card fx-plain fx-feed" data-draw="feed" data-source="talk loops"></div>
+    <div class="fx-card fx-plain fx-feed" data-draw="feed" data-source="talk loops actions applied"></div>
   </section>
 
   <div class="fx-tip" role="tooltip" hidden></div>
@@ -486,13 +489,13 @@ const TONE = {failing: 'bad', silent: 'bad', unregistered: 'warn', chronic: 'war
    (fleet/SYNC.md) carries it to the queue file, then writes its result under APPLIED_AT. Until it is applied the item shows
    what was done, with an Undo; once applied it shows so until the rebuilt data lands, whose line has a new key. FX.mine holds
    what this page wrote or undid until the store agrees: an action row, or null for one undone. */
-const ACTS_AT = 'data/fleet/actions', DAYS = [1, 3, 7, 14];
+const ACTS_AT = 'data/fleet/actions', DAYS = [1, 3, 7, 14], QUEUE_ACTS = ['extend', 'dismiss'];
 FX.mine = FX.mine || new Map(); FX.days = FX.days || new Map();
 const actedOn = (actions, applied, mine = new Map()) => {
   const by = new Map(), pend = new Map((actions || []).map((a) => [a.id, a]));
-  (applied || []).filter((a) => a.status === 'applied' && a.action !== 'loop').forEach((a) => by.set(a.key, {...a, pending: false}));
+  (applied || []).filter((a) => a.status === 'applied' && QUEUE_ACTS.includes(a.action)).forEach((a) => by.set(a.key, {...a, pending: false}));
   mine.forEach((a, id) => { if (a) pend.set(id, a); else pend.delete(id); });
-  pend.forEach((a, id) => { if (typeof a.key === 'string' && a.action !== 'loop') by.set(a.key, {...a, id, pending: true}); });
+  pend.forEach((a, id) => { if (typeof a.key === 'string' && QUEUE_ACTS.includes(a.action)) by.set(a.key, {...a, id, pending: true}); });
   return by;
 };
 /* the waiting rows as the actions leave them: a dismissed item gone, an extended one due on its new date */
@@ -915,12 +918,12 @@ const changeDetail = (c) => (more) => {
    the escalations and Orders requests in a loop's latest report, sent messages and queue updates. A name that is a
    loop opens its sheet; a sender nothing records stays unknown. */
 const KIND = {order: 'Order', change: 'Orders change', rule: 'Charter change', report: 'Report', escalation: 'Escalation',
-  request: 'Orders request', message: 'Message', queue: 'Queue'};
-const KIND_TONE = {order: 'c0', change: 'c0', rule: 'c1', report: 'c2', escalation: 'warn', request: 'c4', message: 'c3', queue: 'c5'};
+  request: 'Orders request', message: 'Message', queue: 'Queue', note: 'Note'};
+const KIND_TONE = {order: 'c0', change: 'c0', rule: 'c1', report: 'c2', escalation: 'warn', request: 'c4', message: 'c3', queue: 'c5', note: 'c0'};
 const kindDot = (k) => { const d = dot(KIND_TONE[k] === 'warn' ? 'warn' : null, KIND[k] || k);
   if (/^c\d$/.test(KIND_TONE[k] || 'c5')) d.style.background = 'var(--fx-' + (KIND_TONE[k] || 'c5') + ')'; return d; };
 const names = (cell) => cell ? String(cell).split(', ').filter(Boolean) : [];
-const talkOf = (loop) => { const t = dash.data('talk'); return t.status === 'ok' ? t.data.filter((e) => e.loop === loop || e.from === loop || names(e.to).includes(loop)) : []; };
+const talkOf = (loop) => { const t = dash.data('talk'); return t.status === 'ok' ? [...notesNow(), ...t.data].filter((e) => e.loop === loop || e.from === loop || names(e.to).includes(loop)) : []; };
 /* in talk, you is always the person, even beside a loop named you */
 const rowOf = (loop) => { const l = dash.data('loops'); return l.status === 'ok' && loop !== 'you' ? l.data.find((x) => x.loop === loop && registered(x)) : null; };
 /* a name in talk: a loop opens its drawer, you stays you, a sender nothing records is left out */
@@ -956,9 +959,11 @@ const feedRow = (e) => {
   const from = who(e.from), to = joinNames(names(e.to).filter((n) => n === 'you' || rowOf(n)));
   if (from) head.append(from);
   if (to.length) head.append(el('span', 'to', from ? ' → ' : 'To '), ...to);
-  head.append(el('span', 'k', (head.childNodes.length ? ' · ' : '') + (KIND[e.kind] || e.kind)));
+  head.append(el('span', 'k', (head.childNodes.length ? ' · ' : '') + (KIND[e.kind] || e.kind) + (e.kind === 'note' && e.loop ? ' on ' : '')));
+  if (e.kind === 'note' && e.loop) head.append(who(e.loop));
   body.append(head, el('p', '', e.text));
-  right.append(el('span', '', stamp(e.at)));
+  right.append(el('span', '', e.pending ? 'Not sent yet' : stamp(e.at)));
+  if (e.pending && FX.db) right.append(undoBtn(e.id));
   const links = postLinks(e); if (links) right.append(links);
   li.append(kindDot(e.kind), body, right);
   return li;
@@ -968,9 +973,10 @@ const bubble = (e, loop) => {
   const mine = e.from === loop, li = el('li', 'fx-bubble' + (mine ? '' : ' in')), meta = el('small');
   const other = mine ? joinNames(names(e.to).filter((n) => n !== loop)) : [who(e.from)].filter(Boolean);
   if (other.length) meta.append(mine ? 'to ' : 'from ', ...other, ' · ');
-  meta.append((KIND[e.kind] || e.kind) + ' · ' + stamp(e.at));
+  meta.append((KIND[e.kind] || e.kind) + ' · ' + (e.pending ? 'not sent yet' : stamp(e.at)));
   const links = postLinks(e); if (links) meta.append(' ', links);
   li.append(el('p', '', e.text), meta);
+  if (e.pending && FX.db) li.append(undoBtn(e.id));
   return li;
 };
 const tellPrompt = (r, text) => 'Tell the loop "' + r.loop + '" this from me: "' + text.trim() + '". '
@@ -1020,13 +1026,49 @@ const loopTalk = (r, box) => {
     b.onclick = () => { FX.open.add(key); b.remove(); ul.prepend(...rest(0, cut)); ul.tabIndex = -1; ul.focus({preventScroll: true}); }; box.append(b); }
   if (all.length) { ul.append(...rest(cut)); box.append(ul); }
   else box.append(el('p', 'fx-muted', 'Nothing said in this window.'));
-  /* the composer: the page sends nothing, it writes the prompt you paste into Claude Code */
+  if (canNote()) { box.append(noteForm(() => r.loop, r.loop, 'fx-compose')); return; }
+  /* without a store to leave a note in, the composer writes the prompt you paste into Claude Code */
   const form = el('div', 'fx-compose'), ta = el('textarea', 'fx-input'), go = el('div', 'fx-built');
   ta.rows = 2; ta.placeholder = 'Message ' + shortName(r.loop) + '…'; ta.setAttribute('aria-label', 'Message ' + shortName(r.loop)); ta.value = FX.drafts?.[r.loop] || '';
   const sync = () => { (FX.drafts ||= {})[r.loop] = ta.value; go.replaceChildren(...(ta.value.trim() ? [copyBtn(tellPrompt(r, ta.value), 'Copy for Claude Code')] : [])); };
   ta.oninput = sync; sync();
   form.append(ta, go, el('p', 'fx-muted', 'Paste it into Claude Code. The page itself sends nothing.'));
   box.append(form);
+};
+/* notes: yours on a loop. Leave writes one action row, {key: the Loop, action: 'note', text, at}, that fleet-sync's Apply
+   step leaves in the inbox of the loop `notes.to` names (Notes to in the loops meta), which decides what it becomes: an
+   Order, a wake, an answer. Until then it shows as not sent yet, with an Undo. */
+const NOTE_MAX = 2000;
+const canNote = () => !!(FX.db && metaOf('Notes to'));
+const localAt = (iso) => { const d = new Date(iso); return isNaN(d) ? null : localDay(d) + 'T' + d.toTimeString().slice(0, 5); };
+const notesNow = () => {
+  const pend = new Map(storeRows('actions').filter((a) => a.action === 'note').map((a) => [a.id, a]));
+  FX.mine.forEach((a, id) => { if (!a) pend.delete(id); else if (a.action === 'note') pend.set(id, a); });
+  return [...pend].filter(([, a]) => typeof a.text === 'string').sort(([, a], [, b]) => String(b.at).localeCompare(String(a.at)))
+    .map(([id, a]) => ({id, kind: 'note', pending: true, from: 'you', to: null, loop: a.key, text: a.text, at: localAt(a.at), scope: rowOf(a.key)?.scope || 'General'}));
+};
+const leaveNote = (loop, text) => {
+  const ref = FX.db.collection(ACTS_AT).doc(), row = {key: loop, action: 'note', text, at: new Date().toISOString()};
+  const show = () => { dash.draw('feed'); redraw(); };
+  FX.mine.set(ref.id, row); FX.unsaved = false; show();
+  ref.set(row).catch(() => { FX.mine.delete(ref.id); FX.unsaved = true; show(); });
+};
+/* the form: which loop (a picker in Feeds, fixed in a loop's drawer), what you want, Leave note. A draft outlives a redraw */
+const noteForm = (loopOf, draft, cls, pick) => {
+  const form = el('div', cls), ta = el('textarea', 'fx-input'), go = el('button', 'fx-btn'), err = el('p', 'warn');
+  const label = () => 'Note on ' + shortName(loopOf());
+  ta.rows = 2; ta.maxLength = NOTE_MAX; ta.placeholder = label() + '…'; ta.setAttribute('aria-label', label()); ta.value = FX.drafts?.[draft] || ''; ta.dataset.note = '';
+  go.type = 'button'; go.dataset.leave = ''; go.append(icon('check', 14), 'Leave note');
+  const sync = () => { (FX.drafts ||= {})[draft] = ta.value; go.disabled = !ta.value.trim(); };
+  const send = () => { const t = ta.value.trim(); if (!t) return; FX.drafts[draft] = ta.value = ''; sync(); leaveNote(loopOf(), t); };
+  ta.oninput = sync; go.onclick = send;
+  ta.onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } };
+  if (pick) pick.onchange = () => { ta.placeholder = label() + '…'; ta.setAttribute('aria-label', label()); };
+  sync();
+  const acts = el('div', 'fx-acts'); acts.append(go);
+  form.append(...(pick ? [pick] : []), ta, acts, el('p', 'fx-muted', 'Goes to ' + shortName(metaOf('Notes to')) + ', who decides at its next run what it becomes: an order, a wake or an answer.'));
+  if (FX.unsaved) form.prepend(el('p', 'warn', 'That wasn\u2019t saved. Try again.'));
+  return form;
 };
 /* the drawer: a stack, so a loop opened from Needs you goes back to it. from: the button that opened it (Safari doesn't
    focus a clicked button), so closing goes back to it */
@@ -1185,7 +1227,7 @@ const write = (r, action, n) => {
   ref.set(row).catch(() => { FX.mine.delete(ref.id); FX.unsaved = true; redraw(); });
 };
 const undo = (id) => {
-  const was = FX.mine.get(id), name = was?.action === 'loop' ? renamed : () => {};
+  const was = FX.mine.get(id) || storeRows('actions').find((a) => a.id === id), name = was?.action === 'loop' ? renamed : was?.action === 'note' ? () => dash.draw('feed') : () => {};
   FX.mine.set(id, null); FX.unsaved = false; name(); redraw();
   FX.db.doc(ACTS_AT + '/' + id).delete().catch(() => { if (was) FX.mine.set(id, was); else FX.mine.delete(id); FX.unsaved = true; name(); redraw(); });
 };
@@ -1285,7 +1327,7 @@ const actControls = (r, more) => {
 /* what waits to reach the queue, each with its Undo, and any action the queue had changed under */
 const pendingBox = (box, rows) => {
   const acts = [...acted().values()].filter((a) => a.pending).sort((x, y) => String(x.at).localeCompare(String(y.at)));
-  const late = storeRows('applied').filter((a) => a.action !== 'loop' && (a.status === 'stale' || a.status === 'invalid'));
+  const late = storeRows('applied').filter((a) => QUEUE_ACTS.includes(a.action) && (a.status === 'stale' || a.status === 'invalid'));
   if (!acts.length && !late.length && !FX.unsaved) return;
   const b = el('div', 'fx-box'); b.dataset.kind = 'pending'; b.setAttribute('role', 'status');
   if (FX.unsaved) b.append(el('p', 'warn', 'That wasn\u2019t saved. Try again.'));
@@ -1930,7 +1972,7 @@ dash.draw('evals', (box) => {
 const FEED_FIRST = 40, FEED_VIEW = 'fx-feed-types';
 const FEED_TYPES = [
   {id: 'asks', label: 'Asks', kinds: ['escalation', 'request'], help: 'Escalations and Orders requests: something wants an answer'},
-  {id: 'orders', label: 'Orders', kinds: ['order', 'change'], help: 'Standing orders and changes to them: what a loop is told to work on'},
+  {id: 'orders', label: 'Orders', kinds: ['order', 'change', 'note'], help: 'Standing orders, changes to them and your notes: what a loop is told to work on'},
   {id: 'messages', label: 'Messages', kinds: ['message'], help: 'Messages a loop sent'},
   {id: 'updates', label: 'Updates', kinds: ['rule', 'queue', 'report'], help: 'Charter changes, queue updates and reports: for information'},
 ];
@@ -1951,10 +1993,23 @@ const feedFilters = (rows) => {
   });
   return bar;
 };
+/* Feeds' note box, at its top: pick a loop, write, Leave note. Only where a note can be saved; a note the sync couldn't leave says so */
+const feedNote = (box) => {
+  const l = dash.data('loops'), loops = l.status === 'ok' ? scoped(l.data).filter(registered) : [];
+  if (!canNote() || !loops.length) return;
+  if (!loops.some((r) => r.loop === FX.noteLoop)) FX.noteLoop = loops[0].loop;
+  const pick = el('select', 'dash-select fx-input'); pick.setAttribute('aria-label', 'Which loop');
+  loops.forEach((r) => { const o = el('option', '', shortName(r.loop)); o.value = r.loop; o.selected = r.loop === FX.noteLoop; pick.append(o); });
+  pick.addEventListener('change', () => { FX.noteLoop = pick.value; });
+  storeRows('applied').filter((a) => a.action === 'note' && a.status !== 'applied').forEach((a) => box.append(el('p', 'warn',
+    'A note on ' + shortName(a.key) + (a.status === 'stale' ? ' wasn\u2019t left: that loop has left the registry.' : ' couldn\u2019t be read, so it was dropped.'))));
+  box.append(noteForm(() => FX.noteLoop, 'feed', 'fx-note', pick));
+};
 dash.draw('feed', (box) => {
   const t = dash.data('talk'); box.replaceChildren();
   if (t.status !== 'ok') return failed(box, 'feed', t.status);
-  const seen = new Set(), said = scoped(t.data).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); });
+  feedNote(box);
+  const seen = new Set(), said = scoped([...notesNow(), ...t.data]).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); });
   if (!said.length) { box.append(el('div', 'fx-empty', 'Nothing said in this window.')); return; }
   box.append(feedFilters(said));
   const rows = said.filter((e) => !FX.feedOff.has(feedType(e.kind)));
@@ -1968,6 +2023,7 @@ dash.draw('feed', (box) => {
   box.append(ul);
   if (!all && rows.length > FEED_FIRST) { const b = el('button', 'fx-foot', 'Show ' + (rows.length - FEED_FIRST) + ' more'); b.type = 'button'; b.onclick = () => { FX.open.add('feed:all'); dash.draw('feed'); }; box.append(b); }
 });
+
 
 /* Needs you: what is failing or needs a look, then everything waiting on you by when it's due */
 const needsBody = (box) => {
@@ -2084,6 +2140,6 @@ dash.onData(() => {
 });
 /* the controls show only where a press can be saved: a db this view can run, for someone who may write it */
 if (window.claude) Promise.all([claude.use('db'), claude.use('user')]).then(async ([db, user]) => {
-  if (db && (await user?.canEdit()) !== false) { FX.db = db; dash.draw('sheet'); }
+  if (db && (await user?.canEdit()) !== false) { FX.db = db; ['sheet', 'feed'].forEach((d) => dash.draw(d)); }
 });
 </script>

@@ -16,6 +16,7 @@
     "logs": [{"path": "~/.agent-ops/logs/sent.jsonl", "to": "you", "link": null}],
     "history": [{"path": "~/.agent-ops/QUEUE.md", "to": "queue", "kind": "queue", "link": null}]
   },
+  "notes": {"to": "chief"},
   "waiting": {
     "github": {
       "owner": "your-github-login",

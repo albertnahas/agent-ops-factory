@@ -1014,7 +1014,7 @@ def build():
             {"label": "Refresh", "value": C["refresh"]},
             {"label": "Registry", "value": None if health else str(C["registry"]).replace(str(Path.home()), "~")},
             {"label": "Builder", "value": str(Path(__file__).resolve()).replace(str(Path.home()), "~")},
-            {"label": "uid", "value": str(os.getuid())}, *evals()]
+            {"label": "uid", "value": str(os.getuid())}, {"label": "Notes to", "value": (C.get("notes") or {}).get("to")}, *evals()]
     items = waiting(now, of, loose + warn)
     write("loops", rows, meta)
     write("waiting", items, meta[:1])
@@ -1143,9 +1143,9 @@ def talk(rows, now):
             t = isinstance(m, dict) and when(m.get("date"))
             if t and t.date().isoformat() >= since and name(m.get("subject")):
                 sender = name(m.get("from")) or name(m.get("loop"))
-                sender = alias.get(sender, sender)
-                add(kind=log.get("kind", "message"), at=t.isoformat(timespec="minutes"), to=name(m.get("to")) or log.get("to"),
-                    loop=sender if sender in loops else None, text=plain(str(m["subject"])), src=str(m["subject"]), link=log.get("link"), **{"from": sender})
+                sender, about = alias.get(sender, sender), name(m.get("about"))
+                add(kind="note" if about else log.get("kind", "message"), at=t.isoformat(timespec="minutes"), to=name(m.get("to")) or log.get("to"),
+                    loop=next((x for x in (about, sender) if x in loops), None), text=plain(str(m["subject"])), src=str(m["subject"]), link=log.get("link"), **{"from": sender})
     for h in cfg.get("history", []):
         f = Path(h["path"]).expanduser()
         if not f.is_file(): continue
@@ -1221,7 +1221,7 @@ def queue_cells(line):
     return f if len(f) == 7 else []
 
 # What the dashboard can do to a queue line you own, which it names by the sha256 of the line as written
-ACTS, APPLY_CAP = ("dismiss", "extend"), 20  # and "loop", which renames a loop or changes its face (action_ok)
+ACTS, APPLY_CAP, NOTE_MAX = ("dismiss", "extend"), 20, 2000  # and "loop" (a loop's name and face) and "note" (yours on a loop): action_ok
 line_key = lambda line: hashlib.sha256(line.strip().encode()).hexdigest()
 
 def waiting(now, of, issues=()):
@@ -1299,7 +1299,11 @@ def recast(text, loop, values, rename=None):
 
 def action_ok(a):
     """An action row as the page writes it: these fields and no others, each of its kind. A loop action's key is the Loop
-    it renames; its name, handle and avatar are what the row should read, a blank one clearing its cell."""
+    it renames; its name, handle and avatar are what the row should read, a blank one clearing its cell. A note's key is
+    the Loop it is about and its text what you wrote."""
+    if isinstance(a, dict) and a.get("action") == "note":
+        return set(a) == {"id", "key", "action", "at", "text"} and all(isinstance(v, str) for v in a.values()) \
+            and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", a["key"]) and when(a["at"]) and 0 < len(a["text"].strip()) <= NOTE_MAX)
     if isinstance(a, dict) and a.get("action") == "loop":
         return set(a) == {"id", "key", "action", "at", "name", "handle", "avatar"} and all(isinstance(v, str) for v in a.values()) \
             and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", a["key"]) and when(a["at"]) and NAME.fullmatch(a["name"])
@@ -1314,7 +1318,10 @@ def apply(actions):
     the sha256 of the line: extend rewrites the line's due cell; dismiss moves it to DONE.md beside it as dropped, which
     the chief's counts skip. A key no line has is stale, never matched loosely. A loop action names a registry row by its
     Loop and sets its Name, Handle and Avatar, carrying a new handle into the cells that named the old one; one that would
-    give `--check` an issue it hasn't now is invalid, and the row stays as it was. Inside the ops-git lock of the repo that
+    give `--check` an issue it hasn't now is invalid, and the row stays as it was. A note names a registry loop and is left,
+    from you and about that loop, in the inbox of the loop `notes.to` names (its supervisor, who decides what it becomes),
+    with `notes.wake` (default the kit's), which never starts it; one wake refuses is left out of the result, so it waits
+    for the next run. Inside the ops-git lock of the repo that
     holds the queue (else the registry): pull, apply, commit the files, push. Returns {id: {status, at}}, with key, action
     and the values for a well-formed action, or None when the repo couldn't be brought up to date, so nothing is applied."""
     q = C["waiting"].get("queue")
@@ -1345,9 +1352,17 @@ def apply(actions):
         print(f"apply: the registry is outside {top}, so loop actions are left invalid", file=sys.stderr)
     text = path.read_bytes().decode("utf-8").split("\n") if q else []  # strict: a file that doesn't decode is never rewritten
     md = reg.read_bytes().decode("utf-8") if reg.exists() else None
-    stamp, out, gone, renamed = clock().astimezone().isoformat(), {}, [], False
+    stamp, out, gone, renamed, notes = clock().astimezone().isoformat(), {}, [], False, C.get("notes")
     for a in todo:
-        if not action_ok(a) or a["action"] == "loop" and not (here and md is not None): out[a["id"]] = {"status": "invalid", "at": stamp}; continue
+        if not action_ok(a) or a["action"] == "loop" and not (here and md is not None) or a["action"] == "note" and not (notes and md is not None):
+            out[a["id"]] = {"status": "invalid", "at": stamp}; continue
+        if a["action"] == "note":
+            if not any(r["Loop"] == a["key"] for r in tables(md)[0]): out[a["id"]] = {"status": "stale", "at": stamp, "key": a["key"], "action": "note"}; continue
+            run = subprocess.run([str(Path(notes.get("wake", C["kit"] / "bin/wake")).expanduser()), notes["to"], plain(a["text"], 120), a["text"].strip()],
+                                 env={**os.environ, "WAKE_FROM": "you", "WAKE_ABOUT": a["key"], "WAKE_START": "0"}, capture_output=True, text=True)
+            if run.returncode: print(f"apply: note on {a['key']} not left: {run.stderr.strip()[-200:]}", file=sys.stderr)
+            else: out[a["id"]] = {"status": "applied", "at": stamp, "key": a["key"], "action": "note"}
+            continue
         if a["action"] == "loop":
             row = next((r for r in tables(md)[0] if r["Loop"] == a["key"]), None)
             old = (row or {}).get("Handle", "").strip().lower()
@@ -1366,15 +1381,15 @@ def apply(actions):
         else:
             f = [c.replace("|", "/") for c in queue_cells(text.pop(n))]
             gone.append(f"{clock():%Y-%m-%d} | {f[1]} | {f[2]} | dropped by the founder from the dashboard")
-    if any(r["status"] == "applied" for r in out.values()):
+    if any(r["status"] == "applied" and r.get("action") != "note" for r in out.values()):  # a note changes no file here
         if renamed: reg.write_bytes(md.encode())
-        if any(r["status"] == "applied" and r.get("action") != "loop" for r in out.values()): path.write_bytes("\n".join(text).encode())
+        if any(r["status"] == "applied" and r.get("action") in ACTS for r in out.values()): path.write_bytes("\n".join(text).encode())
         if gone:
             old = done.read_text() if done.exists() else "# Done log\ndate | kind | item | outcome\n"
             done.write_text(old + ("" if old.endswith("\n") or not old else "\n") + "\n".join(gone) + "\n")
         if synced:
             files = [str(f.resolve()) for f in (path, done, renamed and reg) if f and f.exists()]
-            n = sum(r["status"] == "applied" for r in out.values())
+            n = sum(r["status"] == "applied" and r.get("action") != "note" for r in out.values())
             if git("add", "--", *files).returncode or git("commit", "-qm", f"fleet: {n} action{'s' * (n != 1)} from the dashboard", "--", *files).returncode \
                     or git("push", "-q").returncode:
                 print("apply: applied and committed here, but not pushed; the next push from this checkout carries it", file=sys.stderr)

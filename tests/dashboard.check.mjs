@@ -137,6 +137,36 @@ if (acts.offered) {
   await close();
 }
 
+/* notes on a loop, with the test store: Feeds has a box that picks a loop and says who gets the note; Leave note shows it at
+   once in the feed as not sent yet and saves one note row; the loop's drawer shows it in its conversation with an Undo and
+   leaves one of its own; Undo takes one back. A viewer who can't write gets no box */
+const notes = {};
+if (acts.offered) {
+  await page.click('#tab-feeds'); await frames();
+  if (await page.evaluate(() => FLEET.store.readonly)) notes.readonly = await page.locator('#feeds .fx-note textarea').count();
+  else {
+    const settle = (n) => page.waitForFunction((n) => dash.data('actions').data.filter((a) => a.action === 'note').length === n, n, {timeout: 10000}).catch(() => {});
+    notes.box = await page.evaluate(() => ({hint: document.querySelector('#feeds .fx-note .fx-muted')?.textContent, disabled: document.querySelector('#feeds .fx-note [data-leave]')?.disabled}));
+    await page.selectOption('#feeds .fx-note select', 'shop1');
+    await page.fill('#feeds .fx-note textarea', 'Hold the launch a week'); await page.click('#feeds .fx-note [data-leave]'); await frames();
+    const feed = () => page.evaluate(() => ({feed: [...document.querySelectorAll('#feeds .fx-post')].map((li) => [li.querySelector('.h').textContent, li.querySelector('p').textContent, li.querySelector('.r span').textContent].join('|')),
+      store: Object.values(FLEET.store.actions).filter((a) => a.action === 'note'), cleared: document.querySelector('#feeds .fx-note textarea').value === '', queue: [...document.querySelectorAll('.fx-pend li')].map((li) => li.textContent)}));
+    notes.at = await feed(); await settle(1); notes.saved = await feed();
+    notes.saved.store = notes.saved.store.map(({key, action, text}) => ({key, action, text}));
+    if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/note-feed.png'});
+    await page.locator('#feeds .fx-post .fx-name', {hasText: 'shop1'}).first().click(); await frames();
+    notes.drawer = await page.evaluate(() => ({bubbles: [...document.querySelectorAll('.fx-sheet .fx-bubble p')].map((p) => p.textContent), undo: !!document.querySelector('.fx-sheet .fx-bubble [data-undo]')}));
+    await page.fill('.fx-sheet [data-note]', 'And skip the email'); await page.click('.fx-sheet [data-leave]'); await settle(2);
+    notes.drawn = {store: (await page.evaluate(() => Object.values(FLEET.store.actions))).filter((a) => a.action === 'note').sort((a, b) => a.at.localeCompare(b.at)).map((a) => a.text)};
+    notes.overflow = await page.evaluate(() => Math.max(document.body.scrollWidth - document.body.clientWidth, ...[...document.querySelectorAll('.fx-sheet *')].map((e) => e.getBoundingClientRect().right - innerWidth)));
+    if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/note-drawer.png'});
+    await page.evaluate(() => [...document.querySelectorAll('.fx-sheet .fx-bubble')].find((b) => b.querySelector('p').textContent === 'Hold the launch a week').querySelector('[data-undo]').click());
+    await settle(1);
+    notes.undone = {store: (await page.evaluate(() => Object.values(FLEET.store.actions))).filter((a) => a.action === 'note').map((a) => a.text)};
+  }
+  await close();
+}
+
 /* the loop form, from New loop: its fields in order, then a prompt from filling every field one way (text "v-<id>", a
    longtext "a" and "b" on two lines, a repeat "x" and "y", each choice's first option, numbers left at their default) */
 const fill = () => page.evaluate(() => {
@@ -420,4 +450,4 @@ if (improver.rows) {
 }
 ms.overflow = await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth);
 await browser.close();
-console.log(JSON.stringify({every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, chat, evals, waiting, acts, look}));
+console.log(JSON.stringify({every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, chat, evals, waiting, acts, look, notes}));

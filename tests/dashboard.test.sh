@@ -87,7 +87,8 @@ store = {"actions": {}, "applied": {"s1": {"key": "d" * 64, "action": "extend", 
                                     "s2": {"key": "e" * 64, "action": "dismiss", "to": None, "status": "applied", "at": at}}}
 talk = [{"at": f"2026-11-2{i}T09:00", "kind": "message", "from": "ops-a", "to": "you", "loop": "ops-a", "text": f"Message {i}", "read_date": None, "link": None, "scope": "Ops"}
         for i in range(7, 0, -1)]
-html([{**r, "improver": r["loop"] == "ops-a"} for r in loops["rows"]], rows, loops["meta"], "Loop fleet", store=store, heard=(talk, loops["meta"][:1]))
+meta = [m for m in loops["meta"] if m["label"] != "Notes to"] + [{"label": "Notes to", "value": "ops-a"}]
+html([{**r, "improver": r["loop"] == "ops-a"} for r in loops["rows"]], rows, meta, "Loop fleet", store=store, heard=(talk, loops["meta"][:1]))
 EOF
 cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/acts.html"
 python3 - "$AGENT_OPS_DIR/acts.html" "$AGENT_OPS_DIR/readonly.html" <<'EOF2'
@@ -219,6 +220,11 @@ expect "scrolled past the Mission, a redraw keeps the drawer where it was" "q od
 expect "a loop with no Mission shows no Mission box" "q odd '.chat.none.mission == null and (.chat.none.sections | index(\"Mission\") | not)'"
 expect "a Conversation of 5 or fewer shows them all, with no Show more" "q odd '.chat.talk.bubbles == 2 and .chat.talk.more == null'"
 expect "a longer Conversation shows the newest 5, then Show more opens the rest in place" "q acts '.chat.talk.bubbles == 5 and .chat.talk.more == \"Show more (2)\" and .chat.talk.newest == \"Message 7\" and .chat.all.bubbles == 7 and (.chat.all.more | not) and .chat.all.newest == \"Message 7\" and .errors == []'"
+expect "note: Feeds offers a note box naming who gets it; a note on the picked loop shows at once as not sent yet, then is one row {key, action, text, at}" \
+  "q acts '.notes.box.hint == \"Goes to ops-a, who decides at its next run what it becomes: an order, a wake or an answer.\" and .notes.box.disabled and .notes.at.feed[0] == \"you · Note on shop1|Hold the launch a week|Not sent yet\" and .notes.saved.store == [{\"key\": \"shop1\", \"action\": \"note\", \"text\": \"Hold the launch a week\"}] and .notes.saved.cleared and (.notes.saved.queue | length) == 0'"
+expect "note: the loop's drawer shows it in its conversation with an Undo, its own box leaves one too, and Undo takes it back" \
+  "q acts '(.notes.drawer.bubbles | index(\"Hold the launch a week\")) != null and .notes.drawer.undo and .notes.drawn.store == [\"Hold the launch a week\", \"And skip the email\"] and .notes.undone.store == [\"And skip the email\"] and .notes.overflow <= 0 and .errors == []'"
+expect "note: a viewer who can't write gets no note box" "q readonly '.notes.readonly == 0'"
 expect "a plain local page offers no actions" "q odd '.acts.offered == false'"
 
 # a registry with a Parent column: one kind of line, one Parent row in a drawer, and a link that keeps pane and project

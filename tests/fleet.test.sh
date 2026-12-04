@@ -461,6 +461,7 @@ printf '# Shop\n\nOrders: `orders/shop.md`.\n\n## Report\n\n`reports/YYYY-MM-DD.
 printf '| Order | Moves | Read date |\n|---|---|---|\n| **Raise the cap** to 5 ([CAP.md](CAP.md)) | sales | 2026-12-01 |\n\n## Changes\n\ndate | why | by\n%s | Cap raised after the read | strategy\n%s | Too old to show | strategy\n' "$d1" "$(day 30 | cut -c1-10)" > "$O/orders/shop.md"
 printf '## 1. TLDR\n- fine\n\n## 6. Escalations\n1. **Price** needs the founder\n\n## Orders requests\n- Raise the cap to 8\n' > "$O/reports/$d1.md"
 { printf '{"date":"%s","subject":"Three things for you","loop":"shop"}\nnot json\n{"date":"%s","subject":"old"}\n{"date":"%s","subject":["x"]}\n{"date":"%s","subject":"Cap hit","from":"routine:shop2"}\n' "$(day 1)" "$(day 30)" "$(day 1)" "$(day 1)"; } > "$O/sent.jsonl"
+printf '{"date":"%s","subject":"More replies, fewer posts","from":"you","to":"boss","about":"shop"}\n' "$(day 1)" >> "$O/sent.jsonl"
 git -C "$O/q" init -q && echo line > "$O/q/QUEUE.md" && git -C "$O/q" add -A && git -C "$O/q" -c user.name=t -c user.email=t@t commit -qm "queue: price line"
 jq --arg s "$O/sent.jsonl" --arg q "$O/q/QUEUE.md" '.talk = {"logs": [{"path": $s, "to": "you"}], "history": [{"path": $q, "to": "queue", "kind": "queue"}]}' "$O/fleet.json" > "$O/f" && mv "$O/f" "$O/fleet.json"
 build; T=$O/fleet/talk.json; t() { jq -e "$1" "$T" >/dev/null; }
@@ -468,6 +469,7 @@ expect "talk: a standing order, from the supervisor, once for the loops sharing 
 expect "talk: an Orders change in the window, by its writer; an older one left out" "t '[.rows[] | select(.kind == \"change\")] | length == 1 and .[0].from == \"strategy\" and .[0].at == \"$d1\"'"
 expect "talk: the latest report's escalations go up, its Orders requests to the supervisor" "t '[.rows[] | select(.from == \"shop\")] | (map(select(.kind == \"escalation\" and .text == \"Price needs the founder\" and .to != null)) | length == 1) and (map(select(.kind == \"request\" and .to == \"boss\")) | length == 1) and (map(select(.kind == \"report\" and .to == \"boss\")) | length == 1)'"
 expect "talk: a logged message keeps its sender, a job label shown as its loop; junk, old and list subjects are left out" "t '[.rows[] | select(.kind == \"message\")] | length == 2 and any(.[]; .from == \"shop\" and .to == \"you\" and .loop == \"shop\") and any(.[]; .from == \"shop2\" and .text == \"Cap hit\")'"
+expect "talk: your note on a loop is a note, on that loop, to whoever holds it" "t '[.rows[] | select(.kind == \"note\")] | length == 1 and .[0].from == \"you\" and .[0].to == \"boss\" and .[0].loop == \"shop\" and .[0].text == \"More replies, fewer posts\"'"
 expect "talk: a file's commits are news, from no one it can name" "t '[.rows[] | select(.kind == \"queue\")] | length == 1 and .[0].text == \"queue: price line\" and .[0].from == null'"
 expect "talk: newest first, standing orders last, every cell a scalar; a loop's lines in its project, the rest General" "t '(.rows | map(.at // \"\") | . == (sort | reverse)) and .rows[-1].at == null and all(.rows[][]; type != \"array\" and type != \"object\") and all(.rows[]; .scope == (if .kind == \"queue\" then \"General\" else \"P\" end))' && t '.meta[] | select(.label == \"Window\") | .value == \"14 days\"'"
 expect "talk: the page carries it" "grep -q 'Raise the cap to 5' $O/fleet/dashboard.html"
@@ -651,6 +653,20 @@ git -C "$R" commit -qam services && git -C "$R" push -q 2>/dev/null
 loopact '[["blog", "Diary", "scribe", "writer 5"]]'
 expect "the last Registry row renames with tables below it, and break-glass follows its new handle" \
   "rapply && jq -e '.y0.status == \"applied\"' $R/res.json >/dev/null && grep -q '^| blog | P | cloud | routine:blog | daily |  |  | boss | boss |  | scribe | writer 5 | Diary |\$' $R/REGISTRY.md && grep -q '^| scribe | production down |\$' $R/REGISTRY.md && FLEET_CONFIG=$R.json python3 fleet/fleet.py --check >/dev/null"
+
+# --apply, notes: yours on a loop, left in its supervisor's inbox by a wake that never starts it. A stub wake
+printf '#!/bin/sh\n[ "$1" = down ] && exit 1\nprintf "%%s|%%s|%%s|%%s|%%s|%%s\\n" "$WAKE_FROM" "$WAKE_ABOUT" "$WAKE_START" "$1" "$2" "$3" >> %s/woke\n' "$R" > "$R/wake"; chmod +x "$R/wake"
+jq --arg w "$R/wake" '.notes = {"to": "boss", "wake": $w}' "$R.json" > "$R.n" && mv "$R.n" "$R.json"
+python3 -c 'import json; print(json.dumps([{"id": f"n{i}", "key": k, "action": "note", "at": f"2026-11-29T09:{i:02d}:00+01:00", "text": t} for i, (k, t) in enumerate(
+  [("blog", "  More replies, **fewer** posts.\nKeep the tone."), ("ghost", "hi"), ("blog", "   "), ("blog", "x" * 2001)])] + [{"id": "n9", "key": "blog", "action": "note", "at": "2026-11-29T09:09:00+01:00", "text": "hi", "to": "x"}]))' > "$R/acts.json"
+head=$(git -C "$R" rev-parse HEAD)
+expect "--apply leaves a note on a registry loop with its supervisor, from you, about the loop, never starting it; a stranger is stale, a blank, long or odd row invalid" \
+  "rapply && jq -e 'with_entries(.value |= .status) == {n0: \"applied\", n1: \"stale\", n2: \"invalid\", n3: \"invalid\", n9: \"invalid\"} and .n0.key == \"blog\" and .n0.action == \"note\"' $R/res.json >/dev/null && [ \"\$(cat $R/woke)\" = \"\$(printf 'you|blog|0|boss|More replies, fewer posts. Keep the tone.|More replies, **fewer** posts.\\nKeep the tone.')\" ]"
+expect "a note changes no file and commits nothing" "[ \"\$(git -C $R rev-parse HEAD)\" = $head ] && [ -z \"\$(git -C $R status --porcelain -uno)\" ]"
+jq '.notes.to = "down"' "$R.json" > "$R.n" && mv "$R.n" "$R.json"; python3 -c 'import json; print(json.dumps([{"id": "n0", "key": "blog", "action": "note", "at": "2026-11-29T09:00:00+01:00", "text": "hi"}]))' > "$R/acts.json"
+expect "a note wake refuses has no result, so it waits for the next run" "rapply && jq -e '. == {}' $R/res.json >/dev/null && grep -q 'not left' $R/err"
+jq 'del(.notes)' "$R.json" > "$R.n" && mv "$R.n" "$R.json"
+expect "with no notes set up, a note is invalid" "rapply && jq -e '.n0.status == \"invalid\"' $R/res.json >/dev/null"
 
 # Parent: one cell sets Read by, Supervisor and Escalates to. Made-up loops
 cat > "$H/parent.py" <<'PY'
