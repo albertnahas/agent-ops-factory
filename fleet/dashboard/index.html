@@ -382,7 +382,7 @@ textarea.fx-input { resize: vertical; }
 .fx-box[data-kind="cost"] { --fx-accent: var(--fx-c0, var(--color-fg)); }
 .fx-box[data-kind="flags"] { --fx-accent: var(--color-warn); }
 .fx-box[data-kind="flags"][data-tone="ok"] { --fx-accent: var(--color-ok); }
-.fx-box p { margin: 0; }
+.fx-box[data-kind="cost"] p, .fx-box[data-kind="flags"] p { margin: 0; }
 .fx-cbig { display: flex; align-items: baseline; gap: 6px; }
 .fx-cbig b { font-size: 32px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .fx-cbig span, .fx-cvs, .fx-cnote { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
