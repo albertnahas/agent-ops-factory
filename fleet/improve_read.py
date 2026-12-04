@@ -7,7 +7,7 @@ each such loop's last 7 `1%:` lines (ideas for what to change, never evidence th
 import json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, GH, ahead, checks, clock, frictions, goal, jsonl, kpi, memo_checkouts, name, num, opted_in, tables, when
+from fleet import C, GH, ahead, checks, clock, qualities, frictions, goal, jsonl, kpi, memo_checkouts, name, num, opted_in, tables, when
 
 FLOOR, AFTER = 1 / 3, 6  # the improver's own Floor: a hit rate of 1 in 3, once 6 changes are read
 BEFORE = 7  # the checks and Goods before a change that it is read against
@@ -45,10 +45,11 @@ def readable(c):
     return bool(name(c.get("pr")) and name(c.get("loop")) and name(c.get("targets")) and c.get("better") in ("higher", "lower")
                 and type(c.get("runs")) is int and 1 <= c["runs"] <= 3)
 
-def outcome(c, pr, rs):
+def outcome(c, pr, rs, qs=()):
     """The outcome line for a change whose PR closed, or merged with `runs` checks after it: kept when no failed check
-    after it names its target, checks passed at least as often as over the BEFORE checks before its date, and no Good
-    after it is worse than the worst of the BEFORE Goods before. None while it can't be read yet."""
+    after it names its target and no Quality line in its window counts its target as a failed criterion, checks passed at
+    least as often as over the BEFORE checks before its date, and neither a Good nor a Quality after it is worse than the
+    worst of the BEFORE before. None while it can't be read yet."""
     if pr["state"] == "CLOSED": return {"id": c["id"], "outcome": "closed", "moved": False, "result": "closed without merging"}
     if pr["state"] != "MERGED": return None
     runs, merged_at, opened, target = c["runs"], when(pr["mergedAt"]), when(str(c.get("date"))), str(c["targets"])
@@ -59,19 +60,36 @@ def outcome(c, pr, rs):
     worst = lambda w: (min if c["better"] == "higher" else max)(v for _, v in w) if w else None
     now, was = rate(after), rate(before)
     seen = sum(r["check"] != "pass" and target.lower() in str(r.get("detail") or "").lower() for r in after)
+    end = next((r["at"] for r in rs if r["at"] > after[-1]["at"]), None)  # a run's Quality lands just after its check line
+    q_after = [q for q in qs if after[0]["at"] <= q["at"] and (end is None or q["at"] < end)]  # from the first run after the merge
+    seen += sum(target.lower() in [f.lower() for f in q.get("failed") or []] for q in q_after)
+    q_was = min((q["quality"] for q in [q for q in qs if opened and q["at"] < opened][-BEFORE:]), default=None)
+    q_now = min((q["quality"] for q in q_after), default=None)
+    q_worse = None not in (q_was, q_now) and q_now < q_was
     _, good = goods(rs)
     baseline, low = worst([g for g in good if opened and g[0] < opened][-BEFORE:]), worst([g for g in good if merged_at < g[0] <= after[-1]["at"]])
     worse = None not in (baseline, low) and ahead(baseline, low, c["better"])
-    kept = not seen and (was is None or now >= was) and not worse
+    kept = not seen and (was is None or now >= was) and not worse and not q_worse
     span = f"{runs} run" + "s" * (runs > 1)
     said = [f"the failure '{target}' " + (f"came back in {seen} of {span}" if seen else f"is gone over {span}"),
             f"checks passed {now:.0%} vs " + ("no checks before" if was is None else f"{was:.0%} before")]
     if None not in (baseline, low): said.append(f"Good fell to {low:.4g}, worse than {baseline:.4g}" if worse else f"Good no worse than {baseline:.4g}")
+    if None not in (q_was, q_now): said.append(f"Quality fell to {q_now:.4g}, worse than {q_was:.4g}" if q_worse else f"Quality no worse than {q_was:.4g}")
     return {"id": c["id"], "outcome": "kept" if kept else "reverted", "moved": kept, "pass_rate_before": was, "pass_rate_after": now,
-            "baseline": baseline, "after": low, "result": "; ".join(said)}
+            "baseline": baseline, "after": low, "quality_before": q_was, "quality_after": q_now, "result": "; ".join(said)}
+
+def quality(qs):
+    """A loop's Quality as the improver reads it: the latest score against its bar, and how often each counted criterion
+    failed over its last BEFORE scored runs, most often first. A criterion that keeps failing is a failure to target, as a
+    check's detail is: its id goes in `targets`."""
+    last, fails = qs[-1], {}
+    for q in qs[-BEFORE:]:
+        for f in q.get("failed") or []: fails[f] = fails.get(f, 0) + 1
+    return {"quality": last["quality"], "bar": last.get("bar"), "as_of": last["at"].date().isoformat(), "rubric": last.get("rubric"),
+            "runs": len(qs[-BEFORE:]), "fails": dict(sorted(fails.items(), key=lambda kv: -kv[1]))}
 
 def read():
-    today, (first, merged), by = clock().date().isoformat(), history(), checks()
+    today, (first, merged), by, qs = clock().date().isoformat(), history(), checks(), qualities()
     done = {(r.get("date"), r.get("loop")) for r in jsonl(C["kpi"])}
     on, rubs = [r for r in tables()[0] if opted_in(r)], frictions()
     roots, loops = memo_checkouts(), [r for r in on if (today, r["Loop"]) not in done]
@@ -80,7 +98,7 @@ def read():
     outcomes, unreachable, unreadable = [], [], [c["id"] for c in unread if not readable(c)]
     for c in (c for c in unread if readable(c)):
         pr = state(c)
-        o = pr and outcome(c, pr, by.get(str(c["loop"]), []))
+        o = pr and outcome(c, pr, by.get(str(c["loop"]), []), qs.get(str(c["loop"]), []))
         if not pr: unreachable.append(c["id"])
         elif o: outcomes.append(o)
     for f, new in ((C["kpi"], kpis), (C["improvements"], outcomes)):
@@ -94,6 +112,7 @@ def read():
             "open": [{k: c.get(k) for k in ("id", "loop", "change", "targets", "read_date")} for c in unread
                      if c["id"] not in unreadable and c["id"] not in {o["id"] for o in outcomes}],
             "unreadable": unreadable, "unreachable": unreachable, "frictions": {r["Loop"]: rubs.get(r["Loop"], []) for r in on},
+            "quality": {r["Loop"]: quality(qs.get(r["Loop"], [])) for r in on if qs.get(r["Loop"])},
             "hit_rate": {"hits": hits, "read": n, "stopped": n >= AFTER and hits / n < FLOOR},
             "not_running": [r["Loop"] for r in on if status.get(r["Loop"]) in ("silent", "paused")]}
 

@@ -25,6 +25,7 @@ def load_config():
             "jobs": cfg.get("jobs") and Path(cfg["jobs"]).expanduser(),
             "kit": Path(cfg.get("kit", os.environ.get("AGENT_OPS_KIT", Path.home() / ".agent-ops/kit"))).expanduser(),
             "improvements": path("improvements", "improvements.jsonl"), "kpi": path("kpi", "kpi.jsonl"), "goods": path("goods", "goods.jsonl"),
+            "quality": path("quality", "quality.jsonl"),
             "reruns": path("reruns", "reruns.json"),
             "achievements": path("achievements", "achievements.jsonl"),
             "signal": path("signal", "signal.jsonl"), "reverts": path("reverts", "reverts.jsonl"),
@@ -650,6 +651,17 @@ def checks():
     for rs in by.values(): rs.sort(key=lambda r: r["at"])
     return by
 
+def qualities():
+    """Each loop's Quality lines up to now, oldest first, with `at` parsed: what agent-ops-kit's bin/score logs after a run,
+    the share of the run's artifacts its rubric's counted criteria all pass, against the rubric's bar, with the criteria that
+    failed (`failed` counts; `advisory` is a judge not yet calibrated, logged and never counted)."""
+    by, now = {}, clock()
+    for r in jsonl(C["quality"]):
+        at = when(r.get("date"))
+        if name(r.get("loop")) and num(r.get("quality")) and at and at <= now: by.setdefault(str(r["loop"]), []).append({**r, "at": at})
+    for rs in by.values(): rs.sort(key=lambda r: r["at"])
+    return by
+
 GOOD = re.compile(r"good: (-?[0-9]+(?:\.[0-9]+)?) (higher|lower|total)(?: (-?[0-9]+(?:\.[0-9]+)?))?")
 def good(loop, ok, out, now):
     """A check the builder runs counts its Good as ops-check does: the last `good: <value> <higher|lower|total> [<bar>]`
@@ -1041,6 +1053,12 @@ def build():
         if r["loop"] in ours:
             k = kpi(r["loop"], by.get(r["loop"], []), changes, today, r["improver"], r["floor"], r["target"])
             r.update({col: k.get(key) for key, col in KPI.items()})
+    qs = qualities()
+    for r in rows:  # its latest Quality, when a rubric grades its output
+        q = (qs.get(r["loop"]) or [None])[-1]
+        r.update(quality=q and q["quality"], quality_bar=q and q.get("bar"), quality_failed=q and ", ".join(q.get("failed") or []) or None,
+                 quality_advisory=q and ", ".join(q.get("advisory") or []) or None, quality_as_of=q and q["at"].date().isoformat(),
+                 quality_rubric=q and q.get("rubric"))
     rubs = frictions(1)
     for r in rows:  # its latest 1% line, the run's own word on what slowed it down
         f = rubs.get(r["loop"], [None])[0]
@@ -1050,7 +1068,8 @@ def build():
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
             "next_due", "next_runs", "took", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "name", "avatar", "look",
-            "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at", *KPI.values()]
+            "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at",
+            "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
     won = {}  # the Targets each loop met, from the ledger fleet/ratchet.py --record appends to: a line each, newest first, as
     for a in map(json.loads, filter(str.strip, lines(C["achievements"]))):  # `checkpoint | target | Good`, since cells are scalars
