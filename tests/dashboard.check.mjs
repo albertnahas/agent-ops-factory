@@ -172,7 +172,10 @@ const [everyBad, everyCount] = await every();
 /* Feeds: each dated line once, no unknown sender; a name opens the loop's drawer with its Orders now and Conversation */
 await page.click('#tab-feeds'); await frames();
 const talk = await page.evaluate(() => ({rows: document.querySelectorAll('#feeds .fx-post').length, names: document.querySelectorAll('#feeds .fx-name').length,
-  unknown: /unknown/.test(document.querySelector('#feeds').textContent)}));
+  unknown: /unknown/.test(document.querySelector('#feeds').textContent),
+  links: {prs: [...document.querySelectorAll('#feeds .fx-pr')].map((a) => [a.dataset.state, a.textContent, a.href, a.title].join(' ')),
+    sources: [...document.querySelectorAll('#feeds .fx-post .fx-ext')].map((a) => a.title)}}));
+if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/feeds.png'});
 /* Feeds filters: a chip per kind of post with its count; off hides those posts, the choice survives a reload, all off says so */
 const chips = () => page.evaluate(() => ({chips: [...document.querySelectorAll('#feeds [data-feed]')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')),
   rows: document.querySelectorAll('#feeds .fx-post').length, kinds: [...document.querySelectorAll('#feeds .fx-post .k')].map((k) => k.textContent.replace(/^ · /, '')),

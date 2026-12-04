@@ -471,6 +471,12 @@ expect "talk: a logged message keeps its sender, a job label shown as its loop; 
 expect "talk: a file's commits are news, from no one it can name" "t '[.rows[] | select(.kind == \"queue\")] | length == 1 and .[0].text == \"queue: price line\" and .[0].from == null'"
 expect "talk: newest first, standing orders last, every cell a scalar; a loop's lines in its project, the rest General" "t '(.rows | map(.at // \"\") | . == (sort | reverse)) and .rows[-1].at == null and all(.rows[][]; type != \"array\" and type != \"object\") and all(.rows[]; .scope == (if .kind == \"queue\" then \"General\" else \"P\" end))' && t '.meta[] | select(.label == \"Window\") | .value == \"14 days\"'"
 expect "talk: the page carries it" "grep -q 'Raise the cap to 5' $O/fleet/dashboard.html"
+# PRs a line names: its bare #N read against the GitHub repo its link is in, one query per repo; an issue or a ref in another repo left out
+echo cap >> "$O/q/QUEUE.md" && git -C "$O/q" -c user.name=t -c user.email=t@t commit -qam "queue: cap (#7), see #8 and kit#9"
+jq '.talk.history[0].link = "https://github.com/o/q/blob/main/QUEUE.md"' "$O/fleet.json" > "$O/f" && mv "$O/f" "$O/fleet.json"
+printf '#!/bin/sh\necho "$*" >> "%s/gh.calls"\necho %s\nexit 1\n' "$O" \''{"data":{"repository":{"n7":{"state":"MERGED","isDraft":false},"n8":{}}},"errors":[]}'\' > "$AGENT_OPS_DIR/bin/gh" && chmod +x "$AGENT_OPS_DIR/bin/gh"
+build; rm "$AGENT_OPS_DIR/bin/gh"
+expect "talk: a line's PRs carry their state, an issue and another repo's ref left out, one gh call per repo" "t '[.rows[] | select(.kind == \"queue\" and (.text | test(\"cap\")))][0].prs == \"o/q#7:merged\"' && t '[.rows[] | select(.prs != null)] | length == 1' && [ \$(wc -l < $O/gh.calls) -eq 1 ] && grep -q 'owner: \"o\", name: \"q\"' $O/gh.calls"
 
 # Schedules: the next two fires after 10:00 on Sunday 22 Nov 2026 (or the day given), as crontab reads them.
 fires() { python3 -c "import sys, datetime as dt; sys.path.insert(0, 'fleet'); from fleet import cron_spec, fires, nth
