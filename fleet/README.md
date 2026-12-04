@@ -14,7 +14,7 @@ It works with nothing set up. With no registry it lists every job it finds with 
 |---|---|---|
 | `REGISTRY.md` | the loops, their project, schedule, charter, check and who checks their output; the services | no: without it every job shows its own health; with it, a job with no row shows as Unregistered |
 | launchd (`~/Library/LaunchAgents`) and your crontab | what is actually scheduled, last exit, next run; for cron, the time the file a line writes its output to last changed (cron keeps no exit codes) | found on its own |
-| `runs.jsonl` | last run, pass rate, cost, the last 10 outcomes | once loops run through `claude-run` and `ops-check` |
+| `runs.jsonl` | last run, pass rate, cost (and its split by Claude model, from the `models` claude-run logs), the last 10 outcomes | once loops run through `claude-run` and `ops-check` |
 | `checks/<loop>.py` | an outcome for loops that write no ledger line, like cloud routines, and their Good when the check prints a `good:` line | per loop |
 | `goods.jsonl` | written by the builder: one line a day for each check it runs that prints a `good:` line, so those loops are measured too | written on its own |
 | `fleet/cloud.json` | Claude Code cloud routines and desktop-app tasks: schedule, next and last run | only with the claude.ai sync (`SYNC.md`) |

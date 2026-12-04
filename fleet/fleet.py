@@ -496,7 +496,7 @@ def ledger(now):
         if loop and date and date <= now:  # a replay at a past time sees only what had happened by then
             runs.append({**r, "loop": loop, "date": date.isoformat(), "cost": money(r.get("cost")),
                          "detail": "" if r.get("detail") is None else str(r["detail"])})
-    if not runs: return {}, None
+    if not runs: return {}, None, {}
     runs.sort(key=lambda r: r["date"])
     by = {}
     for r in runs: by.setdefault(r["loop"], []).append(r)
@@ -525,10 +525,45 @@ def ledger(now):
             "passes": passes, "total": total, "chronic": last7.count("fail") >= 3,
             "fails7": f"{last7.count('fail')} of last {len(last7)}",
             "cost": round(sum(r["cost"] for r in win_claude), 2),
+            "spike": spike(claude),
             "has_checks": bool(checks), "history": history,
             "gap": statistics.median([b - a for a, b in zip(at, at[1:])] or [dt.timedelta()]),
         }
-    return out, first
+    return out, first, by
+
+def spike(claude):
+    """(last run's cost, its usual) when the last run cost over 3x the median of the runs before it that cost anything, at
+    least 5 of them: the heartbeat's cost alert, its median included."""
+    prior = sorted(r["cost"] for r in claude[:-1] if r["cost"])
+    usual = prior[len(prior) // 2] if len(prior) >= 5 else None
+    return (claude[-1]["cost"], usual) if usual is not None and claude[-1]["cost"] > 3 * usual else None
+
+def spend(by, now, place):
+    """Every Claude run of the last WINDOW days, summed into rows by loop, day, model and week, so the page can add them up
+    any way and get COSTS.md's numbers: the heartbeat's rules, Claude runs only (no check lines), the heartbeat's own loop
+    left out, and weeks as rolling 7 days back from now. A failed run's cost is also counted as wasted. claude-run logs each
+    model's share of a run (`models`); a run without one, as every run logged before it, is model unknown. A run counts once,
+    on the model that cost most in it. place: a loop's (project, scope)."""
+    week, fortnight, since = (now - dt.timedelta(days=d) for d in (7, 14, WINDOW))
+    sums = {}
+    for loop, rs in by.items():
+        if loop == "heartbeat": continue
+        project, scope = place(loop)
+        for r in rs:
+            at = dt.datetime.fromisoformat(r["date"])
+            if "check" in r or at < since: continue
+            period = "this week" if at >= week else "last week" if at >= fortnight else "earlier"
+            ms = r.get("models") if isinstance(r.get("models"), dict) else {}
+            shares = {str(m): v for m, c in ms.items() for v in [finite(c)] if v and v > 0}
+            total = sum(shares.values())
+            shares = {m: v * r["cost"] / total for m, v in shares.items()} if total else {"unknown": r["cost"]}
+            top, bad = max(shares, key=shares.get), failed(r)
+            for m, c in shares.items():
+                row = sums.setdefault((loop, at.date(), period, m), {"loop": loop, "project": project, "scope": scope, "day": at.date().isoformat(),
+                                                                     "period": period, "model": m, "runs": 0, "failed": 0, "cost": 0, "wasted": 0})
+                row["cost"] += c; row["wasted"] += c * bad
+                if m == top: row["runs"] += 1; row["failed"] += bad
+    return [{**r, "cost": round(r["cost"], 4), "wasted": round(r["wasted"], 4)} for r in sums.values()]
 
 # an improvements.jsonl change, as fleet/README.md "Improver history" defines it: the line the improver opens it with, the
 # line improve_read.py reads it with, and the improver's revert line
@@ -844,7 +879,7 @@ def build():
     now = clock()
     registry, services, glass, bad = tables()
     jobs = fixture_jobs(C["jobs"]) if C["jobs"] else {**launchd_jobs(), **cron_jobs()}
-    led, first = ledger(now)
+    led, first, by_loop = ledger(now)
     snap_at, routines, tasks = snapshot()
     snap_age_h = (now - snap_at).total_seconds() / 3600 if snap_at else None
     health = not registry and not services  # no registry: show every job's own health, nothing a registry would add
@@ -907,6 +942,7 @@ def build():
             row.update(last_run=l["last"][:16], result="pass" if l["last_ok"] else "fail", detail=l["detail"], took=l["secs"],
                        pass_rate=round(l["passes"] / l["total"], 3) if l["total"] else None,
                        checks=f"{l['passes']} of {l['total']}", cost=l["cost"], history=l["history"])
+            if l["spike"]: row.update(spike_cost=l["spike"][0], usual_cost=l["spike"][1])
             if l["chronic"]: row["detail"] = f"{l['fails7']} checks failed. " + row["detail"]
         elif check:  # loops that don't log (cloud routines): the builder runs their plain check
             c = subprocess.run([sys.executable, str(check)], capture_output=True, text=True, errors="replace")
@@ -998,7 +1034,7 @@ def build():
     said = talk(rows, now)
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
-            "next_due", "next_runs", "took", "pass_rate", "checks", "cost", "history", "read_by", "supervisor", "supervisor_issue",
+            "next_due", "next_runs", "took", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
@@ -1026,7 +1062,10 @@ def build():
     heard = (said, meta[:1] + [{"label": "Window", "value": f"{C['talk'].get('days', 14)} days"}])
     write("talk", *heard)
     write("weight", heavy, meta[:1])
-    html(rows, items, meta, "Loop health" if health else "Loop fleet", changes, (asked, meta[:1] + prompts), heard)
+    placed = {r["loop"]: (r["project"], r["scope"]) for r in rows}
+    spent = spend(by_loop, now, lambda loop: placed.get(loop, ("One-off" if loop == "adhoc" else "Unregistered", "General")))
+    write("costs", spent, meta[:1])
+    html(rows, items, meta, "Loop health" if health else "Loop fleet", changes, (asked, meta[:1] + prompts), heard, spent)
     return rows
 
 # --- what loops say to each other
@@ -1410,13 +1449,14 @@ def write(name, rows, meta):
     C["out"].mkdir(parents=True, exist_ok=True)
     (C["out"] / f"{name}.json").write_text(json.dumps({"rows": rows, "meta": meta}, indent=1, ensure_ascii=False) + "\n")
 
-def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()), store=None):
+def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()), spent=(), store=None):
     """The same page the claude.ai dashboard runs, with a local stand-in for its runtime and the data inlined. `store`, a
     test's saved rows ({actions: {id: row}, applied: {id: row}}), turns on the stand-in's db; see dashboard/local.js."""
     data = json.dumps({"loops": {"rows": rows, "meta": meta}, "waiting": {"rows": items, "meta": meta[:1]},
                        "changes": {"rows": list(changes), "meta": meta[:1]},
                        "questions": {"rows": list(questions[0]), "meta": list(questions[1])},
                        "talk": {"rows": list(heard[0]), "meta": list(heard[1])},
+                       "costs": {"rows": list(spent), "meta": meta[:1]},
                        "look": json.loads((ROOT / "dashboard/look.json").read_text()),
                        "params": json.loads((ROOT / "dashboard/params.json").read_text()), **({"store": store} if store else {})}, ensure_ascii=False).replace("<", "\\u003c")  # no </script> or <!-- can end the script
     page = (ROOT / "dashboard/index.html").read_text()
