@@ -115,6 +115,12 @@ A check asks whether a loop did its job; signal asks whether that mattered. `pyt
 
 `$AGENT_OPS_DIR/fleet.json` (default `~/.agent-ops/fleet.json`; `FLEET_CONFIG` overrides the path). Every key is optional; `fleet.example.json` shows them all. Paths default to the same folder: `REGISTRY.md`, `runs.jsonl`, `checks/`, and `fleet/` for the output. `tasks` is where desktop-app scheduled tasks keep their prompts (default `~/.claude/scheduled-tasks`).
 
+## Cost
+
+Each build also writes `costs.json`, no model: every Claude run of the last 30 days, summed into a row per loop, day, model and week (`this week`, `last week` or `earlier`), with its runs, failed runs, cost and the cost of the failed ones (`wasted`). The heartbeat's rules decide every number, so the page agrees with its `COSTS.md`: Claude runs only, the heartbeat's own lines left out, and a week is the 7 days back from the build. claude-run logs each model's share of a run (`models`), which splits its cost; a run logged before it did is Model unknown. A run counts once, on the model that cost most in it. A loop whose last run cost over 3 times the median of the runs before it (at least 5 of them, the heartbeat's alert) carries `spike_cost` and `usual_cost` in `loops.json`.
+
+On the page, the status line shows this week's cost; a tap opens the Cost window: this week against last week and the 30 days, a bar a day for 30 days with this week in colour, what's worth a look (a run over 3 times its usual, money spent on failed runs), then the spend by loop, by project and by Claude model over the last 7 or 30 days, dearest first with each one's share. A loop in the list opens its drawer. It follows the project picked at the top. Cost is Claude's API-equivalent estimate: paid APIs a loop calls aren't in it, and loops that don't run through claude-run (cloud routines, desktop tasks) aren't metered.
+
 ## Weight
 
 Each build also writes `weight.json`, no model: every loop's charter (KB, with the loops that read it), every report folder (dated files) and every memory index that `memory` in `fleet.json` globs (lines, and KB against `index_kb`), each with its budget and `over`, the files over budget first. Budgets are `budgets` in `fleet.json`; [consolidate/CONSOLIDATE.md](../consolidate/CONSOLIDATE.md) has the defaults and what to do with a file that's over. The page doesn't show it yet.

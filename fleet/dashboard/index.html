@@ -378,6 +378,31 @@ textarea.fx-input { resize: vertical; }
 .fx-legend i.sup { border-top: 2px dashed var(--fx-c4, var(--color-fg)); }
 .fx-legend i.esc { border-top: 3px solid var(--color-warn); }
 .fx-legend i.glass { border-top: 3px solid var(--color-bad); }
+/* the cost window: the week's total, a bar a day for 30 days (this week in colour), then who spent it, each with its share */
+.fx-box[data-kind="cost"] { --fx-accent: var(--fx-c0, var(--color-fg)); }
+.fx-box[data-kind="flags"] { --fx-accent: var(--color-warn); }
+.fx-box[data-kind="flags"][data-tone="ok"] { --fx-accent: var(--color-ok); }
+.fx-box p { margin: 0; }
+.fx-cbig { display: flex; align-items: baseline; gap: 6px; }
+.fx-cbig b { font-size: 32px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fx-cbig span, .fx-cvs, .fx-cnote { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.fx-trend { margin: 6px 0 0; display: grid; gap: 4px; }
+.fx-bars { display: flex; align-items: flex-end; gap: 2px; height: 72px; border-bottom: 1px solid var(--color-border-line); }
+.fx-bars i { flex: 1; min-width: 0; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--color-fg) 22%, transparent); }
+.fx-bars i.now { background: var(--fx-c0, var(--color-fg)); }
+.fx-axis { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.fx-cseg { display: flex; gap: 6px; }
+.fx-cl { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.fx-cl .c { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; }
+.fx-cl button.c { cursor: pointer; transition: opacity 120ms; }
+.fx-cl button.c:hover { opacity: .8; }
+.fx-cl button.c:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 4px; }
+.fx-cl .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--cds-font-weight-medium); }
+.fx-cl .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+.fx-cl .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--color-fg) 8%, transparent); overflow: hidden; }
+.fx-cl .bar i { display: block; height: 100%; border-radius: 3px; background: var(--fx-c0, var(--color-fg)); }
+.fx-cl small { grid-column: 1 / -1; color: var(--color-fg-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.fx-cl .fx-foot { border-top: 0; border-radius: 6px; }
 @media (prefers-reduced-motion: no-preference) {
   .fx-fedges path.flow { display: inline; animation: fx-flow 2.4s linear infinite; }
   .fx-factory.trace .fx-fedges path.flow:not(.on) { display: none; }
@@ -411,7 +436,7 @@ textarea.fx-input { resize: vertical; }
     <p class="fx-muted" id="foot"><span data-draw="refresh">—</span>.<span id="foot-window"> Pass rate and cost cover <span data-draw="window">—</span>.</span><span id="foot-registry"> Registry: <code data-draw="registry">—</code>.</span></p>
   </div>
 
-  <div class="fx-status" data-draw="status" data-source="counts loops waiting"></div>
+  <div class="fx-status" data-draw="status" data-source="counts loops waiting costs"></div>
 
   <div class="fx-tabs" role="tablist" aria-label="Views" id="tabs">
     <button type="button" class="fx-tab" role="tab" id="tab-factory" data-pane="factory" aria-selected="true">Factory</button>
@@ -449,7 +474,7 @@ textarea.fx-input { resize: vertical; }
     <p class="fx-muted fx-center" data-draw="factory-count" data-source="loops">—</p>
     <div class="fx-card fx-plain" id="loop-groups" data-draw="loop-list" data-source="loops changes talk" hidden></div>
     <div class="fx-card fx-plain fx-disc">
-      <details id="health-sec"><summary><span>Fleet health</span><small data-draw="health-sum" data-source="loops changes"></small></summary>
+      <details id="health-sec"><summary><span>Fleet health</span><small data-draw="health-sum" data-source="loops changes costs"></small></summary>
         <div id="evals" data-draw="evals" data-source="loops changes talk"></div>
         <div id="improver"><h3 class="fx-group"><span>Improver</span><span data-draw="improver-rate" data-source="changes loops">—</span></h3><ul class="fx-list" data-draw="improver-list" data-source="changes loops"></ul></div>
       </details>
@@ -464,7 +489,7 @@ textarea.fx-input { resize: vertical; }
   </section>
 
   <div class="fx-tip" role="tooltip" hidden></div>
-  <div data-draw="sheet" data-source="loops talk changes waiting questions actions applied"></div>
+  <div data-draw="sheet" data-source="loops talk changes waiting questions actions applied costs"></div>
 </div>
 
 <script>
@@ -520,10 +545,16 @@ dash.calc('counts', {
 });
 dash.calc('cost', {
   title: 'Claude cost, 30 days',
-  description: 'Sum of the API-equivalent cost estimate from runs.jsonl of every loop in the project picked at the top, over the window in the footer.',
-  inputs: ['loops'],
-  fn: (loops) => Math.round(scoped(loops, dash.params()).reduce((s, r) => s + (Number(r.cost) || 0), 0)),
+  description: 'Sum of the API-equivalent cost estimate from runs.jsonl, the costs dataset, for the project picked at the top: every run logged in the last 30 days, the same numbers as COSTS.md.',
+  inputs: ['costs'],
+  fn: (costs) => Math.round(total(scoped(costs, dash.params()))),
 });
+/* cost, from fleet.py's costs dataset: a row per loop, day, model and week of the last 30 days, Claude runs only, summed by
+   the heartbeat's rules, so every number here is COSTS.md's. "This week" is the 7 days back from the build */
+const total = (rows, key = 'cost') => rows.reduce((s, r) => s + (Number(r[key]) || 0), 0);
+const thisWeek = (r) => r.period === 'this week';
+const dollars = (n) => n >= 100 ? '$' + Math.round(n).toLocaleString('en') : money(n);
+const modelName = (m) => m === 'unknown' ? 'Model unknown' : String(m).replace(/^claude-([a-z]+)-(\d+)-(\d+)(?:-\d{8})?$/, (_, n, a, b) => n[0].toUpperCase() + n.slice(1) + ' ' + a + '.' + b);
 
 /* helpers; icons are Lucide paths */
 const ICONS = {
@@ -1123,6 +1154,7 @@ const loopHealth = (r) => {
   box.append(fact('clock', whenText(r)));
   const cost = r.cost != null ? money(r.cost) + ' in the last 30 days' : ledger() && /cloud|db|app/.test(r.runtime || '') ? 'Cost not metered: it runs outside this machine' : null;
   if (cost) box.append(fact('wallet', cost));
+  if (r.spike_cost != null) box.append(fact('alert', 'Its last run cost ' + money(r.spike_cost) + ', over 3 times its usual ' + money(r.usual_cost)));
   return box;
 };
 /* the goal: its Good against the Target its Orders set, with the Floor its charter sets as the danger line, and who has to
@@ -1361,9 +1393,15 @@ dash.draw('status', (box) => {
   const pill = (kids, label) => { const b = el('button', 'fx-pill'); b.type = 'button'; b.append(...kids); b.setAttribute('aria-label', label); b.onclick = () => openSheet({kind: 'needs'}, b); box.append(b); return b; };
   pill([dot(tone), el('span', '', head)], head + ', open Needs you').dataset.tone = tone;
   if (wait) pill([el('b', '', String(wait)), el('span', '', 'waiting' + (soon ? ' · ' + soon + ' due soon' : ''))], wait + ' waiting on you, open Needs you');
+  const c = dash.data('costs');
+  if (c.status === 'ok' && c.data.length) {
+    const week = dollars(total(scoped(c.data).filter(thisWeek))), b = el('button', 'fx-pill'); b.type = 'button';
+    b.append(icon('wallet', 14), el('b', '', week), el('span', '', 'this week')); b.setAttribute('aria-label', week + ' of Claude cost this week, open Cost');
+    b.onclick = () => openSheet({kind: 'costs'}, b); box.append(b);
+  }
 });
 dash.draw('health-sum', (e) => {
-  const c = dash.data('cost'), l = dash.data('loops');
+  const c = dash.data('costs').status === 'ok' ? dash.data('cost') : {status: 'loading'}, l = dash.data('loops');
   if (l.status !== 'ok') { e.textContent = ''; return; }
   const checks = scoped(l.data).map((r) => String(r.checks || '').match(/^(\d+) of (\d+)$/)).filter(Boolean), ran = checks.reduce((a, m) => a + +m[2], 0);
   e.textContent = [ledger() && c.status === 'ok' && '$' + c.data.toLocaleString('en') + ' in 30 days', ran && Math.round(100 * checks.reduce((a, m) => a + +m[1], 0) / ran) + '% of checks passed'].filter(Boolean).join(' · ');
@@ -1970,6 +2008,69 @@ dash.draw('feed', (box) => {
 });
 
 /* Needs you: what is failing or needs a look, then everything waiting on you by when it's due */
+/* the cost window: the week against the one before and the 30 days, a bar a day, what's worth a look (a run over 3 times
+   its usual, money spent on failed runs), then the spend by loop, project and model over 7 or 30 days */
+const costRanked = (title, groups, cap, key) => {
+  const s = section('cost', title), ul = el('ul', 'fx-cl'), all = total(groups), top = Math.max(...groups.map((g) => g.cost));
+  capped(ul, groups, cap, 'cost:' + key, (g) => {
+    const li = el('li'), c = el(g.open ? 'button' : 'div', 'c'), bar = el('span', 'bar'), fill = el('i');
+    fill.style.width = (100 * g.cost / top).toFixed(1) + '%'; bar.append(fill);
+    c.append(el('span', 'n', g.label), el('span', 'v', dollars(g.cost)), bar, el('small', '', [Math.round(100 * g.cost / all) + '%', g.sub].filter(Boolean).join(' · ')));
+    if (g.open) { c.type = 'button'; c.onclick = () => openSheet({kind: 'loop', id: g.open}, c); }
+    li.append(c); return li;
+  });
+  s.append(ul); return s;
+};
+const costsBody = (box) => {
+  const c = dash.data('costs'); if (c.status !== 'ok') return failed(box, 'cost', c.status);
+  const rows = scoped(c.data), built = metaOf('Built'), end = built ? new Date(built) : new Date();
+  const week = total(rows.filter(thisWeek)), last = total(rows.filter((r) => r.period === 'last week'));
+  const head = section('cost'), big = el('p', 'fx-cbig');
+  big.append(el('b', '', dollars(week)), el('span', '', 'this week'));
+  const change = last && Math.round(100 * (week - last) / last);
+  head.append(big, el('p', 'fx-cvs', dollars(last) + ' last week' + (last ? (change > 0 ? ', up ' + change + '%' : change < 0 ? ', down ' + -change + '%' : ', the same') : '') + ' · ' + dollars(total(rows)) + ' in the last 30 days'));
+  const days = [...Array(30)].map((_, i) => new Date(end.getFullYear(), end.getMonth(), end.getDate() - 29 + i).toLocaleDateString('en-CA'));
+  const byDay = groupBy(rows, (r) => r.day), spent = days.map((d) => total(byDay.get(d) || [])), most = Math.max(...spent);
+  const fig = el('figure', 'fx-trend'), bars = el('div', 'fx-bars'), axis = el('figcaption', 'fx-axis');
+  bars.setAttribute('role', 'img');
+  bars.setAttribute('aria-label', 'Cost a day for 30 days' + (most ? ', the most ' + dollars(most) + ' on ' + dayMonth(days[spent.indexOf(most)]) : ', none'));
+  days.forEach((d, i) => { const b = el('i', i >= 23 ? 'now' : ''); b.style.height = (most ? 100 * spent[i] / most : 0).toFixed(1) + '%'; b.title = dayMonth(d) + ': ' + dollars(spent[i]); bars.append(b); });
+  axis.append(el('span', '', dayMonth(days[0])), el('span', '', most ? 'Most in a day: ' + dollars(most) : 'Nothing spent'), el('span', '', 'Today'));
+  fig.append(bars, axis); head.append(fig); box.append(head);
+
+  const l = dash.data('loops'), spikes = l.status === 'ok' ? scoped(l.data).filter((r) => r.spike_cost != null) : [];
+  const lost = rows.filter((r) => thisWeek(r) && r.wasted > 0), wasted = total(lost, 'wasted'), runs = total(rows.filter(thisWeek), 'failed');
+  const flags = section('flags', 'Worth a look', spikes.length || wasted ? null : 'ok');
+  spikes.forEach((r) => flags.append(fact('zap', who(r.loop) || r.loop, ': its last run cost ' + money(r.spike_cost) + ', over 3 times its usual ' + money(r.usual_cost))));
+  if (wasted) {
+    const worst = [...groupBy(lost, (r) => r.loop)].map(([k, v]) => [k, total(v, 'wasted')]).sort((a, b) => b[1] - a[1])[0];
+    flags.append(fact('octagon', money(wasted) + ' went on ' + runs + (runs === 1 ? ' failed run' : ' failed runs') + ' this week, most in ', who(worst[0]) || worst[0], ' (' + money(worst[1]) + ')'));
+  }
+  if (!spikes.length && !wasted) flags.append(fact('check', 'No run cost over 3 times its usual, and no money went on failed runs this week.'));
+  box.append(flags);
+
+  const days7 = (FX.costDays || 7) === 7, pick = days7 ? rows.filter(thisWeek) : rows, seg = el('div', 'fx-cseg');
+  seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Period');
+  [[7, 'Last 7 days'], [30, 'Last 30 days']].forEach(([n, label]) => {
+    const b = el('button', 'fx-ltog', label); b.type = 'button'; b.setAttribute('aria-pressed', String((FX.costDays || 7) === n));
+    b.onclick = () => { FX.costDays = n; dash.draw('sheet'); }; seg.append(b);
+  });
+  box.append(seg);
+  if (!total(pick)) { box.append(el('p', 'fx-cnote', 'Nothing was spent in this period.')); }
+  else {
+    const groups = (key, label, sub) => [...groupBy(pick, key)].map(([k, v]) => ({key: k, label: label(k), cost: total(v), runs: total(v, 'runs'), failed: total(v, 'failed')}))
+      .filter((g) => g.cost >= 0.005).sort((a, b) => b.cost - a.cost).map((g) => ({...g, sub: sub(g)}));
+    const runsText = (g) => g.runs + (g.runs === 1 ? ' run' : ' runs') + (g.failed ? ', ' + g.failed + ' failed' : '');
+    box.append(costRanked('By loop', groups((r) => r.loop, shortName, runsText).map((g) => ({...g, open: anyRow(g.key) && g.key})), 8, 'loop'));
+    const projects = groups((r) => r.project || 'General', String, runsText);
+    if (projects.length > 1) box.append(costRanked('By project', projects, 8, 'project'));
+    const models = groups((r) => r.model, modelName, () => null); /* a run counts once, on its costliest model, so a run count here would mislead */
+    const byModel = costRanked('By Claude model', models, 8, 'model');
+    if (models.some((g) => g.key === 'unknown')) byModel.append(el('p', 'fx-cnote', 'Model unknown: runs logged before claude-run recorded which model each run used.'));
+    box.append(byModel);
+  }
+  box.append(el('p', 'fx-cnote', 'Cost is Claude\'s API-equivalent estimate, from the same run ledger as COSTS.md. Paid APIs a loop calls, like image or voice services, aren\'t in it, and cloud routines and app tasks aren\'t metered. "This week" is the last 7 days.'));
+};
 const needsBody = (box) => {
   const l = dash.data('loops'), w = dash.data('waiting');
   if (l.status === 'ok') {
@@ -2026,6 +2127,7 @@ const SHEETS = {
     return {title: fname(n), sub: n.kind === 'you' ? 'Every path that can reach you' : n.kind === 'nobody' ? 'Loops nobody reads' : n.service ? 'Service' : 'Not in the registry', fill: (box) => box.append(...nodeParas(g, id))};
   },
   needs: () => ({title: 'Needs you', sub: [countOf('attention') && countOf('attention') + ' to look at', waitingNow()?.length && waitingNow().length + ' waiting'].filter(Boolean).join(' · ') || 'Nothing right now', fill: needsBody}),
+  costs: () => ({title: 'Cost', sub: 'Claude, API-equivalent' + (dash.params().project ? ' · ' + dash.params().project : ''), fill: costsBody}),
   form: () => FX.form && {title: FX.form.form === 'edit' ? 'Change ' + shortName(FX.form.row.loop) : 'New loop', fill: formBody},
 };
 dash.draw('sheet', (box) => {

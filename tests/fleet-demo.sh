@@ -83,6 +83,30 @@ loops=(
   done
   echo "{\"loop\":\"stray-script\",\"date\":\"$(day 1 6)\",\"subtype\":\"success\"}"
 } > "$AGENT_OPS_DIR/runs.jsonl"
+# Cost as a real fleet's looks: each loop its own price, social loops the dearest, 30 days of it, the last 4 days logged
+# with each model's share (as claude-run does now; older runs are model unknown), a failed run that still cost, and
+# shop-daily-ops' last run over 3x its usual.
+python3 - "$AGENT_OPS_DIR/runs.jsonl" <<'P'
+import datetime as dt, json, sys, zlib
+f = sys.argv[1]; now = dt.datetime.now()
+rows = [json.loads(l) for l in open(f)]
+price = lambda loop: (2.4 if "social" in loop or "reddit" in loop else 0.3) + zlib.crc32(loop.encode()) % 90 / 100
+def priced(r, i):
+    days = (now - dt.datetime.fromisoformat(r["date"])).days
+    r["cost"] = round(price(r["loop"]) * (0.8 + i % 5 / 10), 2)
+    if days <= 4: r["models"] = {"claude-opus-5-5": round(r["cost"] * .82, 4), "claude-haiku-5-5": round(r["cost"] * .18, 4)}
+    return r
+claude = [r for r in rows if "check" not in r and r["loop"] != "stray-script"]
+for i, r in enumerate(claude): priced(r, i)
+for r, c in zip(claude, [x for x in rows if "check" in x]):
+    if r["loop"] == "shop-social-morning" and c["check"] == "fail": r.update(exit=1, is_error=True, subtype="success")
+last = [r for r in claude if r["loop"] == "shop-daily-ops"][-1]; last["cost"] = 4.1; last.pop("models", None); last["models"] = {"claude-opus-5-5": 4.1}
+for d in range(29, 10, -1):
+    for i, loop in enumerate(("shop-social-morning", "shop-social-evening", "shop-reddit", "blog-writer", "chief", "app-daily-ops")):
+        rows.append(priced({"loop": loop, "date": (now - dt.timedelta(days=d, hours=i)).strftime("%Y-%m-%dT05:%M:00"), "subtype": "success"}, d + i))
+rows.append({"loop": "adhoc", "date": (now - dt.timedelta(days=2)).strftime("%Y-%m-%dT21:00:00"), "subtype": "success", "cost": 1.85, "models": {"claude-sonnet-5-5": 1.85}})
+open(f, "w").write("".join(json.dumps(r) + "\n" for r in rows))
+P
 routines=$(for l in "${loops[@]}"; do IFS='|' read -r name _ _ _ _ <<< "$l"; [ "$(runtime "$name")" = cloud ] || continue
   printf '{"id":"trig_demo_%s","name":"%s","enabled":true,"cron":"0 6 * * *","next_run_at":null,"last_status":null,"last_finished_at":null},' "${name//-/_}" "$name"; done)
 tasks=$(for l in "${loops[@]}"; do IFS='|' read -r name _ _ _ _ <<< "$l"; [ "$(runtime "$name")" = app ] || continue
