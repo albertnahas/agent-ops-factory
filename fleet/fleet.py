@@ -1030,7 +1030,7 @@ def build():
 
 # --- what loops say to each other
 
-TALK = ("at", "kind", "from", "to", "loop", "text", "read_date", "link", "scope")
+TALK = ("at", "kind", "from", "to", "loop", "text", "read_date", "link", "prs", "scope")
 DAY = re.compile(r"\d{4}-\d\d-\d\d")
 
 def plain(text, cap=200):
@@ -1069,6 +1069,33 @@ def commits(path, since):
 
 names = lambda cell: [n for n in (cell or "").split(", ") if n]
 
+REF, REPO = re.compile(r"(?<![\w/.&-])#(\d+)\b"), re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/")
+
+def pr_states(repo, numbers):
+    """owner/name -> {number: open, draft, merged or closed} for the numbers that are its PRs, in one GitHub query;
+    {} without gh. A number that is an issue or nothing comes back empty and is left out."""
+    if not GH or not numbers: return {}
+    owner, name = repo.split("/")
+    q = " ".join(f"n{n}: issueOrPullRequest(number: {n}) {{ ... on PullRequest {{ state isDraft }} }}" for n in numbers)
+    try:
+        res = subprocess.run([GH, "api", "graphql", "-f", f'query=query {{ repository(owner: "{owner}", name: "{name}") {{ {q} }} }}'],
+                             capture_output=True, text=True, timeout=60)
+        found = json.loads(res.stdout)["data"]["repository"] or {}
+    except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError): return {}
+    return {int(k[1:]): "draft" if p["isDraft"] and p["state"] == "OPEN" else p["state"].lower() for k, p in found.items() if p and p.get("state")}
+
+def with_prs(said):
+    """Each line's bare #N refs, read against the GitHub repo its link is in, as `owner/name#N:state` cells, PRs only."""
+    want = {}
+    for e in said:
+        src, r = e.pop("src"), REPO.match(e["link"] or "")
+        e["prs"] = r and [(r.group(1), int(n)) for n in dict.fromkeys(REF.findall(src))]
+        for repo, n in e["prs"] or []: want.setdefault(repo, set()).add(n)
+    state = {repo: pr_states(repo, sorted(ns)) for repo, ns in want.items()}
+    for e in said:
+        e["prs"] = " ".join(f"{repo}#{n}:{state[repo][n]}" for repo, n in e["prs"] or [] if n in state[repo]) or None
+    return said
+
 def talk(rows, now):
     """What loops tell each other, read where they already write it: each loop's Orders (its standing orders, and the
     Changes lines its supervisor adds), commits to its charter on its default branch (its rules changing), the Escalations and Orders requests of its latest report, and the logs and files
@@ -1082,7 +1109,8 @@ def talk(rows, now):
     alias = {r["job"]: r["loop"] for r in rows if r.get("job")}
     scope = lambda *names: next((loops[n]["scope"] for n in names if n in loops), "General")
     said = []
-    add = lambda **e: said.append({k: e.get(k) for k in TALK} | {"scope": scope(e.get("loop"), e.get("from"), e.get("to"))})
+    add = lambda src=None, **e: said.append({k: e.get(k) for k in TALK} | {"scope": scope(e.get("loop"), e.get("from"), e.get("to")),
+                                                                         "src": src or e["text"]})
     for loop, r in loops.items():
         if r.get("orders_file"):
             md = read(r["orders_file"])
@@ -1091,15 +1119,15 @@ def talk(rows, now):
                     due = next((i for i, h in enumerate(head) if "read" in h), None)
                     for c in body:
                         d = due is not None and due < len(c) and DAY.search(c[due])
-                        add(kind="order", to=loop, loop=loop, **{"from": r.get("supervisor") or "you"}, text=plain(c[0], 140),
+                        add(kind="order", to=loop, loop=loop, **{"from": r.get("supervisor") or "you"}, text=plain(c[0], 140), src=c[0],
                             read_date=d and d.group(0), link=r["orders"])
                 elif head[:3] == ["date", "why", "by"]:
                     for c in body:
                         if DAY.fullmatch(c[0]) and c[0] >= since and len(c) > 2:
-                            add(kind="change", at=c[0], to=loop, loop=loop, **{"from": c[2] or None}, text=plain(c[1]), link=r["orders"])
+                            add(kind="change", at=c[0], to=loop, loop=loop, **{"from": c[2] or None}, text=plain(c[1]), src=c[1], link=r["orders"])
         if r.get("charter_file"):
             for t, subject, url in commits(r["charter_file"], since):
-                add(kind="rule", at=t, to=loop, loop=loop, text=plain(subject), link=url)
+                add(kind="rule", at=t, to=loop, loop=loop, text=plain(subject), src=subject, link=url)
         f = r.get("report_file")
         if f and DAY.search(f.name) and DAY.search(f.name).group(0) >= since:
             day, md = DAY.search(f.name).group(0), read(f)
@@ -1117,19 +1145,19 @@ def talk(rows, now):
                 sender = name(m.get("from")) or name(m.get("loop"))
                 sender = alias.get(sender, sender)
                 add(kind=log.get("kind", "message"), at=t.isoformat(timespec="minutes"), to=name(m.get("to")) or log.get("to"),
-                    loop=sender if sender in loops else None, text=plain(str(m["subject"])), link=log.get("link"), **{"from": sender})
+                    loop=sender if sender in loops else None, text=plain(str(m["subject"])), src=str(m["subject"]), link=log.get("link"), **{"from": sender})
     for h in cfg.get("history", []):
         f = Path(h["path"]).expanduser()
         if not f.is_file(): continue
         for l in git(f.parent, "log", f"--since={since}", "--format=%cI%x09%s", "--", f.name).splitlines():
             t, _, subject = l.partition("\t")
-            add(kind=h.get("kind", "update"), at=when(t).isoformat(timespec="minutes"), to=h.get("to"), text=plain(subject), link=h.get("link"))
+            add(kind=h.get("kind", "update"), at=when(t).isoformat(timespec="minutes"), to=h.get("to"), text=plain(subject), src=subject, link=h.get("link"))
     one = {}
     for e in said:
         k = (e["kind"], e["at"], e["from"], e["text"], e["link"])
         if k in one and e["to"]: one[k]["to"] = ", ".join(dict.fromkeys(names(one[k]["to"]) + names(e["to"])))
         else: one.setdefault(k, e)
-    return sorted(one.values(), key=lambda e: (e["at"] is not None, e["at"] or ""), reverse=True)
+    return sorted(with_prs(list(one.values())), key=lambda e: (e["at"] is not None, e["at"] or ""), reverse=True)
 
 # --- what waits on you
 

@@ -133,6 +133,13 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-post .r { display: grid; justify-items: end; gap: 6px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fx-ext { color: var(--color-fg-muted); display: inline-flex; }
 .fx-ext:hover { color: var(--color-fg); }
+.fx-links { display: inline-flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: 4px 10px; }
+.fx-pr { display: inline-flex; align-items: center; gap: 3px; color: var(--fx-pr); text-decoration: none; font-variant-numeric: tabular-nums; transition: opacity 120ms; }
+.fx-pr:hover { opacity: .75; }
+.fx-pr[data-state="open"] { --fx-pr: var(--color-ok); }
+.fx-pr[data-state="merged"] { --fx-pr: var(--fx-c4, var(--color-fg)); }
+.fx-pr[data-state="closed"] { --fx-pr: var(--color-bad); }
+.fx-pr[data-state="draft"] { --fx-pr: var(--color-fg-muted); }
 .fx-list > li.fx-day { position: sticky; top: 0; z-index: 1; padding: 14px 14px 4px; border-top: 0; font-size: var(--cds-font-size-caption); font-weight: 600; color: var(--color-fg-muted); background: var(--fx-card); }
 .fx-list > li.fx-day + li { border-top: 0; }
 .fx-ffilters { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 4px; }
@@ -547,6 +554,11 @@ const ICONS = {
   compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
   siren: '<path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1"/><path d="M18.5 4.5 18 5"/><path d="M2 12h1"/><path d="M12 2v1"/><path d="m4.929 4.929.707.707"/><path d="M12 12v6"/>',
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  report: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  open: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/>',
+  draft: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M18 6V5"/><path d="M18 11v-1"/><path d="M6 9v12"/>',
+  merged: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
+  closed: '<circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="m21 3-6 6"/><path d="m21 9-6-6"/><path d="M18 11.5V15"/><circle cx="18" cy="18" r="3"/>',
   trophy: '<path d="M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978"/><path d="M14 14.66v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978"/><path d="M18 9h1.5a1 1 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6 9H4.5a1 1 0 0 1 0-5H6"/>',
 };
 /* how loops relate, one icon each, used the same way everywhere (the drawer, and the graph's line buttons): Read by checks a
@@ -921,7 +933,22 @@ const who = (n) => {
 };
 /* when something was said: "3h ago" today, else its day, with its time when the source keeps one */
 const stamp = (at) => !at ? '' : dayDiff(at.slice(0, 10)) === 0 ? (at.length > 10 ? rel(at) : 'Today') : dayMonth(at) + (at.length > 10 ? ' ' + at.slice(11, 16) : '');
-const extLink = (url) => { if (!/^https?:\/\//.test(url || '')) return null; const a = el('a', 'fx-ext'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', 'Open source'); a.append(icon('ext', 13)); return a; };
+const extLink = (url, name, label) => { if (!/^https?:\/\//.test(url || '')) return null; const a = el('a', 'fx-ext'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.title = label || 'Open source'; a.setAttribute('aria-label', a.title); a.append(icon(name || 'ext', 13)); return a; };
+/* a post's links: each PR it names, coloured by its state on GitHub at the last build, then its source; a report's lines open the report */
+const FROM_REPORT = ['report', 'escalation', 'request'];
+const postLinks = (e) => {
+  const out = el('span', 'fx-links');
+  String(e.prs || '').split(' ').filter(Boolean).forEach((p) => {
+    const [, repo, n, state] = p.match(/^(.+)#(\d+):(\w+)$/) || [];
+    if (!['open', 'draft', 'merged', 'closed'].includes(state)) return;
+    const a = el('a', 'fx-pr'); a.href = 'https://github.com/' + repo + '/pull/' + n; a.target = '_blank'; a.rel = 'noopener';
+    a.dataset.state = state; a.title = 'PR #' + n + ', ' + state; a.setAttribute('aria-label', a.title);
+    a.append(icon(state, 13), '#' + n); out.append(a);
+  });
+  const src = FROM_REPORT.includes(e.kind) ? extLink(e.link, 'report', 'Open report') : extLink(e.link);
+  if (src) out.append(src);
+  return out.childNodes.length ? out : null;
+};
 const joinNames = (ns) => ns.map(who).filter(Boolean).flatMap((x, i) => i ? [', ', x] : [x]);
 /* one post in the feed: who said it and to whom, what, and when */
 const feedRow = (e) => {
@@ -932,7 +959,7 @@ const feedRow = (e) => {
   head.append(el('span', 'k', (head.childNodes.length ? ' · ' : '') + (KIND[e.kind] || e.kind)));
   body.append(head, el('p', '', e.text));
   right.append(el('span', '', stamp(e.at)));
-  const a = extLink(e.link); if (a) right.append(a);
+  const links = postLinks(e); if (links) right.append(links);
   li.append(kindDot(e.kind), body, right);
   return li;
 };
@@ -942,7 +969,7 @@ const bubble = (e, loop) => {
   const other = mine ? joinNames(names(e.to).filter((n) => n !== loop)) : [who(e.from)].filter(Boolean);
   if (other.length) meta.append(mine ? 'to ' : 'from ', ...other, ' · ');
   meta.append((KIND[e.kind] || e.kind) + ' · ' + stamp(e.at));
-  const a = extLink(e.link); if (a) meta.append(' ', a);
+  const links = postLinks(e); if (links) meta.append(' ', links);
   li.append(el('p', '', e.text), meta);
   return li;
 };

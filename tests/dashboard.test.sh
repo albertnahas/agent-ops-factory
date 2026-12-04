@@ -53,10 +53,10 @@ kpi = {"shop1": {"mission": mission, "improver": True, "pass_rate": 0.8, "fricti
        "nobody": {"friction": "nothing slowed it down", "improver": False, "floor": "at least 2", "kpi": "below", "kpi_value": 1, "kpi_bar": 2, "kpi_since": "2026-11-20", "kpi_as_of": "2026-11-21"}}
 for r in loops["rows"]: r.update(kpi.get(r["loop"], {}))
 said = lambda **k: {"at": None, "kind": "order", "from": None, "to": None, "loop": None, "text": "Hold the price", "read_date": None,
-                    "link": "https://github.com/o/r/blob/main/orders.md", "scope": "Shop", **k}
+                    "link": "https://github.com/o/r/blob/main/orders.md", "prs": None, "scope": "Shop", **k}
 talk = [said(at="2026-11-25T08:11", kind="message", to="you", text="Three things for you today", scope="General"),
         said(at="2026-11-25", kind="escalation", **{"from": "shop1"}, to="ops-a", loop="shop1", text="Price needs the founder " * 12),
-        said(at="2026-11-24", kind="change", **{"from": "strategy"}, to="shop1", loop="shop1", text="Price held after the read"),
+        said(at="2026-11-24", kind="change", **{"from": "strategy"}, to="shop1", loop="shop1", text="Price held after the read (#7, #8)", prs="o/r#7:merged o/r#8:open o/r#9:bogus"),
         said(kind="order", **{"from": "you"}, to="shop1", loop="shop1", read_date="2026-12-01")]
 html(loops["rows"], waiting["rows"], loops["meta"], "Loop fleet", changes, heard=(talk, loops["meta"][:1]))
 EOF
@@ -165,6 +165,7 @@ expect "a loop safe of its Floor shows its Good against its Target, and its supe
 expect "Evaluations, in the picked project, shows the fleet KPIs and lists the loops below the bar" "q odd '.evals.rows[\"Loops at or above their Floor\"] == \"0% of measured (0 of 2)\" and .evals.rows[\"Loops whose Good is measured\"] == \"50% (3 of 6)\" and .evals.rows[\"Improver hit rate\"] == \"2 of 3 read changes confirmed\" and .evals.below == 2'"
 expect "with no data, every evaluation says not measured, none hidden" "q clique '.evals.rows[\"Loops at or above their Floor\"] == \"not measured\" and .evals.rows[\"Replay\"] == \"not measured\" and (.evals.rows[\"Improver hit rate\"] | startswith(\"not measured\")) and .evals.below == 0'"
 expect "nothing is wider than the phone"             "q odd '.ms.overflow == 0'"
+expect "Feeds: a post's PRs show their state and open on GitHub, a report's lines open the report" "q odd '.talk.links.prs == [\"merged #7 https://github.com/o/r/pull/7 PR #7, merged\", \"open #8 https://github.com/o/r/pull/8 PR #8, open\"] and (.talk.links.sources | index(\"Open report\")) and (.talk.links.sources | index(\"Open source\"))'"
 expect "Feeds: each dated line once, no unknown sender" "q odd '.talk.rows == 3 and (.talk.unknown | not)'"
 expect "Feeds: a chip per kind of post, with its count, all on at first" "q odd '.talk.filters.first.chips == [\"Asks1:true\", \"Orders1:true\", \"Messages1:true\", \"Updates0:true\"]'"
 expect "Feeds: a chip turned off hides its posts and keeps focus" "q odd '.talk.filters.off.rows == 2 and (.talk.filters.off.kinds | index(\"Message\") | not) and .talk.filters.off.chips[2] == \"Messages1:false\" and .talk.filters.focus == \"messages\"'"
