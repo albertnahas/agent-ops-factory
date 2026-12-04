@@ -418,6 +418,8 @@ reg '| quiet | P | mac | com.t.quiet | :05 and :35 | | | you | |' '| gone | P | 
 for h in 97 73 49 25; do printf '{"loop":"quiet","date":"%s","check":"pass"}\n' "$(ago $h)"; done > "$O/runs.jsonl"
 for h in 121 97 73 49; do printf '{"loop":"gone","date":"%s","check":"pass"}\n' "$(ago $h)"; done >> "$O/runs.jsonl"
 expect "a job that fires every 30 min and logs daily isn't silent 25 hours on, and is past twice its gap" "build && [ \"\$(get quiet .status)\" = healthy ] && [ \"\$(get gone .status)\" = silent ]"
+printf '{"loop":"quiet","date":"%s","check":"pass"}\n' "$(ago 300)" "$(ago 60)" "$(ago 36)" > "$O/runs.jsonl"
+expect "one long outage in its ledger doesn't buy a dead job weeks of slack" "build && [ \"\$(get quiet .status)\" = silent ]"
 
 mk statuses; reg "$(row run)" "$(row can)" "$(row tmo)" "$(row gone)" "$(row late)" > "$O/REGISTRY.md"
 cloud "$(for r in run:running can:cancelled tmo:timed_out; do routine "\"${r%%:*}\"" true null "\"${r#*:}\"" "\"$(day 1)\""; printf ,; done)$(routine '"late"' true "\"$(day 2)\"")"

@@ -516,6 +516,7 @@ def ledger(now):
             detail = f"run ended {claude[-1].get('subtype')} (exit {claude[-1].get('exit')})"
             passes, total = sum(not failed(r) for r in win_claude), len(win_claude)
         at = [dt.datetime.fromisoformat(r["date"]) for r in (checks or claude)[-11:]]  # one kind: a run logs its own line and its check's
+        gaps = [b - a for a, b in zip(at, at[1:])]; gap = statistics.median(gaps or [dt.timedelta()])
         last7 = [r["check"] for r in checks[-7:]]
         history = "".join("p" if r["check"] == "pass" else "f" for r in checks[-10:]) if checks else \
                   "".join("f" if failed(r) else "p" for r in claude[-10:])
@@ -527,7 +528,7 @@ def ledger(now):
             "cost": round(sum(r["cost"] for r in win_claude), 2),
             "spike": spike(claude),
             "has_checks": bool(checks), "history": history,
-            "gap": statistics.median([b - a for a, b in zip(at, at[1:])] or [dt.timedelta()]),
+            "gap": gap, "steady": len(gaps) >= 3 and max(gaps) <= 1.5 * gap,  # an outage in the window isn't a rhythm
         }
     return out, first, by
 
@@ -977,7 +978,7 @@ def build():
         if spec and row["last_run"]:
             ran = dt.datetime.fromisoformat(row["last_run"])  # late: 12h past the gap after its last run's fire, so Mon, Thu waits 4 days after a Thursday
             fire = nth(fires(spec, ran + dt.timedelta(hours=1), -1), 0); after = fire and nth(fires(spec, fire, 1), 0)
-            usual = led[loop]["gap"] if loop in led else dt.timedelta()  # one that logs under half as often as it fires: twice its usual gap
+            usual = led[loop]["gap"] if loop in led and led[loop]["steady"] else dt.timedelta()  # one that steadily logs under half as often as it fires: twice its usual gap
             late = bool(after) and now - ran > max((after - fire) + dt.timedelta(hours=12), 2 * usual if usual > 2 * (after - fire) else dt.timedelta())
         elif j and j["interval"] and row["last_run"]:  # three periods, at least an hour; a job that logs less often than it runs, 1.5 times its usual gap
             usual = led[loop]["gap"] * 1.5 if loop in led else dt.timedelta()
