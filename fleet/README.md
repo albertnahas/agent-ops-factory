@@ -14,7 +14,7 @@ It works with nothing set up. With no registry it lists every job it finds with 
 |---|---|---|
 | `REGISTRY.md` | the loops, their project, schedule, charter, check and who checks their output; the services | no: without it every job shows its own health; with it, a job with no row shows as Unregistered |
 | launchd (`~/Library/LaunchAgents`) and your crontab | what is actually scheduled, last exit, next run; for cron, the time the file a line writes its output to last changed (cron keeps no exit codes) | found on its own |
-| `runs.jsonl` | last run, pass rate, cost, the last 10 outcomes | once loops run through `claude-run` and `ops-check` |
+| `runs.jsonl` | last run, pass rate, cost (and its split by Claude model, from the `models` claude-run logs), the last 10 outcomes | once loops run through `claude-run` and `ops-check` |
 | `checks/<loop>.py` | an outcome for loops that write no ledger line, like cloud routines, and their Good when the check prints a `good:` line | per loop |
 | `goods.jsonl` | written by the builder: one line a day for each check it runs that prints a `good:` line, so those loops are measured too | written on its own |
 | `fleet/cloud.json` | Claude Code cloud routines and desktop-app tasks: schedule, next and last run | only with the claude.ai sync (`SYNC.md`) |
@@ -114,6 +114,12 @@ A check asks whether a loop did its job; signal asks whether that mattered. `pyt
 ## Config
 
 `$AGENT_OPS_DIR/fleet.json` (default `~/.agent-ops/fleet.json`; `FLEET_CONFIG` overrides the path). Every key is optional; `fleet.example.json` shows them all. Paths default to the same folder: `REGISTRY.md`, `runs.jsonl`, `checks/`, and `fleet/` for the output. `tasks` is where desktop-app scheduled tasks keep their prompts (default `~/.claude/scheduled-tasks`).
+
+## Cost
+
+Each build also writes `costs.json`, no model: every Claude run of the last 30 days, summed into a row per loop, day, model and week (`this week`, `last week` or `earlier`), with its runs, failed runs, cost and the cost of the failed ones (`wasted`). The heartbeat's rules decide every number, so the page agrees with its `COSTS.md`: Claude runs only, the heartbeat's own lines left out, and a week is the 7 days back from the build. claude-run logs each model's share of a run (`models`), which splits its cost; a run logged before it did is Model unknown. A run counts once, on the model that cost most in it. A loop whose last run cost over 3 times the median of the runs before it (at least 5 of them, the heartbeat's alert) carries `spike_cost` and `usual_cost` in `loops.json`.
+
+On the page, the status line shows this week's cost; a tap opens the Cost window: this week against last week and the 30 days, a bar a day for 30 days with this week in colour, what's worth a look (a run over 3 times its usual, money spent on failed runs), then the spend by loop, by project and by Claude model over the last 7 or 30 days, dearest first with each one's share. A loop in the list opens its drawer. It follows the project picked at the top. Cost is Claude's API-equivalent estimate: paid APIs a loop calls aren't in it, and loops that don't run through claude-run (cloud routines, desktop tasks) aren't metered.
 
 ## Weight
 

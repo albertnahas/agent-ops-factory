@@ -430,8 +430,8 @@ expect "a memo in bets/ is read too" "python3 -c \"import sys; sys.path.insert(0
 mk sync; build; python3 - "$O/fleet" <<'P'
 import datetime as dt, hashlib, json, os, sys
 d = sys.argv[1]; t = int(dt.datetime.now().timestamp())
-for f in ("loops.json", "waiting.json", "changes.json", "questions.json", "talk.json"): os.utime(f"{d}/{f}", (t + .5, t + .5))
-json.dump({"at": dt.datetime.fromtimestamp(t).isoformat(), "blobs": {"loops": 1, "waiting": 1, "changes": 1, "questions": 1, "talk": 1},
+for f in ("loops.json", "waiting.json", "changes.json", "questions.json", "talk.json", "costs.json"): os.utime(f"{d}/{f}", (t + .5, t + .5))
+json.dump({"at": dt.datetime.fromtimestamp(t).isoformat(), "blobs": {"loops": 1, "waiting": 1, "changes": 1, "questions": 1, "talk": 1, "costs": 1},
            "page": hashlib.sha256(open("fleet/dashboard/index.html", "rb").read()).hexdigest()}, open(f"{d}/receipt.json", "w"))
 json.dump({"at": dt.datetime.fromtimestamp(t).astimezone().isoformat(), "routines": [], "tasks": []}, open(f"{d}/cloud.json", "w"))
 json.dump([], open(f"{d}/actions.json", "w")); json.dump({}, open(f"{d}/applied.json", "w"))
@@ -694,5 +694,41 @@ rogue you you you you None | None | escalates straight to you; only the chief of
 a b b b b None | supervision comes back to it: a → b → a; its readers never reach you | escalation comes back to it: a → b → a
 | fix | j | lead | lead |  |
 EOF"
+
+# Cost: the costs rows sum to COSTS.md's numbers, by week, model and failure; a run over 3x its usual is flagged. Made-up loops
+K=$AGENT_OPS_DIR/cost; mkdir -p "$K"
+printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by |\n|---|---|---|---|---|---|---|---|\n| alpha | Shop | cloud | routine:alpha | daily | | | you |\n| beta | Blog | cloud | routine:beta | daily | | | you |\n' > "$K/REGISTRY.md"
+echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"home\": \"$K\"}" > "$K/fleet.json"
+python3 - "$K/runs.jsonl" <<'P'
+import datetime as dt, json, sys
+now = dt.datetime.now().replace(microsecond=0)
+at = lambda days: (now - dt.timedelta(days=days)).isoformat()
+run = lambda loop, days, cost, **k: {"loop": loop, "date": at(days), "subtype": "success", "exit": 0, "cost": cost, **k}
+rows = [run("alpha", 1, 0.4, models={"claude-opus-5-5": 0.3, "claude-haiku-5-5": 0.1}), {"loop": "alpha", "date": at(1), "check": "pass"},
+        run("alpha", 2, 1.0, exit=1), run("alpha", 8.5, 2), run("alpha", 20, 3), run("alpha", 40, 9),
+        *[run("beta", d, 1) for d in (12, 11, 10, 9, 8)], run("beta", 0.5, 5, models={"claude-sonnet-5-5": 2, "odd": "x"}),
+        run("adhoc", 3, 0.5), {"loop": "heartbeat", "date": at(0.1), "check": "pass", "detail": "0 alert(s)"}]
+open(sys.argv[1], "w").write("".join(json.dumps(r) + "\n" for r in rows))
+P
+FLEET_CONFIG=$K/fleet.json python3 fleet/fleet.py >/dev/null
+KC=$K/fleet/costs.json
+sum() { jq "[.rows[] | select($1) | .$2] | add // 0 | . * 100 | round / 100" "$KC"; }
+expect "a week's cost splits by model as claude-run logged it, an older run is model unknown" \
+  "jq -e '[.rows[] | select(.loop == \"alpha\" and .period == \"this week\") | {(.model): .cost}] | add == {\"claude-opus-5-5\": 0.3, \"claude-haiku-5-5\": 0.1, \"unknown\": 1}' $KC >/dev/null"
+expect "each run counts once, on its costliest model; a failed run's cost is wasted" \
+  "[ \"\$(sum '.loop == \"alpha\" and .period == \"this week\"' runs) \$(sum '.loop == \"alpha\"' failed) \$(sum '.loop == \"alpha\"' wasted)\" = '2 1 1' ] && jq -e '[.rows[] | select(.model == \"claude-haiku-5-5\")][0].runs == 0' $KC >/dev/null"
+expect "last week and 30 days are rolling windows; a run older than 30 days is left out" \
+  "[ \"\$(sum '.loop == \"alpha\" and .period == \"last week\"' cost) \$(sum '.loop == \"alpha\"' cost)\" = '2 6.4' ]"
+expect "a model with no number is left out and the run's cost stays whole" "jq -e '[.rows[] | select(.loop == \"beta\" and .period == \"this week\")] | map(.model) == [\"claude-sonnet-5-5\"] and .[0].cost == 5' $KC >/dev/null"
+expect "rows carry their loop's project and scope; a run by hand is One-off; the heartbeat isn't in it" \
+  "jq -e '([.rows[] | select(.loop == \"alpha\")][0] | .project == \"Shop\" and .scope == \"Shop\") and ([.rows[] | select(.loop == \"adhoc\")][0].project == \"One-off\") and all(.rows[]; .loop != \"heartbeat\")' $KC >/dev/null"
+expect "a last run over 3x its usual carries both costs; others carry none" \
+  "jq -e '[.rows[] | select(.loop == \"beta\" or .loop == \"alpha\") | [.loop, .spike_cost, .usual_cost]] | sort == [[\"alpha\", null, null], [\"beta\", 5, 1]]' $K/fleet/loops.json >/dev/null"
+expect "the dashboard carries the costs rows" "grep -q '\"costs\": {\"rows\": \[{\"loop\"' $K/fleet/dashboard.html"
+HB=${KIT_HEARTBEAT:-$HOME/.agent-ops/kit/bin/heartbeat.py}
+if [ -f "$HB" ]; then
+  AGENT_OPS_DIR=$K AGENT_OPS_NOTIFY=true python3 "$HB" >/dev/null 2>&1
+  expect "every loop's 7- and 30-day cost equals the heartbeat's COSTS.md" "diff <(sed -n 's/^| \([^ ]*\) | .* | \\\$\([0-9.]*\) | \\\$\([0-9.]*\) | [^|]* |$/\1 \2 \3/p' $K/COSTS.md | awk '\$3 > 0' | sort) <(jq -r '.rows | group_by(.loop)[] | [.[0].loop, ([.[] | select(.period == \"this week\") | .cost] | add // 0), (map(.cost) | add)] | \"\(.[0]) \(.[1]*100|round/100|tostring) \(.[2]*100|round/100|tostring)\"' $KC | awk '{printf \"%s %.2f %.2f\n\", \$1, \$2, \$3}' | sort)"
+else echo "skip  COSTS.md parity: no heartbeat at $HB (set KIT_HEARTBEAT)"; fi
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

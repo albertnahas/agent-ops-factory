@@ -240,4 +240,15 @@ expect "link: a malformed link opens the page anyway, and a link the host encode
 expect "link: a project named with & and = survives a refresh, and #project=100% loads the page" "t '.roundtripParam == \"A&B=c\" and .percent.feeds == false and .errors == []'"
 expect "link: All projects on the Factory clears the link, and an old #feeds still opens Feeds" "t '.cleared.hash == \"\" and .old.feeds == true and .old.project == \"\" and .errors == []'"
 
+# the cost window, on the demo fleet: its figures, its lists for 7 and 30 days, a loop from it and back, at phone width
+bash tests/fleet-demo.sh "$AGENT_OPS_DIR/demo" >/dev/null && perl -e 'alarm 60; exec @ARGV' node tests/dashboard.cost.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/cost.json"
+c() { jq -e "$1" "$AGENT_OPS_DIR/cost.json" >/dev/null; }
+expect "cost: the status line shows this week's cost, and the window opens on it with last week and 30 days" "c '(.pill | test(\"^\\\\\$[0-9]+this week\$\")) and .week.title == \"Cost\" and (.week.vs | test(\"last week, (up|down) [0-9]+% · \\\\\$[0-9]+ in the last 30 days\$\"))'"
+expect "cost: a bar a day for 30 days, the last 7 in colour" "c '.week.bars == 30 and .week.now == 7'"
+expect "cost: a run over 3x its usual and money on failed runs are flagged" "c '(.week.flags[0] | startswith(\"shop-daily-ops: its last run cost \$4.10, over 3 times its usual\")) and (.week.flags[1] | test(\"went on [0-9]+ failed runs? this week, most in \"))'"
+expect "cost: by loop, project and model, dearest first; the loops add up to the 30 days" "c '(.month.lists | keys) == [\"By Claude model\", \"By loop\", \"By project\"] and (.month.lists[] | map(.[1]) | . == (sort | reverse)) and ((.month.lists[\"By loop\"] | map(.[1]) | add) - (.month.vs | capture(\"(?<n>[0-9,]+) in the last 30\").n | gsub(\",\"; \"\") | tonumber) | fabs < 1)'"
+expect "cost: older runs are Model unknown, newer ones by model, with no run count there" "c '[.month.lists[\"By Claude model\"][][0]] | index(\"Model unknown\") != null and index(\"Opus 5.5\") != null' && c 'all(.month.lists[\"By Claude model\"][]; .[2] | test(\"^[0-9]+%\$\"))'"
+expect "cost: a loop opens its drawer, Back returns to Cost, Escape closes; Fleet health shows the same 30 days" "c '(.month.vs | capture(\"(?<n>\\\\\$[0-9,]+) in the last 30\").n) as \$n | .loop.title == \"shop-social-morning\" and .back == \"Cost\" and .closed and (.health | startswith(\$n + \" in 30 days\"))'"
+expect "cost: says once what the cost is and isn't; no page errors; nothing wider than the phone" "c '(.week.note | test(\"API-equivalent.*Paid APIs\")) and .errors == [] and .week.width == 0 and .month.width == 0'"
+
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
