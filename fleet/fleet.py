@@ -27,7 +27,7 @@ def load_config():
             "improvements": path("improvements", "improvements.jsonl"), "kpi": path("kpi", "kpi.jsonl"), "goods": path("goods", "goods.jsonl"),
             "reruns": path("reruns", "reruns.json"),
             "achievements": path("achievements", "achievements.jsonl"),
-            "signal": path("signal", "signal.jsonl"),
+            "signal": path("signal", "signal.jsonl"), "reverts": path("reverts", "reverts.jsonl"),
             "eval": path("eval", "eval/result.json"),
             "refresh": cfg.get("refresh", "Rebuilt by fleet.py"), "waiting": cfg.get("waiting", {}), "talk": cfg.get("talk", {})}
 
@@ -713,7 +713,19 @@ def evals():
                     + (f", floor {pct(floor)}" if k == "fleet" and floor is not None else "") + f" · {pct(s.get('false_share'))} of its flags are false alarms"
                     + (f" · flags in {s['median_hours']} h (median)" if s.get("median_hours") is not None else "")})
     if isinstance(r.get("attention"), dict): out.append({"label": "Eval: Messages to you", "value": f"{r['attention'].get('per_day')} a day"})
-    return out
+    return out + reverts()
+
+def reverts():
+    """The latest week of fleet/revert_read.py --record as an `Eval:` meta line: the graded merges reverted or fixed within
+    7 days, and the repo with the highest rate; nothing until the first week is recorded."""
+    weeks = [w for w in jsonl(C["reverts"]) if isinstance(w.get("total"), dict) and isinstance(w.get("repos"), dict)]
+    if not weeks: return []
+    w, t = weeks[-1], weeks[-1]["total"]
+    if not t.get("merged"): return [{"label": "Eval: Graded merges reverted or fixed in 7 days", "value": f"no graded merges, week of {w['week']}"}]
+    worst = max(w["repos"].items(), key=lambda kv: (kv[1].get("rate") or 0, kv[1].get("merged") or 0))
+    return [{"label": "Eval: Graded merges reverted or fixed in 7 days",
+             "value": f"{round(100 * t['rate'])}% ({t['reverted']} reverted, {t['fixed']} fixed, of {t['merged']}), week of {w['week']}"
+                      + (f" · highest {worst[0]} {worst[1]['reverted'] + worst[1]['fixed']} of {worst[1]['merged']}" if worst[1].get("rate") else "")}]
 
 def discovered(jobs, routines, tasks, led, week):
     """With no registry, everything found stands in for its own row: loops for scheduled jobs, routines, tasks and
@@ -1244,14 +1256,20 @@ def memo_items(owner, repo, path, cfg):
             if line.lstrip().startswith(("- ", "* ")):
                 item = line.lstrip()[2:].strip()
                 due = re.search(r"\bBy (\d{4}-\d{2}-\d{2})", item)
-                items.append({**src, "item": item, "due": due.group(1) if due else None})
+                items.append({**src, "item": item, "due": due.group(1) if due else None, "since": added(path, file, item, ref)})
         rows = [l.strip("| ").split("|")[0].strip().replace("`", "") for l in text.splitlines()
                 if l.startswith("|") and re.search(rf"\|\s*{re.escape(awaiting)}\s*\|?\s*$", l, re.I)]
         if rows:
             items.append({**src, "title": f"{len(rows)} items in {Path(file).stem} await your call",
                           "item": f"{len(rows)} rows awaiting your call: " + "; ".join(rows),
-                          "action": "mark each row's decision", "due": None})
+                          "action": "mark each row's decision", "due": None, "since": min(filter(None, (added(path, file, r, ref) for r in rows)), default=None)})
     return items
+
+def added(path, file, text, ref="HEAD"):
+    """The day the oldest commit on ref that adds text to file landed (YYYY-MM-DD), or None. Matches the first 40 characters,
+    so a later edit to the item's tail keeps its date."""
+    days = git(path, "log", ref, "--format=%as", "--reverse", "-S", text[:40], "--", file).split()
+    return days[0] if days else None
 
 def queue_cells(line):
     """A queue line's 7 cells; [] for a dated line without them; None for prose, the header or a separator."""
@@ -1280,7 +1298,8 @@ def waiting(now, of, issues=()):
         elif f[3].lower() == q["owner"].lower():
             items.append({"kind": "Queue", "source": "Queue", "item": f[2], "action": f[4], "where": f"queue ({f[1]})",
                           "tag": "Decision" if f[1] == "decision" or f[4].lower().startswith(("decide", "pick")) else "To do",
-                          "link": q.get("link"), "due": f[0], "key": line_key(line), "acts": " ".join(ACTS)})
+                          "link": q.get("link"), "due": f[0], "key": line_key(line), "acts": " ".join(ACTS),
+                          "since": added(Path(q["path"]).expanduser().parent, Path(q["path"]).name, f[2])})
     gh = cfg.get("github")
     if gh and GH:
         res = subprocess.run([GH, "search", "prs", "--owner", gh["owner"], "--label", gh.get("label", "founder"), "--state", "open",
