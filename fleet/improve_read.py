@@ -61,7 +61,7 @@ def outcome(c, pr, rs, qs=()):
     now, was = rate(after), rate(before)
     seen = sum(r["check"] != "pass" and target.lower() in str(r.get("detail") or "").lower() for r in after)
     end = next((r["at"] for r in rs if r["at"] > after[-1]["at"]), None)  # a run's Quality lands just after its check line
-    q_after = [q for q in qs if merged_at < q["at"] and (end is None or q["at"] < end)]
+    q_after = [q for q in qs if after[0]["at"] <= q["at"] and (end is None or q["at"] < end)]  # from the first run after the merge
     seen += sum(target.lower() in [f.lower() for f in q.get("failed") or []] for q in q_after)
     q_was = min((q["quality"] for q in [q for q in qs if opened and q["at"] < opened][-BEFORE:]), default=None)
     q_now = min((q["quality"] for q in q_after), default=None)
