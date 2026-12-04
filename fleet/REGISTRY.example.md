@@ -24,7 +24,7 @@ Every scheduled loop you run, one row each. `fleet/fleet.py` reads the two table
 | myapp-daily-ops | MyApp | cloud | routine:myapp-daily-ops | daily 06:00 | `myapp/docs/AGENT_LOOP.md` | report PR for today (`checks/myapp-daily-ops.py`) | chief |  | manager | on |  | opsy | manager 7 | Daily ops |
 | myapp-smoke | MyApp | mac | com.me.myapp-smoke | daily 05:30 | `myapp/e2e/` | the tests | myapp-daily-ops |  |  |  |
 | digest |  | cloud | routine:digest | weekly Mon 07:00 | `digest/CHARTER.md` | email sent (`checks/digest.py`) | chief | you |  |  |
-| heartbeat |  | mac | com.me.heartbeat | daily 09:30 | `bin/heartbeat.py` | its own liveness line | chief |  |  |  |  |
+| heartbeat |  | mac | com.me.heartbeat | daily 07:00 | `bin/heartbeat.py` | its own liveness line | chief |  |  |  |  |
 | chief |  | mac | com.me.chief | daily 08:00 | `CHIEF.md` | queue is valid (`checks/chief.py`) | you |  | chief |  |
 
 ## Services
@@ -52,3 +52,4 @@ Loops and services that may message you directly, skipping the chief of staff, a
 | Who | Why |
 |---|---|
 | payments-watch | money at risk |
+| heartbeat | the watchman: it alerts you on every loop, the chief too |

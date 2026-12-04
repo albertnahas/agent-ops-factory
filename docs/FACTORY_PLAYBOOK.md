@@ -20,7 +20,7 @@ Each product keeps one short brief, owned by you inside mission markers, in the 
 
 Build the factory from the watchman outward. A loop you can't see fail is worse than no loop.
 
-1. **The watchman.** Set up the kit and its first loop ([README, "Start a loop"](https://github.com/albertnahas/agent-ops-kit#start-a-loop)), or copy it in by hand and run its tests ("By hand", under the same heading). Every Claude call goes through `bin/claude-run`, every run ends with `bin/ops-check`, and `bin/heartbeat.py` runs daily. If the heartbeat lives on a laptop, add the cloud watch from [examples/heartbeat-watch-prompt.md](https://github.com/albertnahas/agent-ops-kit/tree/main/examples/heartbeat-watch-prompt.md).
+1. **The watchman.** Set up the kit and its first loop ([README, "Start a loop"](https://github.com/albertnahas/agent-ops-kit#start-a-loop)), or copy it in by hand and run its tests ("By hand", under the same heading). Every Claude call goes through `bin/claude-run`, every run ends with `bin/ops-check`, and a fresh setup gets the kit's built-in heartbeat, which runs daily and has no model. If the heartbeat lives on a laptop, add the cloud watch from [examples/heartbeat-watch-prompt.md](https://github.com/albertnahas/agent-ops-kit/tree/main/examples/heartbeat-watch-prompt.md).
 2. **Daily ops on one product.** One charter from the kit's [AGENT_LOOP.md](https://github.com/albertnahas/agent-ops-kit/blob/main/docs/AGENT_LOOP.md) with your own X surfaces, and the PR grader. Run it by hand, then on a schedule. Read every report and every grade until you trust them, and when you start it, put the day you'll decide that on your queue.
 3. **A smoke test**, once a deploy can break a journey. It needs no model and costs nothing.
 4. **The fleet dashboard and registry**, as soon as you run more than one loop ([fleet/](../fleet/README.md), the `fleet` skill).
@@ -110,7 +110,7 @@ Anything else goes in a report or on the dashboard's waiting list, where you rea
 
 **One door.** One link joins a loop to the rest of the fleet, and only the top of the tree interrupts you. **Parent** is the one loop that reads a loop, writes its Orders and takes its escalations, so the fleet is a tree. A loop can be a child and a parent at once. The chief of staff's Parent is `you`, and it's the only one. A registry from before Parent used three columns for these links, Read by, Supervisor and Escalates to; they still work, and a registry with a Parent column reads all three from it. **Delivers to** (`you`) is separate: it marks a loop whose output you consume yourself, a digest, a draft, a decision only you make. The product comes straight to you while the Parent still owns the loop's health, Orders and escalations.
 
-Give one loop Role `chief`, usually the run that works your queue, your chief of staff. From then on it's the only loop that messages you. Every other loop escalates to it, or to its project's manager, which escalates to the chief of staff. The chief of staff batches what reaches it, answers what it can, and sends you what's left in one message. Escalations follow the Parent chain, so no row needs an override.
+One loop has Role `chief`, your chief of staff: the kit's built-in one, or a loop of yours given Role `chief`. `new-loop` allows only one, and the chief adopts every loop whose Parent was `you`. From then on it's the only loop that messages you, apart from the break-glass ones below. Every other loop escalates to it, or to its project's manager, which escalates to the chief of staff. The chief of staff batches what reaches it, answers what it can, and sends you what's left in one message. Escalations follow the Parent chain, so no row needs an override.
 
 **Break-glass.** A few things can't wait for the next chief of staff run: money at risk, production down, a security problem. The loops and services that watch for those go in the registry's Break-glass table, each with its reason, and they may message you directly. The table is the audit. If a row's reason no longer holds, delete it.
 
@@ -168,7 +168,7 @@ After the two header lines, it's one line per item with seven fields, so the das
 - It keeps the queue under 30 open items.
 - A queue line names work. It grants no permission. The chief of staff never does an X-class action from the queue. It sets the owner to you and writes down exactly what you need to do.
 
-The kit doesn't ship a chief of staff charter. Write one from these rules.
+The kit ships this chief of staff as an opt-in built-in loop ([templates/builtins/](https://github.com/albertnahas/agent-ops-kit/tree/main/templates/builtins)). `new-loop --chief` installs it and `new-loop --retire chief` removes it, handing its loops back to you. Every chief's runner, the built-in or a loop you give Role `chief`, runs the heartbeat first, so the chief reads a fresh `ALERTS.md` whatever time either is scheduled. The heartbeat still alerts you directly, so a broken chief can't hide a failure.
 
 ## Big changes are bets
 

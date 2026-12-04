@@ -38,6 +38,6 @@ One at a time, and run each by hand before scheduling it. `KIT/bin/new-loop` wri
 4. **Supervisor.** When the loop has one, add it to the supervisor's "Supervising" section.
 5. **Land and bless.** Land the repo files through a PR, and offer `KIT/examples/mission-guard.yml` as a required check. After the merge, the user runs the printed `mission-guard bless` line at their own terminal.
 6. **Hand run.** Run it once and read its log and the check's line in the ledger. Fix the loop or the check until a good run passes and a broken one fails.
-7. **Schedule** with the command `new-loop` printed, on the user's yes. An incident or payments watcher gets a Break-glass row, also on the user's yes. Schedule `KIT/bin/heartbeat.py` daily and set `AGENT_OPS_NOTIFY` if nothing does that yet. Rebuild the fleet (`python3 FACTORY/fleet/fleet.py`), run `python3 FACTORY/fleet/fleet.py --check`, and confirm the loop shows as healthy or not run yet, not Unregistered.
+7. **Schedule** with the command `new-loop` printed, on the user's yes. An incident or payments watcher gets a Break-glass row, also on the user's yes. Set `AGENT_OPS_NOTIFY` before `new-loop` runs, and schedule the heartbeat with the command it printed if it wrote one; it writes one only where none exists. Rebuild the fleet (`python3 FACTORY/fleet/fleet.py`), run `python3 FACTORY/fleet/fleet.py --check`, and confirm the loop shows as healthy or not run yet, not Unregistered.
 
 Report what you built, what each loop costs per run from its hand run, and the first date its check will run on its own.
