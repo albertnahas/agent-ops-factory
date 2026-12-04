@@ -5,7 +5,7 @@ judges a PR at merge time; this reads afterwards whether the grade held (fleet/R
   owner's repos (config waiting.github.owner). The week before last, so every merge's 7 days have passed.
   reverted: a commit on the repo's default branch within 7 days of the merge whose subject starts with "revert" and whose
   message names the PR (`#N`), as GitHub's Revert button and `git revert` of a squash merge both write.
-  fixed: such a commit whose subject has "fix" in it instead. A fix that doesn't name the PR isn't seen, so the rate is a floor.
+  fixed: such a commit whose subject has the word "fix" (or fixes, fixed) instead. A fix that doesn't name the PR isn't seen, so the rate is a floor.
   A PR's own squash commit (subject ending `(#N)`) never counts against it.
 Prints one line a repo, or with --json {"week", "repos": {repo: {"merged", "reverted", "fixed", "rate", "prs"}}, "total"}.
 With --record it also appends that JSON once a week to the reverts ledger (config key `reverts`), which the dashboard reads;
@@ -24,7 +24,7 @@ at = lambda s: dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
 def merged(owner, start, end):
     """The graded PRs merged in [start, end): one search per grade letter, since a search can't OR labels."""
     if fixture is not None: return fixture["merged"]
-    span = f"{start.date()}..{(end - dt.timedelta(days=1)).date()}"
+    span = f"{start.date() - dt.timedelta(days=1)}..{end.date()}"  # a day wider each side, in UTC dates; read() keeps the local week
     rows = {}
     for grade in "ABX":
         for p in gh("search", "prs", "--owner", owner, "--merged-at", span, "--label", f"grade:{grade}", "--limit", "1000",
@@ -44,7 +44,9 @@ def read(now):
     monday = week(now)
     start = dt.datetime.combine(monday, dt.time()).astimezone()
     end = start + DAYS
-    prs, repos = merged(C["waiting"]["github"]["owner"], start, end), {}
+    owner = (C["waiting"].get("github") or {}).get("owner")
+    if not owner: sys.exit("revert_read: set waiting.github.owner in fleet.json, the owner whose repos it reads")
+    prs, repos = [p for p in merged(owner, start, end) if start <= at(p["closedAt"]) < end], {}
     for repo in sorted({p["repository"]["nameWithOwner"] for p in prs}):
         later = commits(repo, start, end + DAYS)
         out = {"merged": 0, "reverted": 0, "fixed": 0, "prs": []}
@@ -54,7 +56,7 @@ def read(now):
             for c in later:
                 subject = c["message"].split("\n", 1)[0]
                 if not t < at(c["date"]) <= t + DAYS or subject.rstrip().endswith(f"(#{n})") or not re.search(rf"#{n}\b", c["message"]): continue
-                kind = "reverted" if subject.lower().startswith("revert") else "fixed" if "fix" in subject.lower() else None
+                kind = "reverted" if subject.lower().startswith("revert") else "fixed" if re.search(r"\bfix", subject, re.I) else None
                 if kind:
                     out[kind] += 1
                     out["prs"].append({"pr": n, "title": p["title"], kind: c["sha"][:7]})
