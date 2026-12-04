@@ -34,14 +34,21 @@ for day in range(1, 22):
     at = f"2026-11-{day:02d}T12:00:00"
     for loop in ("tasty", "bland", "stale", "plain"): runs.append({"loop": loop, "date": at, "check": "pass", "value": 5, "better": "higher"})
     late = day >= 10
-    quality += [{"loop": "tasty", "date": at, "rubric": "pitch", "quality": 90 if late else 60, "bar": 80, "failed": [] if late else ["signed"], "advisory": ["quotable"]},
-                {"loop": "bland", "date": at, "rubric": "pitch", "quality": 50 if late else 80, "bar": 80, "failed": ["length"] if late else []},
-                {"loop": "stale", "date": at, "rubric": "pitch", "quality": 70, "bar": 80, "failed": ["signed"]}]
+    qat = f"2026-11-{day:02d}T12:05:00"  # bin/score logs after ops-check, so each Quality line lands minutes after its check
+    quality += [{"loop": "tasty", "date": qat, "rubric": "pitch", "quality": 90 if late else 60, "bar": 80, "failed": [] if late else ["signed"], "advisory": ["quotable"]},
+                {"loop": "bland", "date": qat, "rubric": "pitch", "quality": 50 if late else 80, "bar": 80, "failed": ["length"] if late else []},
+                {"loop": "stale", "date": qat, "rubric": "pitch", "quality": 70, "bar": 80, "failed": ["signed"]}]
 open(f"{d}/runs.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in runs))
 open(f"{d}/quality.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in quality) + "not json\n")
 c = lambda i, loop, target: {"id": i, "date": "2026-11-09", "loop": loop, "pr": f"https://github.com/o/r/pull/{i}", "change": "c",
                               "metric": "good", "better": "higher", "targets": target, "runs": 2}
-open(f"{d}/improvements.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in (c("q1", "tasty", "SIGNED"), c("q2", "bland", "lacks"), c("q3", "stale", "signed"))))
+one = lambda i, loop, target: {**c(i, loop, target), "runs": 1}
+quality.append({"loop": "late", "date": "2026-11-11T12:05:00", "rubric": "pitch", "quality": 40, "bar": 80, "failed": ["signed"]})
+for day in range(1, 22): runs.append({"loop": "late", "date": f"2026-11-{day:02d}T12:00:00", "check": "pass"})
+open(f"{d}/runs.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in runs))
+open(f"{d}/quality.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in quality) + "not json\n")
+open(f"{d}/improvements.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in (c("q1", "tasty", "SIGNED"), c("q2", "bland", "lacks"), c("q3", "stale", "signed"),
+    one("q4", "late", "signed"), one("q5", "plain", "signed"))))
 EOF
 
 python3 fleet/fleet.py >/dev/null
@@ -55,4 +62,6 @@ expect "kept: its target criterion stopped failing (matched ignoring case) and Q
 expect "reverted: Quality fell below the worst before, with checks and Good unchanged" "O '.q2 | .outcome == \"reverted\" and .pass_rate_after == 1 and (.result | endswith(\"Quality fell to 50, worse than 80\"))'"
 expect "reverted: its target criterion still fails in the window" "O '.q3 | .outcome == \"reverted\" and (.result | contains(\"came back in 2 of 2 runs\"))'"
 expect "--json gives each loop's Quality and how often each counted criterion failed in its last 7 runs" "jq -e '.quality == {\"tasty\":{\"quality\":90,\"bar\":80,\"as_of\":\"2026-11-21\",\"rubric\":\"pitch\",\"runs\":7,\"fails\":{}},\"bland\":{\"quality\":50,\"bar\":80,\"as_of\":\"2026-11-21\",\"rubric\":\"pitch\",\"runs\":7,\"fails\":{\"length\":7}},\"stale\":{\"quality\":70,\"bar\":80,\"as_of\":\"2026-11-21\",\"rubric\":\"pitch\",\"runs\":7,\"fails\":{\"signed\":7}}}' $D/read.json >/dev/null"
+expect "runs=1: the run's Quality, logged minutes after its check, is in the window" "O '.q4 | .outcome == \"reverted\" and (.result | contains(\"came back in 1 of 1 run\"))'"
+expect "a loop with no Quality lines is read on its checks and Good alone" "O '.q5 | .outcome == \"kept\" and (has(\"quality_before\") or has(\"quality_after\") | not)'"
 exit $fail

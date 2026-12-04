@@ -60,7 +60,8 @@ def outcome(c, pr, rs, qs=()):
     worst = lambda w: (min if c["better"] == "higher" else max)(v for _, v in w) if w else None
     now, was = rate(after), rate(before)
     seen = sum(r["check"] != "pass" and target.lower() in str(r.get("detail") or "").lower() for r in after)
-    q_after = [q for q in qs if merged_at < q["at"] <= after[-1]["at"]]
+    end = next((r["at"] for r in rs if r["at"] > after[-1]["at"]), None)  # a run's Quality lands just after its check line
+    q_after = [q for q in qs if merged_at < q["at"] and (end is None or q["at"] < end)]
     seen += sum(target.lower() in [f.lower() for f in q.get("failed") or []] for q in q_after)
     q_was = min((q["quality"] for q in [q for q in qs if opened and q["at"] < opened][-BEFORE:]), default=None)
     q_now = min((q["quality"] for q in q_after), default=None)
