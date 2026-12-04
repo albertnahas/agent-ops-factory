@@ -27,6 +27,7 @@ def load_config():
             "improvements": path("improvements", "improvements.jsonl"), "kpi": path("kpi", "kpi.jsonl"), "goods": path("goods", "goods.jsonl"),
             "reruns": path("reruns", "reruns.json"),
             "achievements": path("achievements", "achievements.jsonl"),
+            "signal": path("signal", "signal.jsonl"),
             "eval": path("eval", "eval/result.json"),
             "refresh": cfg.get("refresh", "Rebuilt by fleet.py"), "waiting": cfg.get("waiting", {}), "talk": cfg.get("talk", {})}
 
