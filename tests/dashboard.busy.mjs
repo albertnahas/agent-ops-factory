@@ -30,7 +30,8 @@ const read = (page) => page.evaluate(() => {
   const busy = [...document.querySelectorAll('.fx-busy')].filter((b) => b.offsetParent);
   const anim = (e) => e ? getComputedStyle(e).animationName : null;
   const first = busy[0], face = first?.querySelector('.fx-face');
-  return {busy: busy.map((b) => b.dataset.loop || b.getAttribute('aria-label')?.split(',')[0]).sort(), faces: document.querySelectorAll('.fx-face.busy').length,
+  const chip = document.querySelector('.fx-fnode.fx-busy');
+  return {pulse: anim(chip), busy: busy.map((b) => b.dataset.loop || b.getAttribute('aria-label')?.split(',')[0]).sort(), faces: document.querySelectorAll('.fx-face.busy').length,
     glow: anim(first), bob: anim(face), blink: anim(face?.querySelector('.eye')), bars: busy.map((b) => b.querySelector('.fx-prog').className).sort(),
     title: document.querySelector('.fx-run')?.title, size: Object.fromEntries([...document.querySelectorAll('.fx-lrow[data-loop]')].map((b) => [b.dataset.loop, b.offsetWidth + 'x' + b.offsetHeight])), width: document.documentElement.scrollWidth - innerWidth};
 });

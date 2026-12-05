@@ -255,10 +255,10 @@ expect "cost: says once what the cost is and isn't; no page errors; nothing wide
 # stops once the builder's trust in the run runs out, at phone width, on the desktop graph and with reduced motion
 perl -e 'alarm 90; exec @ARGV' node tests/dashboard.busy.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/busy.json"
 b() { jq -e "$1" "$AGENT_OPS_DIR/busy.json" >/dev/null; }
-expect "busy: two running loops glow and work on the phone; the one whose trust ran out before the page opened doesn't" "b '.phone.busy == [\"blog-writer\", \"shop-daily-ops\"] and .phone.faces == 2 and [.phone.glow, .phone.bob, .phone.blink] == [\"fx-glow\", \"fx-bob\", \"fx-blink\"]'"
+expect "busy: two running loops shine green like a failing one does red, and work, on the phone; the one whose trust ran out before the page opened doesn't" "b '.phone.busy == [\"blog-writer\", \"shop-daily-ops\"] and .phone.faces == 2 and [.phone.glow, .phone.bob, .phone.blink] == [\"fx-shine\", \"fx-bob\", \"fx-blink\"]'"
 expect "busy: a bar fills toward the usual length, and slides once a run is past it; the tooltip says since when and how long it usually takes" "b '.phone.bars == [\"fx-prog\", \"fx-prog over\"] and (.phone.title | test(\"^Running now, since [0-9]{2}:[0-9]{2}, usually about [0-9]+ min\$\"))'"
 expect "busy: a run stops glowing by itself once its trust runs out, with no new data, and no row changes size" "b '.later.busy == [\"shop-daily-ops\"] and .later.faces == 1 and .later.size == .phone.size'"
-expect "busy: the desktop graph's chips glow too, and its zoom survives the redraw; reduced motion keeps the ring and bar, with nothing moving" "b '(.desktop.busy | length == 2) and .desktop.kept == {busy: [\"shop-daily-ops\"], zoom: true}' && b '.still.busy == .phone.busy and [.still.glow, .still.bob, .still.blink] == [\"none\", \"none\", \"none\"]'"
+expect "busy: the desktop graph's chips pulse green as failing ones pulse red, and its zoom survives the redraw; reduced motion keeps the green marks and bar, with nothing moving" "b '(.desktop.busy | length == 2) and .desktop.pulse == \"fx-pulse-ok\" and .desktop.kept == {busy: [\"shop-daily-ops\"], zoom: true}' && b '.still.busy == .phone.busy and [.still.glow, .still.bob, .still.blink] == [\"none\", \"none\", \"none\"]'"
 expect "busy: no page errors; nothing wider than the phone" "b '.errors == [] and .phone.width == 0 and .still.width == 0'"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

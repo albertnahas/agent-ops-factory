@@ -413,20 +413,25 @@ textarea.fx-input { resize: vertical; }
   @keyframes fx-flow { to { stroke-dashoffset: -28; } }
   @keyframes fx-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-bad) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 }
-/* a loop mid-run: its tile glows, its face bobs and blinks, and a bar along the tile's foot fills toward its usual length (a
-   sliding bar when it has none or has gone past it). Shadows and transforms only, so nothing around it moves */
-.fx-busy { position: relative; overflow: hidden; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-ok) 60%, transparent); }
+/* a loop mid-run wears the failing tile's marks in green: a row's left border, a chip's border, tint and pulse. Its face bobs
+   and blinks, and a bar along the tile's foot fills toward its usual length (a sliding bar when it has none or has gone
+   past it). Colours, shadows and transforms only, so nothing around it moves; running outranks failing while it lasts */
+.fx-busy { position: relative; overflow: hidden; }
+.fx-row.fx-busy { border-left-color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 6%, var(--fx-card)); }
+.fx-fnode.fx-busy { border-color: color-mix(in srgb, var(--color-ok) 60%, transparent); background: color-mix(in srgb, var(--color-ok) 8%, var(--fx-card)); }
 .fx-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--color-ok) 18%, transparent); }
 .fx-prog i { display: block; height: 100%; width: var(--fx-done, 100%); background: var(--color-ok); }
 .fx-prog.over i { opacity: .5; }
 .fx-run { color: var(--color-ok); font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) {
-  .fx-busy, .fx-fnode.fx-busy[data-tone="bad"] { animation: fx-glow 2.4s ease-in-out infinite; }
+  .fx-row.fx-busy { animation: fx-shine 2s ease-in-out infinite; }
+  .fx-fnode.fx-busy:not(.fx-fend) { animation: fx-pulse-ok 2s ease-out infinite; }
   .fx-face.busy { animation: fx-bob 1s steps(1, end) infinite; }
   .fx-face.busy .eye { transform-box: fill-box; transform-origin: center; animation: fx-blink 3.6s infinite; }
   .fx-prog i { animation: fx-fill var(--fx-left) linear forwards; }
   .fx-prog.over i { width: 35%; opacity: 1; animation: fx-slide 1.8s ease-in-out infinite alternate; }
-  @keyframes fx-glow { 50% { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-ok) 85%, transparent), inset 0 0 16px color-mix(in srgb, var(--color-ok) 22%, transparent); } }
+  @keyframes fx-shine { 50% { border-left-color: color-mix(in srgb, var(--color-ok) 35%, transparent); background: color-mix(in srgb, var(--color-ok) 13%, var(--fx-card)); } }
+  @keyframes fx-pulse-ok { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ok) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
   @keyframes fx-bob { 50% { transform: translateY(-2px); } }
   @keyframes fx-blink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.15); } }
   @keyframes fx-fill { to { width: 95%; } }
@@ -2231,7 +2236,7 @@ const anyRow = (id) => { const l = dash.data('loops'); return l.status === 'ok' 
 const SHEETS = {
   loop: ({id}) => {
     const r = anyRow(id); if (!r) return null;
-    return {title: shortName(r.loop), face: r, handle: looks().get(r.loop)?.handle, tone: TONE[r.status], sub: [LABEL[r.status], r.project || 'General', r.loop !== shortName(r.loop) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
+    return {title: shortName(r.loop), face: r, handle: looks().get(r.loop)?.handle, tone: TONE[r.status], sub: [busyAt(r) && 'Running now', LABEL[r.status], r.project || 'General', r.loop !== shortName(r.loop) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
       const reg = registered(r);
       [loopMission(r), loopHealth(r), reg && loopGoal(r), reg && loopWho(r), reg && loopOrders(r), loopChanges(r), defsRow(r), loopLook(r), loopActs(r)].forEach((x) => x && box.append(x));
       if (registered(r)) loopTalk(r, box);
