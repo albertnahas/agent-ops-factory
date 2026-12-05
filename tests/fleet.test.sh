@@ -449,6 +449,12 @@ json.dump([], open(f"{d}/actions.json", "w")); json.dump({}, open(f"{d}/applied.
 P
 sync() { AGENT_OPS_DIR=$O FLEET_CONFIG=$O/fleet.json python3 fleet/sync_check.py > "$O/said" 2>&1; }
 expect "a receipt from the second the data was written passes" "sync"
+expect "no git history for the registry prints no Good" "! grep -q '^good:' $O/said"
+git -C "$O" init -q; touch "$O/REGISTRY.md"; git -C "$O" add REGISTRY.md
+GIT_COMMITTER_DATE=$(date -v-1H +%FT%T 2>/dev/null || date -d '1 hour ago' +%FT%T) git -C "$O" -c user.name=t -c user.email=t@t commit -qm old
+expect "no registry change after the receipt reports Good 0" "sync && grep -q '^good: 0.0 lower\$' $O/said"
+echo x >> "$O/REGISTRY.md"; GIT_COMMITTER_DATE=$(date -v+1H +%FT%T 2>/dev/null || date -d "1 hour" +%FT%T) git -C "$O" -c user.name=t -c user.email=t@t commit -qam new
+expect "a registry change after the receipt reports the hours it has waited" "FLEET_NOW=\$(date -v+3H +%FT%T 2>/dev/null || date -d '3 hours' +%FT%T) sync; grep -q '^good: 2\\.[0-9] lower\$' $O/said"
 jq '.kit_pull = "fatal: Not possible to fast-forward"' "$O/fleet/receipt.json" > "$O/r" && cp "$O/fleet/receipt.json" "$O/r0" && mv "$O/r" "$O/fleet/receipt.json"
 expect "a failed kit pull in the receipt fails the check" "! sync && grep -q \"kit didn't update: fatal\" $O/said"
 mv "$O/r0" "$O/fleet/receipt.json"

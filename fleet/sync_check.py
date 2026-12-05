@@ -2,7 +2,7 @@
 """Outcome check for SYNC.md: the receipt names the six uploads, is no older than the data files fleet.py wrote (so the
 dashboard shows what the builder holds), carries the page it published, records no failed kit pull, the cloud snapshot was
 taken in the same run, the Apply step ran in it, and no action row from the page has waited over 24 hours."""
-import hashlib, json, sys
+import hashlib, json, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fleet import C, clock, when
@@ -29,4 +29,10 @@ if acts is None or abs(at - (D / "actions.json").stat().st_mtime) > 3600: bad.ap
 elif old := [a for a in acts if a.get("id") not in (done or {}) and (t := when(a.get("at"))) and (clock() - t).total_seconds() > 86400]:
     bad.append(f"{len(old)} of the page's actions waited over 24 hours: run fleet.py --apply by hand and read what it says")
 print("; ".join(bad) or f"dashboard synced at {rec['at'][:16]}, {len(snap.get('routines', []))} routines")
+if at:  # Good: hours the oldest registry change the dashboard doesn't show yet has waited; silent if git can't be read
+    try:
+        g = subprocess.run(["git", "-C", str(C["registry"].parent), "log", "--format=%cI", "--", C["registry"].name], capture_output=True, text=True, check=True).stdout.split()
+        new = [t for t in map(when, g) if t and t.timestamp() > at]
+        print(f"good: {(clock() - min(new)).total_seconds() / 3600 if new else 0:.1f} lower")
+    except (OSError, subprocess.CalledProcessError): pass
 sys.exit(1 if bad else 0)
