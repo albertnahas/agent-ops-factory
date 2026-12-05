@@ -1,7 +1,8 @@
 // Opens the demo fleet's dashboard with three loops marked mid-run, as fleet.py marks a launchd job that hasn't ended: one
 // within its usual length, one past it whose trust runs out a few seconds in, and one whose trust ran out before the page
-// opened. Prints one JSON line: which tiles glow at phone width, then once the second has run out, on the desktop graph,
-// and with reduced motion; the motion each uses, page errors and the page's width.
+// opened. Prints one JSON line: which tiles glow at phone width, then once the second has run out, on the desktop graph
+// (zoomed in before that redraw, and still zoomed after it),
+// and with reduced motion; the motion each uses, each row's size, page errors and the page's width.
 // Usage: node tests/dashboard.busy.mjs <dashboard.html> [video folder]   A video folder records the phone journey there.
 const pw = await import(process.env.PLAYWRIGHT || 'playwright').catch(() => null);
 if (!pw) { console.error('playwright not found'); process.exit(2); }
@@ -31,7 +32,7 @@ const read = (page) => page.evaluate(() => {
   const first = busy[0], face = first?.querySelector('.fx-face');
   return {busy: busy.map((b) => b.dataset.loop || b.getAttribute('aria-label')?.split(',')[0]).sort(), faces: document.querySelectorAll('.fx-face.busy').length,
     glow: anim(first), bob: anim(face), blink: anim(face?.querySelector('.eye')), bars: busy.map((b) => b.querySelector('.fx-prog').className).sort(),
-    title: first?.title, width: document.documentElement.scrollWidth - innerWidth};
+    title: document.querySelector('.fx-run')?.title, size: Object.fromEntries([...document.querySelectorAll('.fx-lrow[data-loop]')].map((b) => [b.dataset.loop, b.offsetWidth + 'x' + b.offsetHeight])), width: document.documentElement.scrollWidth - innerWidth};
 });
 const out = {};
 let {ctx, page} = await open({viewport: phone, ...(video && {recordVideo: {dir: video, size: phone}})});
@@ -42,7 +43,10 @@ out.later = await read(page);
 if (video) { await page.locator('.fx-busy').first().click(); await page.waitForTimeout(2500); }
 await ctx.close();
 ({ctx, page} = await open({viewport: {width: 1280, height: 900}}));
-out.desktop = await read(page); await ctx.close();
+out.desktop = await read(page);
+/* the redraw when a run's trust runs out keeps the graph where the reader left it */
+await page.click('[data-cv="in"]'); const zoom = await page.evaluate(() => CV.s); await page.waitForTimeout(5000);
+out.desktop.kept = {busy: (await read(page)).busy, zoom: await page.evaluate((z) => CV.s === z, zoom)}; await ctx.close();
 ({ctx, page} = await open({viewport: phone, reducedMotion: 'reduce'}));
 out.still = await read(page); await ctx.close();
 out.errors = errors;

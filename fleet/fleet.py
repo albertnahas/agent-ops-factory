@@ -206,6 +206,11 @@ def launchd_jobs():
     for l in subprocess.run(["ps", "-A", "-o", "pid=,etime="], capture_output=True, text=True, errors="replace").stdout.split("\n"):
         m = re.match(r"\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$", l)
         if m: up[m.group(1)] = sum(int(v or 0) * k for v, k in zip(m.groups()[1:], (86400, 3600, 60, 1)))
+    parent, mine, p = {}, set(), str(os.getpid())  # this build and the processes above it: a job running the build isn't a run to show
+    for l in subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, errors="replace").stdout.split("\n"):
+        m = re.match(r"\s*(\d+)\s+(\d+)\s*$", l)
+        if m: parent[m.group(1)] = m.group(2)
+    while p in parent and p not in mine: mine.add(p); p = parent[p]
     for p in sorted(C["launch_agents"].glob("*.plist")):
         try:
             pl = plistlib.loads(p.read_bytes())
@@ -227,7 +232,7 @@ def launchd_jobs():
             # a running job's last exit is history, unless launchd keeps it alive, it didn't end on a stop (SIGTERM, -15) and
             # it was restarted within the hour: then it is crashing now
             "exit": code if not running or (pl.get("KeepAlive") and code not in (None, 0, -15) and up.get(pid, 3600) < 3600) else None,
-            "running": running, "up": up.get(pid) if running else None,  # seconds this run has gone on
+            "running": running, "up": up.get(pid) if running and pid not in mine else None,  # seconds this run has gone on
             "spec": spec or None,
             "interval": interval,
             "oneoff": bool(cals) and all("Month" in c and "Day" in c for c in cals),

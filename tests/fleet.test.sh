@@ -12,7 +12,7 @@ trap 'rm -rf "$AGENT_OPS_DIR" "$H" "$H.reg"' EXIT
 mkdir "$AGENT_OPS_DIR/bin" && export PATH="$AGENT_OPS_DIR/bin:$PATH"
 printf '#!/bin/sh\n[ "$1" = list ] && cat "$AGENT_OPS_DIR/launchctl.txt" 2>/dev/null; exit 0\n' > "$AGENT_OPS_DIR/bin/launchctl"
 printf '#!/bin/sh\ncat "$AGENT_OPS_DIR/crontab.txt" 2>/dev/null; exit 0\n' > "$AGENT_OPS_DIR/bin/crontab"
-printf '#!/bin/sh\ncat "$AGENT_OPS_DIR/ps.txt" 2>/dev/null; exit 0\n' > "$AGENT_OPS_DIR/bin/ps"  # and ps: pid, how long it has run
+printf '#!/bin/sh\ncase "$*" in *ppid*) sed "s/^SELF /$PPID /" "$AGENT_OPS_DIR/tree.txt";; *) cat "$AGENT_OPS_DIR/ps.txt";; esac 2>/dev/null; exit 0\n' > "$AGENT_OPS_DIR/bin/ps"  # and ps: pid, how long it has run; its pid=,ppid= table, SELF the builder's own pid
 chmod +x "$AGENT_OPS_DIR/bin/"*
 fail=0
 expect() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fail=1; fi; }
@@ -422,15 +422,17 @@ printf '{"loop":"quiet","date":"%s","check":"pass"}\n' "$(ago 300)" "$(ago 60)" 
 expect "one long outage in its ledger doesn't buy a dead job weeks of slack" "build && [ \"\$(get quiet .status)\" = silent ]"
 mk running; python3 - "$O/la" <<'P'
 import plistlib, sys
-for n in ("work", "slow", "rest"): open(f"{sys.argv[1]}/{n}.plist", "wb").write(plistlib.dumps({"Label": f"com.t.{n}", "StartCalendarInterval": {"Hour": 9}}))
+for n in ("work", "slow", "rest", "self"): open(f"{sys.argv[1]}/{n}.plist", "wb").write(plistlib.dumps({"Label": f"com.t.{n}", "StartCalendarInterval": {"Hour": 9}}))
 open(f"{sys.argv[1]}/keep.plist", "wb").write(plistlib.dumps({"Label": "com.t.keep", "KeepAlive": True}))
 P
-printf 'PID\tStatus\tLabel\n41\t0\tcom.t.work\n43\t0\tcom.t.slow\n-\t0\tcom.t.rest\n42\t0\tcom.t.keep\n' > "$O/launchctl.txt"; printf '   41    05:00\n   43    01:00:00\n   42 1-00:00:00\n' > "$O/ps.txt"
-reg '| work | P | mac | com.t.work | daily | | | you | |' '| slow | P | mac | com.t.slow | daily | | | you | |' '| rest | P | mac | com.t.rest | daily | | | you | |' '| keep | P | mac | com.t.keep | always | | | you | |' > "$O/REGISTRY.md"
+printf 'PID\tStatus\tLabel\n41\t0\tcom.t.work\n43\t0\tcom.t.slow\n-\t0\tcom.t.rest\n42\t0\tcom.t.keep\n44\t0\tcom.t.self\n' > "$O/launchctl.txt"; printf '   41    05:00\n   43    01:00:00\n   42 1-00:00:00\n   44    02:00\n' > "$O/ps.txt"
+printf 'SELF 45\n45 44\n44 1\n41 1\n' > "$O/tree.txt"
+reg '| work | P | mac | com.t.work | daily | | | you | |' '| slow | P | mac | com.t.slow | daily | | | you | |' '| rest | P | mac | com.t.rest | daily | | | you | |' '| keep | P | mac | com.t.keep | always | | | you | |' '| self | P | mac | com.t.self | daily | | | you | |' > "$O/REGISTRY.md"
 for s in 600 900 1200; do for l in work rest; do printf '{"loop":"%s","date":"%s","subtype":"success","exit":0,"secs":%s}\n' $l "$(ago 30)" $s; done; done > "$O/runs.jsonl"
 span() { python3 -c 'import datetime as d, json, sys; r = json.load(sys.stdin); print(round((d.datetime.fromisoformat(r["running_until"]) - d.datetime.fromisoformat(r["running_since"])).total_seconds() / 60))' <<<"$(get "$1" .)"; }
 expect "a run launchd hasn't ended carries since when and its usual length, trusted to its usual end plus as long again, 30 min at least" "build && [ \"\$(get work .usual_secs)\" = 900 ] && [ \"\$(span work)\" = 45 ]"
 expect "one past its usual end, or with none, is trusted 30 min from the build; an ended or kept-alive job isn't running" "[ \"\$(span slow)\" = 90 ] && [ \"\$(get slow .usual_secs)\" = null ] && [ \"\$(get rest .running_since)\$(get keep .running_since)\" = nullnull ] && scalar"
+expect "the job running this build isn't shown running, or every page it builds would glow" "[ \"\$(get self .running_since)\" = null ]"
 
 mk statuses; reg "$(row run)" "$(row can)" "$(row tmo)" "$(row gone)" "$(row late)" > "$O/REGISTRY.md"
 cloud "$(for r in run:running can:cancelled tmo:timed_out; do routine "\"${r%%:*}\"" true null "\"${r#*:}\"" "\"$(day 1)\""; printf ,; done)$(routine '"late"' true "\"$(day 2)\"")"
