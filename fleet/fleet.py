@@ -227,7 +227,7 @@ def launchd_jobs():
             # a running job's last exit is history, unless launchd keeps it alive, it didn't end on a stop (SIGTERM, -15) and
             # it was restarted within the hour: then it is crashing now
             "exit": code if not running or (pl.get("KeepAlive") and code not in (None, 0, -15) and up.get(pid, 3600) < 3600) else None,
-            "running": running,
+            "running": running, "up": up.get(pid) if running else None,  # seconds this run has gone on
             "spec": spec or None,
             "interval": interval,
             "oneoff": bool(cals) and all("Month" in c and "Day" in c for c in cals),
@@ -476,14 +476,14 @@ def definitions(reg, kind, ref, item, roots):
 
 def fixture_jobs(f):
     """Jobs from a fixture file in place of launchd and the crontab, for a replay: {label: {"cron": "30 9 * * *"} or
-    {"interval": seconds}, optionally "loaded" (default true) and "exit"}. Nothing on this machine is read."""
+    {"interval": seconds}, optionally "loaded" (default true), "exit" and "up" (running now, for that many seconds)}. Nothing on this machine is read."""
     jobs = {}
     for label, j in json.loads(f.read_text()).items():
         spec = cron_spec(j["cron"]) if j.get("cron") else None
         jobs[label] = {"schedule": j.get("cron") or (every(j["interval"]) if j.get("interval") else ""),
                        "vendor": False, "loaded": j.get("loaded", True), "exit": j.get("exit"), "spec": spec,
                        "interval": j.get("interval"), "oneoff": False, "daemon": False, "keepalive": False,
-                       "log_at": None, "runner": None, "log": None}
+                       "log_at": None, "runner": None, "log": None, "running": "up" in j, "up": j.get("up")}
     return jobs
 
 def ledger(now):
@@ -524,6 +524,7 @@ def ledger(now):
         out[loop] = {
             "last": max(r["date"] for r in rs), "last_ok": last_ok, "detail": clip(detail),
             "secs": finite(claude[-1].get("secs")) if claude else None,
+            "usual": statistics.median(s) if (s := [v for r in claude[-10:] if (v := finite(r.get("secs")))]) else None,
             "passes": passes, "total": total, "chronic": last7.count("fail") >= 3,
             "fails7": f"{last7.count('fail')} of last {len(last7)}",
             "cost": round(sum(r["cost"] for r in win_claude), 2),
@@ -985,6 +986,12 @@ def build():
             row["detail"] = ("its output file's name is worked out as it runs, so when it last ran is unknown" if j.get("unset") == "$" else
                              f"its output file uses {j['unset']}, which the crontab doesn't set, so when it last ran is unknown" if j.get("unset") else
                              "cron keeps no record of runs: send this line's output to a file (>> file 2>&1) to see when it last ran")
+        if j and j.get("up") is not None and not j["daemon"]:  # a run launchd started that hasn't ended
+            since, usual = now - dt.timedelta(seconds=j["up"]), dt.timedelta(seconds=led[loop]["usual"] if loop in led and led[loop]["usual"] else 0)
+            # a page built mid-run trusts it until the run's usual end (now, if that has passed), plus as long again, 30 min at least
+            row.update(running_since=since.astimezone().isoformat(timespec="seconds"),  # with its offset, so any reader's clock agrees
+                       running_until=(max(since + usual, now) + max(usual, dt.timedelta(minutes=30))).astimezone().isoformat(timespec="seconds"))
+        if loop in led: row["usual_secs"] = led[loop]["usual"]
         checked = (loop in led and led[loop]["has_checks"]) or bool(check)
         late = False
         if spec and row["last_run"]:
@@ -1066,7 +1073,7 @@ def build():
     said = talk(rows, now)
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
-            "next_due", "next_runs", "took", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "read_by", "supervisor", "supervisor_issue",
+            "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at",
             "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", *KPI.values()]
