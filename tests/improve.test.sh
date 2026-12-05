@@ -132,9 +132,16 @@ expect "the summary says what is owed"                   "grep -q 'reverts owed:
 chk() { python3 improver/check.py > "$D/said"; }
 expect "check fails while a revert is owed"              "! chk && grep -q 's1 was reverted with no revert_pr' $D/said"
 for i in s1 w1 g1 b1 r1; do echo "{\"id\":\"$i\",\"revert_pr\":\"https://github.com/o/r/pull/1$i\"}" >> "$D/improvements.jsonl"; done
-expect "from 6 read changes the bar is the Floor, 1 in 3" "chk && [ \"\$(tail -1 $D/said)\" = 'good: 0.500 higher 0.333' ]"
+expect "its Good counts the kept changes whose Good rose, within 30 days" "chk && [ \"\$(tail -1 $D/said)\" = 'good: 2 higher' ]"
 cp "$D/improvements.jsonl" "$D/imp.ok" && grep '"k1"' "$D/imp.ok" > "$D/improvements.jsonl"
-expect "before 6 are read it prints the hit rate as its Good with no bar" "chk && [ \"\$(tail -1 $D/said)\" = 'good: 1.000 higher' ]"
+expect "a kept change whose Good only held counts none" "chk && [ \"\$(tail -1 $D/said)\" = 'good: 0 higher' ]"
+kept() { printf '%s\n' "{\"id\":\"$1\",\"date\":\"$2\",\"loop\":\"up\",\"better\":\"$3\"}" "{\"id\":\"$1\",\"outcome\":\"kept\",\"moved\":true,\"baseline\":$4,\"after\":$5}"; }
+kept l1 2026-10-22 higher 5 9 > "$D/improvements.jsonl"
+expect "a kept, lifted change opened 31 days ago counts none" "chk && [ \"\$(tail -1 $D/said)\" = 'good: 0 higher' ]"
+kept l2 2026-10-23 higher 5 9 > "$D/improvements.jsonl"
+expect "a kept, lifted change opened 30 days ago counts" "chk && [ \"\$(tail -1 $D/said)\" = 'good: 1 higher' ]"
+kept l3 2026-11-09 lower 35 30 > "$D/improvements.jsonl"
+expect "lower is better: a Good after below the one before counts" "chk && [ \"\$(tail -1 $D/said)\" = 'good: 1 higher' ]"
 full='"date":"2026-11-22","pr":"https://github.com/o/r/pull/20","change":"Shorter steps","trace":["runs.jsonl:4"],"hypothesis":"h","metric":"good","better":"higher","targets":"lacks: Published","runs":1,"read_date":"2026-11-23"'
 cp "$D/imp.ok" "$D/improvements.jsonl"
 echo "{\"id\":\"a1\",\"loop\":\"up\",$full}" >> "$D/improvements.jsonl"
