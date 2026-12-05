@@ -13,8 +13,8 @@ Make the loops with Improver on in the registry meet their Floors, by small chan
 
 The improver is execution, the supervisor is strategy. The supervisor decides what a loop tries (experiments, priorities, domain bets) through Orders, and graduates an Order that wins at its read date into the charter body by a graded PR. The improver makes the loop carry out its charter as it stands more reliably and cheaply: steps that fail or get skipped, wasted turns or cost, unclear or contradictory instructions, tool errors, check failures. The test: a change a domain expert would make is the supervisor's, one an agent engineer would make is the improver's. A strategy-shaped finding ("listings never pay off, stop them") goes as one line to the loop's supervisor, or with none through the chief of staff, never as a PR.
 
-- **Floor:** a hit rate of at least 1 in 3, once 6 changes are read
-- **Source:** `improvements.jsonl`, read by `fleet/improve_read.py`
+- **Floor:** at least 1 kept change a month that lifted its loop's Good
+- **Source:** `improvements.jsonl`, each kept change against the Good of the loop it changed (`goods.jsonl`), read by `improver/check.py`; the hit rate stays in its output
 <!-- /mission -->
 
 ## Kill switch
@@ -54,4 +54,4 @@ The improver is execution, the supervisor is strategy. The supervisor decides wh
 
 ## Outcome check
 
-`OPS_LOOP=improver <ops-check> -- python3 <factory>/improver/check.py`. It passes when today's KPI lines are in for every loop with Improver on, every reverted change has its revert PR, no loop has more than one open change, and each change opened today names every opening field, a window of 1 to 3 runs and a loop with Improver on. It prints the hit rate as this loop's North Star.
+`OPS_LOOP=improver <ops-check> -- python3 <factory>/improver/check.py`. It passes when today's KPI lines are in for every loop with Improver on, every reverted change has its revert PR, no loop has more than one open change, and each change opened today names every opening field, a window of 1 to 3 runs and a loop with Improver on. It prints, as `good:`, the count of changes kept in the last 30 days that lifted their loop's Good, with the hit rate in the human-readable line.
