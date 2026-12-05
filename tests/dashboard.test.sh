@@ -2,7 +2,7 @@
 # Checks the dashboard page itself in headless Chromium: the Factory graph stays fast on dense check graphs, the phone's
 # route list shows its first rows and a See all, a big fleet's Factory asks for a project, one drawer serves every loop, and rows the
 # builder may let through (a name that isn't a string, a loop named you or nobody, a due that isn't a date, a right-to-left
-# or very long project) still draw both tabs.
+# or very long project) still draw both tabs, and a loop mid-run glows and stops glowing on its own.
 # Usage: tests/dashboard.test.sh   Needs bash, python3, node and Playwright (PLAYWRIGHT=<path to its index.mjs> if node
 # can't find it). Without Playwright it fails, unless DASHBOARD_TEST=skip. Writes only to a temp folder.
 set -uo pipefail
@@ -250,5 +250,15 @@ expect "cost: by loop, project and model, dearest first; the loops add up to the
 expect "cost: older runs are Model unknown, newer ones by model, with no run count there" "c '[.month.lists[\"By Claude model\"][][0]] | index(\"Model unknown\") != null and index(\"Opus 5.5\") != null' && c 'all(.month.lists[\"By Claude model\"][]; .[2] | test(\"^[0-9]+%\$\"))'"
 expect "cost: a loop opens its drawer, Back returns to Cost, Escape closes; Fleet health shows the same 30 days" "c '(.month.vs | capture(\"(?<n>\\\\\$[0-9,]+) in the last 30\").n) as \$n | .loop.title == \"shop-social-morning\" and .back == \"Cost\" and .closed and (.health | startswith(\$n + \" in 30 days\"))'"
 expect "cost: says once what the cost is and isn't; no page errors; nothing wider than the phone" "c '(.week.note | test(\"API-equivalent.*Paid APIs\")) and .errors == [] and .week.width == 0 and .month.width == 0'"
+
+# a loop mid-run, on the same demo: its tile glows, its face bobs and blinks, a bar fills toward its usual length, and it
+# stops once the builder's trust in the run runs out, at phone width, on the desktop graph and with reduced motion
+perl -e 'alarm 90; exec @ARGV' node tests/dashboard.busy.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/busy.json"
+b() { jq -e "$1" "$AGENT_OPS_DIR/busy.json" >/dev/null; }
+expect "busy: two running loops shine green like a failing one does red, and work, on the phone; the one whose trust ran out before the page opened doesn't" "b '.phone.busy == [\"blog-writer\", \"shop-daily-ops\"] and .phone.faces == 2 and [.phone.glow, .phone.bob, .phone.blink] == [\"fx-shine\", \"fx-bob\", \"fx-blink\"]'"
+expect "busy: a bar fills toward the usual length, and slides once a run is past it; the tooltip says since when and how long it usually takes" "b '.phone.bars == [\"fx-prog\", \"fx-prog over\"] and (.phone.title | test(\"^Running now, since [0-9]{2}:[0-9]{2}, usually about [0-9]+ min\$\"))'"
+expect "busy: a run stops glowing by itself once its trust runs out, with no new data, and no row changes size" "b '.later.busy == [\"shop-daily-ops\"] and .later.faces == 1 and .later.size == .phone.size'"
+expect "busy: the desktop graph's chips pulse green as failing ones pulse red, and its zoom survives the redraw; reduced motion keeps the green marks and bar, with nothing moving" "b '(.desktop.busy | length == 2) and .desktop.pulse == \"fx-pulse-ok\" and .desktop.kept == {busy: [\"shop-daily-ops\"], zoom: true}' && b '.still.busy == .phone.busy and [.still.glow, .still.bob, .still.blink] == [\"none\", \"none\", \"none\"]'"
+expect "busy: no page errors; nothing wider than the phone" "b '.errors == [] and .phone.width == 0 and .still.width == 0'"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

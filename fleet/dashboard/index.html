@@ -413,6 +413,30 @@ textarea.fx-input { resize: vertical; }
   @keyframes fx-flow { to { stroke-dashoffset: -28; } }
   @keyframes fx-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-bad) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 }
+/* a loop mid-run wears the failing tile's marks in green: a row's left border, a chip's border, tint and pulse. Its face bobs
+   and blinks, and a bar along the tile's foot fills toward its usual length (a sliding bar when it has none or has gone
+   past it). Colours, shadows and transforms only, so nothing around it moves; running outranks failing while it lasts */
+.fx-busy { position: relative; overflow: hidden; }
+.fx-row.fx-busy { border-left-color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 6%, var(--fx-card)); }
+.fx-fnode.fx-busy { border-color: color-mix(in srgb, var(--color-ok) 60%, transparent); background: color-mix(in srgb, var(--color-ok) 8%, var(--fx-card)); }
+.fx-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--color-ok) 18%, transparent); }
+.fx-prog i { display: block; height: 100%; width: var(--fx-done, 100%); background: var(--color-ok); }
+.fx-prog.over i { opacity: .5; }
+.fx-run { color: var(--color-ok); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .fx-row.fx-busy { animation: fx-shine 2s ease-in-out infinite; }
+  .fx-fnode.fx-busy:not(.fx-fend) { animation: fx-pulse-ok 2s ease-out infinite; }
+  .fx-face.busy { animation: fx-bob 1s steps(1, end) infinite; }
+  .fx-face.busy .eye { transform-box: fill-box; transform-origin: center; animation: fx-blink 3.6s infinite; }
+  .fx-prog i { animation: fx-fill var(--fx-left) linear forwards; }
+  .fx-prog.over i { width: 35%; opacity: 1; animation: fx-slide 1.8s ease-in-out infinite alternate; }
+  @keyframes fx-shine { 50% { border-left-color: color-mix(in srgb, var(--color-ok) 35%, transparent); background: color-mix(in srgb, var(--color-ok) 13%, var(--fx-card)); } }
+  @keyframes fx-pulse-ok { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ok) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+  @keyframes fx-bob { 50% { transform: translateY(-2px); } }
+  @keyframes fx-blink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.15); } }
+  @keyframes fx-fill { to { width: 95%; } }
+  @keyframes fx-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+}
 </style>
 
 <div class="fx">
@@ -651,8 +675,34 @@ const PROP = {
 };
 const KIT = {chief: ['tophat', 'key'], manager: ['cap', 'clipboard'], support: ['headset', 'envelope'], scout: ['goggles', 'telescope'],
   medic: ['helmet', 'monitor'], writer: ['beret', 'quill'], builder: ['hardhat', 'wrench'], analyst: ['glasses', 'chart']};
+const EYES = 6;  /* FACE_BASE's eye row: the E there blinks, the mouth's doesn't */
 const FACE_INK = {K: '#231c24', F: '#f6e7cf', E: '#231c24', P: '#f4f1ea', L: '#9aa1ab', W: '#ffffff', R: '#d64545', D: '#12261c', G: '#4ade80', A: '#e8c55c', B: '#4cb4f0'};
 const pick = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/* a loop mid-run, as the builder saw it (a launchd job that hadn't ended), for as long as the builder said to trust that */
+const busyAt = (r, now = Date.now()) => Boolean(r.running_since) && Date.parse(r.running_until) > now;
+const minutes = (s) => Math.max(1, Math.round(s / 60)) + ' min';
+const runText = (r) => 'Running now, since ' + new Date(r.running_since).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) + (r.usual_secs ? ', usually about ' + minutes(r.usual_secs) : '');
+/* marks a loop's tile as working: the glow and the bar */
+const busy = (b, r) => {
+  if (!busyAt(r)) return b;
+  const gone = (Date.now() - Date.parse(r.running_since)) / 1000, usual = r.usual_secs, bar = el('span', 'fx-prog');
+  bar.setAttribute('aria-hidden', 'true'); bar.append(el('i'));
+  if (usual && gone < usual) bar.style.cssText = '--fx-done:' + (95 * gone / usual).toFixed(1) + '%;--fx-left:' + Math.round(usual - gone) + 's';
+  else bar.classList.add('over');
+  b.classList.add('fx-busy'); b.append(bar);
+  return b;
+};
+/* draws run again only on new data, so at the next moment a run passes its usual length or stops being trusted, redraw
+   whatever shows it */
+let busyWake;
+const wakeBusy = () => {
+  clearTimeout(busyWake);
+  const l = dash.data('loops'), now = Date.now();
+  const at = (l.status === 'ok' ? l.data : []).filter((r) => busyAt(r, now))
+    .flatMap((r) => [Date.parse(r.running_until), Date.parse(r.running_since) + (r.usual_secs || 0) * 1000]).filter((t) => t > now);
+  if (at.length) busyWake = setTimeout(() => { ['loop-list', 'factory', 'status', 'sheet'].forEach((d) => dash.draw(d)); wakeBusy(); }, Math.min(...at) - now + 500);
+};
+dash.onData(wakeBusy);
 /* a look, 1 to 999, varies a face: its skin, then the colour of its gear. None keeps the colours the project gives */
 const SKIN = ['#f6e7cf', '#f1c9a5', '#d9a47a', '#a86f4c', '#6e4630'];
 const face = (r, size = 22, k = looks().get(r.loop) || r) => {
@@ -663,12 +713,15 @@ const face = (r, size = 22, k = looks().get(r.loop) || r) => {
   const c = dash.colors, n = pick(r.project || r.loop), m = Number.isInteger(k.look) && k.look > 0 ? k.look : null, hat = c[(n + (m ? 1 + Math.floor(m / SKIN.length) % (c.length - 1) : 3)) % c.length];
   const ink = {...FACE_INK, F: m ? SKIN[m % SKIN.length] : FACE_INK.F, S: c[n % c.length], s: c[n % c.length], H: hat, h: hat};
   const paths = {};
-  grid.forEach((row, y) => row.forEach((ch, x) => { if (ch === '.') return; const d = 'M' + x + ' ' + y + 'h1v1h-1z';
-    paths[ink[ch]] = (paths[ink[ch]] || '') + d; if (ch === 's' || ch === 'h') paths.shade = (paths.shade || '') + d; }));
+  grid.forEach((row, y) => row.forEach((ch, x) => { if (ch === '.') return; const d = 'M' + x + ' ' + y + 'h1v1h-1z', at = ch === 'E' && y === EYES ? 'eye' : ink[ch];
+    paths[at] = (paths[at] || '') + d; if (ch === 's' || ch === 'h') paths.shade = (paths.shade || '') + d;
+    if (at === 'eye') paths[ink.F] = (paths[ink.F] || '') + d; }));  /* skin under an eye, so a shut one shows a lid */
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   [['viewBox', '0 0 16 16'], ['width', size], ['height', size], ['shape-rendering', 'crispEdges'], ['aria-hidden', 'true'], ['class', 'fx-face']].forEach(([k, v]) => svg.setAttribute(k, v));
   if (TONE[r.status] === 'bad') svg.classList.add('down');
-  svg.innerHTML = Object.entries(paths).map(([fill, d]) => fill === 'shade' ? '<path d="' + d + '" fill="#000" opacity=".28"/>' : '<path d="' + d + '" fill="' + fill + '"/>').join('');
+  if (busyAt(r)) svg.classList.add('busy');
+  svg.innerHTML = Object.entries(paths).map(([fill, d]) => fill === 'shade' ? '<path d="' + d + '" fill="#000" opacity=".28"/>'
+    : fill === 'eye' ? '<path class="eye" d="' + d + '" fill="' + FACE_INK.E + '"/>' : '<path d="' + d + '" fill="' + fill + '"/>').join('');
   return svg;
 };
 /* a loop's title: its face and its name */
@@ -802,9 +855,9 @@ const cadenceMark = (r) => {
   m.append(icon(name, 11), r.cadence); m.title = what + (r.schedule ? ': ' + r.schedule : '');
   return m;
 };
-/* a loop's second line: its project, how often it runs and when next */
+/* a loop's second line: its project, how often it runs and when next, or that it is running now */
 const whenLine = (r, project) => {
-  const s = el('small'), next = nextText(r);
+  const s = el('small'), next = busyAt(r) ? Object.assign(el('b', 'fx-run', 'Running now'), {title: runText(r)}) : nextText(r);
   [project, cadenceMark(r), next !== r.cadence && next].filter(Boolean).forEach((x, i) => s.append(...(i ? [' · ', x] : [x])));
   return s.childNodes.length ? s : null;
 };
@@ -1234,7 +1287,9 @@ const loopMore = (r) => (more) => { const reg = registered(r); [loopHealth(r), r
 const loopRow = (r, key, grouped) => {
   const right = el('span', 'r');
   right.append(hist(r.history), el('span', '', r.last_run ? rel(r.last_run) : r.result || r.status === 'no record' ? 'unknown' : 'never'));
-  return expandRow(key + r.loop, [dot(TONE[r.status], LABEL[r.status]), titleCell(loopTitle(r), whenLine(r, !grouped && r.project), null, runtimeMark(r)), right], loopMore(r));
+  const li = expandRow(key + r.loop, [dot(TONE[r.status], LABEL[r.status]), titleCell(loopTitle(r), whenLine(r, !grouped && r.project), null, runtimeMark(r)), right], loopMore(r));
+  busy(li.firstChild, r);
+  return li;
 };
 const waitRow = (r, key) => {
   const d = dueIn(r);
@@ -1685,7 +1740,7 @@ const peek = (chip, r) => {
     if (!chip.isConnected) return;
     const spent = r.cost != null ? money(r.cost) + ' in 30 days' : null;
     tip.replaceChildren(el('b', '', r.loop),
-      ...[[upcoming(r) || !r.last_run ? whenText(r) : 'No set next run, so the card shows its last run. ' + whenText(r)],
+      ...[[busyAt(r) && runText(r)], [upcoming(r) || !r.last_run ? whenText(r) : 'No set next run, so the card shows its last run. ' + whenText(r)],
         [r.last_run ? 'Last run ' + rel(r.last_run) + (r.took != null ? ', took ' + took(r.took) : '') + (r.result ? ', ' + r.result + 'ed' : '') : 'Never run', r.checks && r.checks + ' checks passed', spent],
         [r.kpi && 'North Star: ' + goodText(r)]]
         .map((xs) => xs.filter(Boolean).join(' · ')).filter(Boolean).map((t) => el('p', '', t)),
@@ -1721,6 +1776,7 @@ const routeList = (box, g) => {
       const li = el('li'), b = el('button', 'fx-row fx-lrow'); b.type = 'button'; b.dataset.loop = n.id;
       if (URGENT.includes(n.row.status)) b.dataset.tone = TONE[n.row.status];
       b.append(dot(TONE[n.row.status], LABEL[n.row.status]), titleCell(loopTitle(n.row), whenLine(n.row, n.row.project)), icon('right', 14, 'chev'));
+      busy(b, n.row);
       b.onclick = () => openSheet({kind: 'loop', id: n.id}, b);
       li.append(b); return li;
     });
@@ -1762,11 +1818,11 @@ dash.draw('factory', (box) => {
     if (n.kind === 'loop') { b.dataset.tone = TONE[n.row.status]; b.append(dot(TONE[n.row.status], LABEL[n.row.status])); }
     /* one line per chip: status and name; where and how often it runs show on hover and in its drawer */
     const cad = n.kind === 'loop' && n.row.cadence;
-    if (n.kind === 'loop') b.append(face(n.row, 16));
+    if (n.kind === 'loop') { b.append(face(n.row, 16)); busy(b, n.row); }
     b.append(el('span', '', fname(n)));
     const when = n.kind === 'loop' && whenMark(n.row); if (when) b.append(when);
     if (read) b.append(el('b', '', String(read)));
-    b.setAttribute('aria-label', fname(n) + (n.kind === 'loop' ? ', ' + LABEL[n.row.status] + (rt ? ', ' + rt[1] : '') + (cad ? ', ' + cad : '') + (when ? (upcoming(n.row) ? ', next run ' : ', last run ') + when.textContent : '') : n.kind === 'ext' ? (n.service ? ', a service' : ', not in the registry') : '')
+    b.setAttribute('aria-label', fname(n) + (n.kind === 'loop' ? ', ' + LABEL[n.row.status] + (busyAt(n.row) ? ', running now' : '') + (rt ? ', ' + rt[1] : '') + (cad ? ', ' + cad : '') + (when ? (upcoming(n.row) ? ', next run ' : ', last run ') + when.textContent : '') : n.kind === 'ext' ? (n.service ? ', a service' : ', not in the registry') : '')
       + (role ? ', ' + role : '') + (n.glass ? ', break-glass: ' + n.glass : '') + (read ? ', reads ' + read : '') + (gap ? ', nobody reads it' : '') + (issue ? ', ' + issue : ''));
     chips.set(n.id, b);
     return b;
@@ -2147,6 +2203,7 @@ const needsBody = (box) => {
     capped(ul, urgent, 20, 'attn', (r) => {
       const li = el('li'), b = el('button', 'fx-row fx-lrow'); b.type = 'button'; b.dataset.tone = TONE[r.status]; b.dataset.loop = r.loop;
       b.append(dot(TONE[r.status], LABEL[r.status]), titleCell(loopTitle(r), [r.project, reason(r)].filter(Boolean).join(' · '), null, runtimeMark(r)), icon('right', 14, 'chev'));
+      busy(b, r);
       b.onclick = () => openSheet({kind: 'loop', id: r.loop}, b);
       li.append(b); return li;
     });
@@ -2179,7 +2236,7 @@ const anyRow = (id) => { const l = dash.data('loops'); return l.status === 'ok' 
 const SHEETS = {
   loop: ({id}) => {
     const r = anyRow(id); if (!r) return null;
-    return {title: shortName(r.loop), face: r, handle: looks().get(r.loop)?.handle, tone: TONE[r.status], sub: [LABEL[r.status], r.project || 'General', r.loop !== shortName(r.loop) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
+    return {title: shortName(r.loop), face: r, handle: looks().get(r.loop)?.handle, tone: TONE[r.status], sub: [busyAt(r) && 'Running now', LABEL[r.status], r.project || 'General', r.loop !== shortName(r.loop) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
       const reg = registered(r);
       [loopMission(r), loopHealth(r), reg && loopGoal(r), reg && loopWho(r), reg && loopOrders(r), loopChanges(r), defsRow(r), loopLook(r), loopActs(r)].forEach((x) => x && box.append(x));
       if (registered(r)) loopTalk(r, box);
