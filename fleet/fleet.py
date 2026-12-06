@@ -734,12 +734,12 @@ def headline(detail):
     return None if not h or quiet(h) else plain(h[0].upper() + h[1:], 140)
 
 def win(rs, met, floor, now):
-    """A loop's latest achievement in WINDOW days, as (day, text, link): the newest of each Target it met (the achievements
+    """A loop's latest achievement in WINDOW days, as (day, text, link, weight): the newest of each Target it met (the achievements
     ledger) and each passing check that moved its Good the better way or says what its run got done. A failed or idle run
     is none. On one day a met Target beats a Good that moved, which beats a plain line. A line a check repeats unchanged
     dates from the first pass that said it, and counts while its latest pass is in the window; a line with no text (a Good
     the builder logged) neither breaks the repeat nor goes bare: it takes the line its check said within a day before. None when nothing
-    in the window counts. rs: its check lines, oldest first."""
+    in the window counts. Its weight is how much it says: 2 a met Target, 1 a Good that moved, 0 a plain line. rs: its check lines, oldest first."""
     bar, found, prev, said, start, last = level(floor), [], None, None, None, None
     for a in met:
         m, day = LEVEL.search(str(a.get("target"))), iso(str(a.get("date"))[:10])
@@ -759,7 +759,7 @@ def win(rs, met, floor, now):
         if v is not None: prev = v
     since = (now - dt.timedelta(days=WINDOW)).date()
     best = max(((f[0], f[2], i, f) for i, f in enumerate(found) if f[1] >= since), default=None)
-    return best and (best[3][0].isoformat(), best[3][3], best[3][4])
+    return best and (best[3][0].isoformat(), best[3][3], best[3][4], best[1])
 
 def evals():
     """The replay eval's latest scores (eval/result.json, written by eval/replay.py --json) as `Eval:` meta lines, so
@@ -1148,7 +1148,7 @@ def build():
         w = r["loop"] in ours and win(sorted(by.get(r["loop"], []) + ([r.pop("ran")] if "ran" in r else []), key=lambda c: c["at"]), met.get(r["loop"], []), r["floor"], now)
         if not w: continue
         folder, pr, repo = r.get("reports_dir"), REF.search(w[1]), REPO.match(r.get("charter") or "")
-        r.update(win=w[1], win_at=w[0], win_link=w[2] or (where(folder / f"{w[0]}.md") if folder and f"{w[0]}.md" in dated(folder)
+        r.update(win=w[1], win_at=w[0], win_weight=w[3], win_link=w[2] or (where(folder / f"{w[0]}.md") if folder and f"{w[0]}.md" in dated(folder)
                                                           else pr and repo and f"https://github.com/{repo.group(1)}/pull/{pr.group(1)}"))
     qs = qualities()
     for r in rows:  # its latest Quality, when a rubric grades its output
@@ -1166,7 +1166,7 @@ def build():
             "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "branch", "handle", "stands", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at",
-            "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", "win", "win_at", "win_link", *KPI.values()]
+            "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", "win", "win_at", "win_weight", "win_link", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
     for r in rows:  # and each as a line, newest first, `checkpoint | target | Good`, since cells are scalars
         r["achievements"] = "\n".join(f"{a['checkpoint']} | {a['target']} | {a['value']}" for a in reversed(met.get(r["loop"], []))) or None
@@ -1201,8 +1201,10 @@ def build():
 
 # --- what loops say to each other
 
-TALK = ("at", "kind", "from", "to", "loop", "text", "read_date", "link", "prs", "scope")
+TALK = ("at", "kind", "from", "to", "loop", "text", "detail", "read_date", "link", "prs", "scope")
 DAY = re.compile(r"\d{4}-\d\d-\d\d")
+
+DETAIL = 6000  # the most of a feed line's detail kept
 
 def plain(text, cap=200):
     """One line of markdown as text: links to their words, no emphasis or code marks, cut at a word."""
@@ -1225,7 +1227,7 @@ def items_under(md, heading):
     found = []
     for sec in re.split(r"^(?=#{1,4} )", md, flags=re.M):
         if re.match(rf"#{{1,4}} [\d. ]*(?:{heading})", sec, re.I):
-            found += [plain(m.group(1)) for m in re.finditer(r"^\s*(?:[-*]|\d+[.)])\s+(\S.*)$", sec.split("\n", 1)[-1], re.M)]
+            found += [plain(m.group(1), DETAIL) for m in re.finditer(r"^\s*(?:[-*]|\d+[.)])\s+(\S.*)$", sec.split("\n", 1)[-1], re.M)]
     return found
 
 def commits(path, since):
@@ -1271,8 +1273,9 @@ def talk(rows, now):
     """What loops tell each other, read where they already write it: each loop's Orders (its standing orders, and the
     Changes lines its supervisor adds), commits to its charter on its default branch (its rules changing), the Escalations and Orders requests of its latest report, and the logs and files
     `talk` in fleet.json names: JSON-lines logs of sent messages ({date, subject, and from or loop, to}) and files whose
-    commits are the news (a queue). A sender named by its job label is shown as its loop; one nothing names stays unknown. One line each, never a body, newest first,
-    within `talk.days` (14); standing orders carry no date and come last. Loops that share a charter or Orders file
+    commits are the news (a queue). A sender named by its job label is shown as its loop; one nothing names stays unknown. One line each, newest first,
+    within `talk.days` (14); standing orders carry no date and come last. Its detail is what that line leaves out, to read on a
+    click: a sent message's body, or the whole of a line cut short. Loops that share a charter or Orders file
     share its lines: one row, sent to all of them."""
     cfg = C["talk"]
     since = (now - dt.timedelta(days=cfg.get("days", 14))).date().isoformat()
@@ -1280,8 +1283,9 @@ def talk(rows, now):
     alias = {r["job"]: r["loop"] for r in rows if r.get("job")}
     scope = lambda *names: next((loops[n]["scope"] for n in names if n in loops), "General")
     said = []
+    full = lambda src, text: (t := plain(src, DETAIL)) != text and t or None
     add = lambda src=None, **e: said.append({k: e.get(k) for k in TALK} | {"scope": scope(e.get("loop"), e.get("from"), e.get("to")),
-                                                                         "src": src or e["text"]})
+                                                                         "detail": e.get("detail") or full(src or e["text"], e["text"]), "src": src or e["text"]})
     for loop, r in loops.items():
         if r.get("orders_file"):
             md = read(r["orders_file"])
@@ -1304,9 +1308,9 @@ def talk(rows, now):
             day, md = DAY.search(f.name).group(0), read(f)
             add(kind="report", at=day, loop=loop, to=r.get("read_by"), text=f"{day} report", link=r["report"], **{"from": loop})
             for t in items_under(md, "escalat"):
-                add(kind="escalation", at=day, loop=loop, to=r.get("escalates_to") or "you", text=t, link=r["report"], **{"from": loop})
+                add(kind="escalation", at=day, loop=loop, to=r.get("escalates_to") or "you", text=plain(t), src=t, link=r["report"], **{"from": loop})
             for t in items_under(md, "orders? requests?"):
-                add(kind="request", at=day, loop=loop, to=r.get("supervisor"), text=t, link=r["report"], **{"from": loop})
+                add(kind="request", at=day, loop=loop, to=r.get("supervisor"), text=plain(t), src=t, link=r["report"], **{"from": loop})
     for log in cfg.get("logs", []):
         for l in lines(Path(log["path"]).expanduser()):
             try: m = json.loads(l)
@@ -1316,7 +1320,8 @@ def talk(rows, now):
                 sender = name(m.get("from")) or name(m.get("loop"))
                 sender, about = alias.get(sender, sender), name(m.get("about"))
                 add(kind="note" if about else log.get("kind", "message"), at=t.isoformat(timespec="minutes"), to=name(m.get("to")) or log.get("to"),
-                    loop=next((x for x in (about, sender) if x in loops), None), text=plain(str(m["subject"])), src=str(m["subject"]), link=log.get("link"), **{"from": sender})
+                    loop=next((x for x in (about, sender) if x in loops), None), text=plain(str(m["subject"])), src=str(m["subject"]),
+                    detail="\n\n".join(filter(None, (full(str(m["subject"]), plain(str(m["subject"]))), str(m.get("body") or "").strip())))[:DETAIL] or None, link=log.get("link"), **{"from": sender})
     for h in cfg.get("history", []):
         f = Path(h["path"]).expanduser()
         if not f.is_file(): continue

@@ -130,6 +130,10 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-post .h { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); overflow-wrap: anywhere; }
 .fx-post .h .fx-name, .fx-post .h > span:first-child:not(.to):not(.k) { color: var(--color-fg); }
 .fx-post p { margin: 2px 0 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fx-post .more { color: var(--color-fg-muted); -webkit-line-clamp: 2; }
+.fx-post .more a { color: inherit; }
+.fx-post.open p { display: block; overflow: visible; white-space: pre-line; }
+.fx-post .fx-btn { margin-top: 6px; }
 .fx-post .r { display: grid; justify-items: end; gap: 6px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fx-ext { color: var(--color-fg-muted); display: inline-flex; }
 .fx-ext:hover { color: var(--color-fg); }
@@ -463,6 +467,15 @@ textarea.fx-input { resize: vertical; }
 .fx-code h3 { margin: 0; padding: 4px 14px 0; font-size: var(--cds-font-size-caption); font-weight: 600; color: var(--color-fg-muted); }
 @media (max-width: 639px) { .fx-dora { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .fx-fnode.dim, .fx-lrow.dim { opacity: .4; }
+/* the wins: the 3 newest achievements of the loops the lens shows, each opening its loop */
+.fx-wins:empty { display: none; }
+.fx-wins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cds-gap-sm); margin: 0; padding: 0; list-style: none; }
+.fx-wins button { width: 100%; height: 100%; display: grid; align-content: start; gap: 4px; text-align: left; font: inherit; color: var(--color-fg); padding: 10px 12px; cursor: pointer; transition: opacity 120ms; }
+.fx-wins button:hover { opacity: .85; }
+.fx-wins small { display: flex; align-items: center; gap: 5px; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.fx-wins small svg { color: var(--color-ok); flex: none; }
+.fx-wins span { font-size: var(--cds-font-size-caption); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 639px) { .fx-wins { grid-template-columns: minmax(0, 1fr); } }
 </style>
 
 <div class="fx">
@@ -498,6 +511,7 @@ textarea.fx-input { resize: vertical; }
 
   <section class="fx-pane" id="factory" role="tabpanel" aria-labelledby="tab-factory">
     <div class="fx-lens" role="group" aria-label="Project lens" data-draw="lens" data-source="code"></div>
+    <ol class="fx-wins" aria-label="Latest wins" data-draw="wins" data-source="loops"></ol>
     <div class="fx-code" data-draw="code" data-source="code"></div>
     <div class="fx-fbar">
       <p class="fx-fdoor" data-draw="factory-door" data-source="loops"></p>
@@ -1073,7 +1087,18 @@ const feedRow = (e) => {
   if (to.length) head.append(el('span', 'to', from ? ' → ' : 'To '), ...to);
   head.append(el('span', 'k', (head.childNodes.length ? ' · ' : '') + (KIND[e.kind] || e.kind) + (e.kind === 'note' && e.loop ? ' on ' : '')));
   if (e.kind === 'note' && e.loop) head.append(who(e.loop));
-  body.append(head, el('p', '', e.text));
+  const text = el('p', '', e.text); body.append(head, text);
+  /* what the line leaves out: a message's body, its first 2 lines under it, or the rest of a cut line. Read all shows it
+     whole and stays open through a redraw */
+  if (e.detail) {
+    const key = 'post:' + e.at + '\n' + e.text, cut = e.text.endsWith('…') && e.detail.startsWith(e.text.slice(0, -1)), more = el('p', 'more'), b = el('button', 'fx-btn');
+    const show = (open) => { li.classList.toggle('open', open); text.textContent = open && cut ? e.detail : e.text;
+      b.textContent = open ? 'Show less' : 'Read all'; b.setAttribute('aria-expanded', String(open)); };
+    more.append(...e.detail.split(/(https:\/\/[^\s<>"')\]]+)/).map((x, i) => { if (!(i % 2)) return x; const l = el('a', '', x); l.href = x; l.target = '_blank'; l.rel = 'noopener'; return l; }));
+    b.type = 'button'; more.hidden = cut;
+    b.onclick = () => { FX.open[FX.open.has(key) ? 'delete' : 'add'](key); show(FX.open.has(key)); };
+    body.append(more); if (cut || e.detail.length > 100 || e.detail.includes('\n')) body.append(b); show(FX.open.has(key));
+  }
   right.append(el('span', '', e.pending ? 'Not sent yet' : stamp(e.at)));
   if (e.pending && FX.db) right.append(undoBtn(e.id));
   const links = postLinks(e); if (links) right.append(links);
@@ -1568,6 +1593,18 @@ dash.draw('lens', (box) => {
   ['', ...scopes].forEach((p) => {
     const b = el('button', 'fx-pill', p || 'All'); b.type = 'button'; b.setAttribute('aria-pressed', String(p === project));
     b.onclick = () => pickProject(p); box.append(b);
+  });
+});
+/* the wins: each loop's latest achievement in the lens, the 3 that say most (a met Target, then a Good that moved, then a
+   plain line), newest first within each, each opening its loop's drawer */
+dash.draw('wins', (box) => {
+  const l = dash.data('loops'); box.replaceChildren();
+  if (l.status !== 'ok') return;
+  scoped(l.data).filter((r) => registered(r) && r.win).sort((a, b) => (b.win_weight || 0) - (a.win_weight || 0) || String(b.win_at).localeCompare(String(a.win_at))).slice(0, 3).forEach((r) => {
+    const li = el('li'), b = el('button', 'fx-card'), top = el('small');
+    b.type = 'button'; b.onclick = () => openSheet({kind: 'loop', id: r.loop}, b);
+    top.append(icon('trophy', 13), shortName(r.loop) + ' · ' + dayMonth(String(r.win_at)));
+    b.append(top, el('span', '', r.win)); b.title = r.win; li.append(b); box.append(li);
   });
 });
 const hours = (h) => h == null ? null : h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? +h.toFixed(1) + ' h' : +(h / 24).toFixed(1) + ' d';
