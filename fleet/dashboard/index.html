@@ -1599,13 +1599,16 @@ dash.draw('code', (box) => {
       tile('Deploys a week', r.deploys == null ? null : String(r.deploys), 'PR merges to ' + (r.branch || 'main') + (r.direct ? ' · ' + r.direct + ' direct pushes' : ''), r.deploys_weeks),
       tile('Lead time', hours(r.lead), 'first commit to merge, median', r.lead_weeks),
       tile('Change failure', r.git ? percent(r.failure) ?? 'none yet' : null, r.git ? 'merges reverted or fixed within 7 days' : 'no local checkout to read', r.failure_weeks),
-      tile('Time to restore', r.incidents == null ? null : r.incidents ? hours(r.restore) : 'No incidents', r.incidents == null ? 'no incident source connected (incidents in fleet.json)' : r.incidents + ' incidents, start to end, median', r.restore_weeks));
+      tile('Time to restore', r.incidents == null ? null : !r.incidents ? 'No incidents' : r.restore == null ? 'Still open' : hours(r.restore),
+        r.incidents == null ? 'no incident source connected (incidents in fleet.json)'
+          : [r.incidents && r.incidents + (r.incidents === 1 ? ' incident' : ' incidents') + ' in 12 weeks', r.restore != null && 'start to end, median', r.open_incidents && r.open_incidents + ' still open'].filter(Boolean).join(', ') || 'none in 12 weeks', r.restore_weeks));
     const fact = el('p', 'fx-cfacts'), f = (label, value) => { if (value == null) return; const s = el('span'); s.append(el('b', '', value), ' ' + label); fact.append(s); };
     f('first-pass A' + (r.graded ? ' of ' + r.graded + ' graded' : ''), percent(r.first_a));
     f((r.open_x === 1 ? 'founder PR open' : 'founder PRs open') + (r.oldest_x_days != null ? ', oldest ' + r.oldest_x_days + ' days' : ''), String(r.open_x ?? 0));
     f('CI passed on ' + (r.branch || 'main'), percent(r.ci));
     f('loop cost per merged PR', r.cost_per_merge == null ? null : dollars(r.cost_per_merge));
-    f('of merges opened by a loop', percent(r.by_loop));
+    f('of merges by loops, the rest by sessions', percent(r.by_loop));
+    if (r.by_loop != null && r.sessions) fact.append(el('span', '', 'Sessions branched from ' + r.sessions));
     const hot = codeRows().filter((x) => x.kind === 'hotspot' && x.repo === r.repo).slice(0, 8), ul = el('ol', 'fx-hot');
     hot.forEach((x) => { const li = el('li'), c = el('code', '', x.path); c.title = x.path; li.append(el('b', '', String(x.changes)), c); if (x.undone) li.append(el('span', 'bad', x.undone + ' later fixed or reverted')); ul.append(li); });
     card.append(head, dora, fact, ...(hot.length ? [el('h3', '', 'Changed most in 90 days'), ul] : []));

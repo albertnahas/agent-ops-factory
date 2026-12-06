@@ -891,7 +891,7 @@ def links(registry, services, glass, bad=(), health=False):
                        "supervisor": resolve(cell(r, "Supervisor")) if cell(r, "Supervisor") else None,
                        "role": roles[r["Loop"]], "break_glass": reasons.get(r["Loop"]),
                        "escalates_to": resolve(cell(r, "Escalates to")) if cell(r, "Escalates to") else default(r["Loop"]),
-                       "escalates_default": not cell(r, "Escalates to"), "moves": cell(r, "Moves") or None,
+                       "escalates_default": not cell(r, "Escalates to"), "moves": cell(r, "Moves") or None, "branch": cell(r, "Branch") or None,
                        "parent": resolve(cell(r, "Parent")) if cell(r, "Parent") else None,
                        "delivers_to": resolve(cell(r, "Delivers to")) if cell(r, "Delivers to") else None, **faces[r["Loop"]]} for r in registry}
     def cycles(key, what):
@@ -1140,7 +1140,7 @@ def build():
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
             "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "read_by", "supervisor", "supervisor_issue",
-            "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "stands", "name", "avatar", "look",
+            "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "branch", "handle", "stands", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at",
             "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", "win", "win_at", "win_link", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
@@ -1584,7 +1584,7 @@ def code(rows, now):
     spark = lambda xs: ",".join("" if x is None else str(x) for x in reversed(xs))
     out = []
     for repo, x in r["repos"].items():
-        base = {"repo": repo, "project": x["project"], "scope": of.get(x["project"], "General"), "as_of": r["date"]}
+        base = {"repo": repo, "project": x["project"], "scope": of.get(x["project"], "General"), "as_of": x.get("as_of", r["date"])}
         out.append({**base, "kind": "repo", "branch": x["branch"], "git": x["git"], **x["now"], **x["factory"],
                     **{f"{k}_weeks": spark(x[k]) for k in ("deploys", "direct", "lead", "failure", "restore")},
                     "undone_prs": ", ".join(f"#{u['pr']} {u['kind']}" for u in x["undone"]) or None})
