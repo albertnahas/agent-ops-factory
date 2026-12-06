@@ -2361,9 +2361,11 @@ dash.draw('sheet', (box) => {
   const cur = FX.stack[FX.stack.length - 1], prev = box.querySelector('.fx-sheet');
   if (prev && FX.drawn) FX.drawn.top = prev.scrollTop;
   const fresh = !box.firstChild, held = box.contains(document.activeElement);
-  /* a redraw while someone types puts them back in the same field, caret and all: fields are told apart by their label */
-  const was = held && document.activeElement, field = was && /^(TEXTAREA|INPUT)$/.test(was.tagName) && (was.getAttribute('aria-label') || was.placeholder);
-  const caret = field && [was.selectionStart, was.selectionEnd];
+  /* a redraw while someone types puts them back in the same field, caret and all: a field is its id, else its label,
+     and the how-many-th of those */
+  const typed = (root) => [...root.querySelectorAll('textarea, input')], keyOf = (e) => e.id || e.getAttribute('aria-label') || e.placeholder;
+  const was = held && document.activeElement, field = was && /^(TEXTAREA|INPUT)$/.test(was.tagName) && keyOf(was);
+  const nth = field && typed(box).filter((e) => keyOf(e) === field).indexOf(was), caret = field && [was.selectionStart, was.selectionEnd];
   box.replaceChildren();
   const page = cur && SHEETS[cur.kind](cur), opening = FX.drawn !== cur; /* only a page newly shown slides in, not a redraw */
   FX.drawn = page ? cur : null;
@@ -2389,7 +2391,7 @@ dash.draw('sheet', (box) => {
   Object.assign(bg.style, {left: v.x - b.left + 'px', top: v.y - b.top + 'px', width: v.w + 'px', height: v.h + 'px'});
   for (const ev of ['wheel', 'touchmove']) bg.addEventListener(ev, (e) => { if (!sheet.contains(e.target)) e.preventDefault(); }, {passive: false});
   sheet.scrollTop = cur.top || 0;
-  const back = field && [...sheet.querySelectorAll('textarea, input')].find((e) => (e.getAttribute('aria-label') || e.placeholder) === field);
+  const back = field && typed(sheet).filter((e) => keyOf(e) === field)[nth];
   if (back) { back.focus({preventScroll: true}); back.setSelectionRange?.(...caret); }
   else if (fresh || held) x.focus({preventScroll: true});
 });

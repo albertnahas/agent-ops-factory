@@ -293,5 +293,6 @@ perl -e 'alarm 90; exec @ARGV' node tests/dashboard.live.mjs "$AGENT_OPS_DIR/dem
 v() { jq -e "$1" "$AGENT_OPS_DIR/live.json" >/dev/null; }
 expect "live: a run in running.js glows within one poll with no reload, and leaves within one once the file drops it" "v '.before == [] and .on == [\"shop-daily-ops\"] and .inS <= 12 and .off == [] and .outS <= 12'"
 expect "live: a drawer's half-typed message keeps its text, focus and caret through the redraw; a stale running.js is ignored; no page errors" "v '.draft == \"half a thought\" and .focused == \"TEXTAREA 14\" and .stale == [] and .errors == []'"
+expect "live: nothing redraws while only a run's trust moves on; a New loop form keeps its field through a redraw" "v '.still and .form'"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

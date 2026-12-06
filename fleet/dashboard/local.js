@@ -92,10 +92,12 @@
      which `fleet.py --running` rewrites between builds. A
      file:// page can't fetch, so it loads as a script every POLL ms. While it is under FRESH ms old it is the whole truth
      about who runs, so a run that ended leaves at once; an older one (nothing rewrites it) gives way to what the build
-     saw. The page redraws only when that changes */
+     saw. Every poll takes its times, and the page redraws only when which loops run changes (a run with no usual length,
+     or past it, gets a later trust each time, which alone is no reason to redraw) */
   const POLL = 10000, FRESH = 120000, KEYS = ['running_since', 'running_until', 'usual_secs'];
   const loops = window.FLEET.loops.rows, built = new Map(loops.map((r) => [r, KEYS.map((k) => r[k] ?? null)]));
-  let shown = JSON.stringify([...built.values()]);
+  const who = (vals) => JSON.stringify(vals.map((v) => v[0] !== null));
+  let shown = who([...built.values()]);
   const live = () => {
     const s = document.createElement('script');
     s.src = window.FLEET.running + '?' + Date.now();
@@ -103,9 +105,9 @@
       s.remove();
       const f = window.FLEET_RUNNING, fresh = f && Date.now() - Date.parse(f.at) < FRESH;
       const now = loops.map((r) => fresh ? KEYS.map((k, i) => f.rows[r.loop] ? f.rows[r.loop][k] ?? null : i < 2 ? null : r.usual_secs ?? null) : built.get(r));
-      const seen = JSON.stringify(now);
-      if (seen === shown) return;
-      shown = seen; loops.forEach((r, i) => KEYS.forEach((k, j) => { r[k] = now[i][j]; })); rerun();
+      loops.forEach((r, i) => KEYS.forEach((k, j) => { r[k] = now[i][j]; }));
+      const seen = who(now);
+      if (seen !== shown) { shown = seen; rerun(); }
     };
     document.head.append(s);
   };

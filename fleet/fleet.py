@@ -979,9 +979,11 @@ def live():
     GitHub or a check, so it takes about a second and can run every few seconds."""
     now = clock()
     registry, services, _, _ = tables()
-    jobs = fixture_jobs(C["jobs"]) if C["jobs"] else launchd_jobs()
+    jobs = fixture_jobs(C["jobs"]) if C["jobs"] else {**launchd_jobs(), **cron_jobs()}
     led = ledger(now)[0]
-    regs = [(r["Loop"], r["Job"]) for r in registry] + [(s["Service"], s["Job"]) for s in services] or [(k, k) for k in jobs]
+    if not registry and not services:  # no registry: the build's own names for what it found
+        registry, services = discovered(jobs, *snapshot()[1:], led, (now - dt.timedelta(days=7)).isoformat())
+    regs = [(r["Loop"], r["Job"]) for r in registry] + [(s["Service"], s["Job"]) for s in services]
     running_file({loop: {**f, "usual_secs": (led.get(loop) or {}).get("usual")} for loop, job in regs if (f := running(jobs.get(job), led.get(loop), now))}, now)
 
 def build():
