@@ -718,11 +718,12 @@ def kpi(loop, rs, opened, today, improver=True, floor=None, target=None):
     return {**line, "attempts": attempts, "of": OF, "escalated": attempts >= OF}
 
 def quiet(line):
-    """Whether every part of a line (split at | and ;) says its run did nothing: after a leading `label: ` with no digits
-    in it, the part starts with idle, nothing, none, no or 0, and none of its clauses starts with a count above 0."""
-    part = lambda p: (p := re.sub(r"^[^:\d]*: ", "", p.strip(), count=1)) and re.match(r"(?:idle|nothing|none)\b|(?:no|0)\s", p, re.I) \
-        and not re.search(r"(?:^|, )0*[1-9]", p)
-    return all(part(p) for p in re.split(r" \| |; ", line))
+    """Whether every part of a line (split at |, ;, a dash or and) says its run did nothing: the part, as written or after a
+    leading `label: ` with no digits in it, starts with idle, nothing, none, no or 0, and none of its clauses starts with a
+    count above 0."""
+    did = lambda p: re.match(r"(?:idle|nothing|none)\b|(?:no|0)\s", p, re.I)
+    part = lambda p: (did(p) or did(re.sub(r"^[^:\d]*: ", "", p, count=1))) and not re.search(r"(?:^|, )0*[1-9]", p)
+    return all(part(p.strip()) for p in re.split(r"\s*[|;]\s*|\s+[—–-]\s+|\s+and\s+", line))
 
 def headline(detail):
     """What a check line says its run got done: its first line that isn't a Good line, less a leading pass or ok, as plain
@@ -736,9 +737,9 @@ def win(rs, met, floor, now):
     ledger) and each passing check that moved its Good the better way or says what its run got done. A failed or idle run
     is none. On one day a met Target beats a Good that moved, which beats a plain line. A line a check repeats unchanged
     dates from the first pass that said it, and counts while its latest pass is in the window; a line with no text (a Good
-    the builder logged) neither breaks the repeat nor goes bare: it takes the line its check last said. None when nothing
+    the builder logged) neither breaks the repeat nor goes bare: it takes the line its check said within a day before. None when nothing
     in the window counts. rs: its check lines, oldest first."""
-    bar, found, prev, said, start = level(floor), [], None, None, None
+    bar, found, prev, said, start, last = level(floor), [], None, None, None, None
     for a in met:
         m, day = LEVEL.search(str(a.get("target"))), iso(str(a.get("date"))[:10])
         if day: found.append((day, day, 2, f"Met its Target of {m.group(0) if m else plain(str(a.get('target')), 60)} (Good {a.get('value')})",
@@ -746,12 +747,12 @@ def win(rs, met, floor, now):
     for r in rs:
         v, ok, day = r.get("value") if num(r.get("value")) else None, r.get("check") == "pass", r["at"].date()
         h = headline(r.get("detail")) if ok else None
-        if "detail" in r or not ok: start, said = start if h == said else r["at"], h
+        if "detail" in r or not ok: start, said, last = start if h == said else r["at"], h, r["at"]
         better = bar[1] if bar else r.get("better")
         if ok and v is not None and prev is not None and ahead(v, prev, better):
             g = (f"Good {v}, past its Floor of {bar[0]} (was {prev})" if bar and not ahead(bar[0], v, better) and ahead(bar[0], prev, better)
                  else f"Good {v}, {'down' if better == 'lower' else 'up'} from {prev}")
-            h = h if "detail" in r else said
+            h = h if "detail" in r else said if last and r["at"] - last <= dt.timedelta(days=1) else None
             found.append((day, day, 1, f"{h} · {g}" if h else g, None))
         elif h: found.append((start.date(), day, 0, h, None))
         if v is not None: prev = v

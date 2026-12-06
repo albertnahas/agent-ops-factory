@@ -41,11 +41,15 @@ loops = {
     "target":  (None, [("2026-11-24T09:00", "pass", None, 40, "higher"), ("2026-11-25T09:00", "pass", "sold 48", 48, "higher")]),
     "linked":  (None, [("2026-11-25T09:00", "pass", "report PR #494 for 2026-11-25 merged", None, None)]),
     "silent":  (None, []),
-    "labelled":(None, [("2026-11-23T09:00", "pass", "ig: nothing to post: reel done | tt: none due", None, None), ("2026-11-24T09:00", "pass", "none to merge", None, None),
+    "labelled":(None, [("2026-11-22T09:00", "pass", "idle: not due", None, None), ("2026-11-22T10:00", "pass", "Nothing: not due", None, None),
+                       ("2026-11-23T09:00", "pass", "ig: nothing to post: reel done | tt: none due", None, None), ("2026-11-24T09:00", "pass", "none to merge", None, None),
                        ("2026-11-25T09:00", "pass", "press desk ok: 0 emails triaged, 0 drafts", None, None)]),
     "colon":   (None, [("2026-11-22T09:00", "pass", "0 fires in 14 days, each has a fix PR", None, None), ("2026-11-23T09:00", "pass", "merged 4 PRs: no conflicts", None, None)]),
     "parts":   (None, [("2026-11-23T09:00", "pass", "ig: nothing to post | tt: posted 1 video", None, None)]),
     "zeroes":  (None, [("2026-11-23T09:00", "pass", "0 errors, 3 PRs merged", None, None)]),
+    "joined":  (None, [("2026-11-21T09:00", "pass", "0 errors and 3 PRs merged", None, None), ("2026-11-22T09:00", "pass", "no failures — shipped 3 PRs", None, None),
+                       ("2026-11-23T09:00", "pass", "nothing to merge;queued 3", None, None)]),
+    "stale":   (None, [("2026-11-20T09:00", "pass", "shipped the fix", 3, "higher"), ("2026-11-25T21:00", "pass", None, 5, "higher")]),
     "hyphen":  (None, [("2026-11-23T09:00", "pass", "no-code page shipped", None, None)]),
     "steady":  (None, [(f"2026-{m}-{d:02}T09:00", "pass", "queue valid", None, None) for m, d in [("10", x) for x in range(10, 32)] + [("11", x) for x in range(1, 26)]]),
     "routine": (None, [("2026-11-24T21:00", "pass", None, 3, "higher"), ("2026-11-24T23:00", "pass", "shipped the fix", None, None), ("2026-11-25T21:00", "pass", None, 5, "higher")]),
@@ -97,6 +101,8 @@ expect "a run that did nothing after a label (ok: 0 …), or none, is none" "is 
 expect "a did-nothing word after a colon later in a line hides no work" "is colon '[\"2026-11-23\",\"Merged 4 PRs: no conflicts\"]'"
 expect "a line counts when any part of it did something" "is parts '[\"2026-11-23\",\"Ig: nothing to post | tt: posted 1 video\"]'"
 expect "a leading 0 with a count above 0 later counts" "is zeroes '[\"2026-11-23\",\"0 errors, 3 PRs merged\"]'"
+expect "parts joined by and, a dash or a bare ; are judged apart" "is joined '[\"2026-11-23\",\"Nothing to merge;queued 3\"]'"
+expect "a Good with no line of its own takes no line older than a day" "is stale '[\"2026-11-25\",\"Good 5, up from 3\"]'"
 expect "no as part of a word is no did-nothing" "is hyphen '[\"2026-11-23\",\"No-code page shipped\"]'"
 expect "a line repeated past the window still counts, dated from the first pass that said it" "is steady '[\"2026-10-10\",\"Queue valid\"]'"
 expect "a Good with no line of its own takes the line its check last said, even from the day before" "is routine '[\"2026-11-25\",\"Shipped the fix · Good 5, up from 3\"]'"
