@@ -80,6 +80,8 @@ python3 fleet/fleet.py >/dev/null
 win() { jq -c --arg l "$1" '.rows[] | select(.loop == $l) | [.win_at, .win] + (if .win_link then [.win_link] else [] end)' "$D/fleet/loops.json"; }
 is() { [ "$(win "$1")" = "$2" ] || { echo "      $1: $(win "$1")"; false; }; }
 none='[null,null]'
+weight() { jq -r --arg l "$1" '.rows[] | select(.loop == $l) | .win_weight' "$D/fleet/loops.json"; }
+expect "a win's weight: 2 a met Target, 1 a Good that moved, 0 a plain line" '[ "$(weight target) $(weight gain) $(weight plain)" = "2 1 0" ]'
 expect "a failed run is no achievement" "is failed '$none'"
 expect "a run that says it did nothing (idle, nothing) is none" "is idle '$none'"
 expect "a run that did 0 things is none" "is zero '$none'"
