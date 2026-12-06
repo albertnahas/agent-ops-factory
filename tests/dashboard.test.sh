@@ -49,7 +49,7 @@ mission = ("Keep the shop's prices honest and its checkout working every day, so
            "## Good\n\n- **Floor:** at least 62% of checks pass in 30 days\n- **Source:** the `checks` table\n\n"
            "## Hard limits\n\n- Never change a price or refund an order on its own\n- Never email a customer")
 kpi = {"shop1": {"mission": mission, "improver": True, "pass_rate": 0.8, "friction": "the <script>window.rubbed = 1</script> fetch timed out twice; cache the page", "friction_at": "2026-11-21T12:30", "floor": "at least 62%", "kpi": "below", "kpi_value": 50, "kpi_bar": 62, "kpi_of": 2, "kpi_attempts": 1, "kpi_since": "2026-11-15", "kpi_escalated": False, "kpi_as_of": "2026-11-21"},
-       "ops-a": {"handle": "warden", "floor": "at most 3", "kpi": "met", "kpi_value": 2, "target": "at most 1", "target_value": 1, "target_state": "below", "achievements": "2026-11-26 | at most 2 | 2\n2026-11-05 | at most 4 tickets | 3", "next_check": "2026-12-07"}, "lonely": {"mission": "Plain <b>bold</b> and <script>window.pwned = 1</script> **text**", "kpi": "measured", "kpi_value": 5, "kpi_better": "higher", "kpi_as_of": "2026-11-22", "kpi_since": 7},
+       "ops-a": {"handle": "ask", "stands": "Answers Seekers Kindly", "floor": "at most 3", "kpi": "met", "kpi_value": 2, "target": "at most 1", "target_value": 1, "target_state": "below", "achievements": "2026-11-26 | at most 2 | 2\n2026-11-05 | at most 4 tickets | 3", "next_check": "2026-12-07"}, "lonely": {"mission": "Plain <b>bold</b> and <script>window.pwned = 1</script> **text**", "kpi": "measured", "kpi_value": 5, "kpi_better": "higher", "kpi_as_of": "2026-11-22", "kpi_since": 7},
        "nobody": {"friction": "nothing slowed it down", "improver": False, "floor": "at least 2", "kpi": "below", "kpi_value": 1, "kpi_bar": 2, "kpi_since": "2026-11-20", "kpi_as_of": "2026-11-21"}}
 for r in loops["rows"]: r.update(kpi.get(r["loop"], {}))
 said = lambda **k: {"at": None, "kind": "order", "from": None, "to": None, "loop": None, "text": "Hold the price", "read_date": None,
@@ -88,7 +88,8 @@ store = {"actions": {}, "applied": {"s1": {"key": "d" * 64, "action": "extend", 
 talk = [{"at": f"2026-11-2{i}T09:00", "kind": "message", "from": "ops-a", "to": "you", "loop": "ops-a", "text": f"Message {i}", "read_date": None, "link": None, "scope": "Ops"}
         for i in range(7, 0, -1)]
 meta = [m for m in loops["meta"] if m["label"] != "Notes to"] + [{"label": "Notes to", "value": "ops-a"}]
-html([{**r, "improver": r["loop"] == "ops-a"} for r in loops["rows"]], rows, meta, "Loop fleet", store=store, heard=(talk, loops["meta"][:1]))
+spelt = {"handle": "ask", "stands": "Answers Seekers Kindly"}  # a registry that spells its handles out: the rename asks for Stands for
+html([{**r, "improver": r["loop"] == "ops-a", **(spelt if r["loop"] == "ops-a" else {})} for r in loops["rows"]], rows, meta, "Loop fleet", store=store, heard=(talk, loops["meta"][:1]))
 EOF
 cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/acts.html"
 python3 - "$AGENT_OPS_DIR/acts.html" "$AGENT_OPS_DIR/readonly.html" <<'EOF2'
@@ -156,8 +157,8 @@ expect "the open form and its prompt fit the phone" "q clique '.form.overflow ==
 expect "with no question spec there's no builder" "q odd '.form.offered == 0'"
 expect "a loop's drawer says the improver may visit it" "q odd '.loops.read | test(\"The improver may change it\")'"
 expect "a Good with no bar shows as measured, with which way is better" "q odd '.loops.measured == \"Good: 5 · higher is better · as of 22 Nov · no Floor set\"'"
-expect "a handle shows only in its loop's drawer, as a small @handle after the name" \
-  "q odd '.loops.handle.h2 == \"ops-a@warden\" and .loops.handle.at == \"@warden\" and .loops.handle.row == \"ops-a\" and .loops.handle.elsewhere == false'"
+expect "a handle shows only in its loop's drawer, as an acronym after the name with what it stands for, also on hover" \
+  "q odd '.loops.handle.h2 == \"ops-aASK\" and .loops.handle.at == \"ASK\" and .loops.handle.hover == \"Answers Seekers Kindly\" and .loops.handle.stands == \"Answers Seekers Kindly\" and .loops.handle.row == \"ops-a\" and .loops.handle.elsewhere == false'"
 expect "a loop below its Floor with no improver comes to you, with no attempts" "q odd '.loops.offGood == \"Good: 1 · Floor at least 2 (below since 20 Nov) · as of 21 Nov\" and .loops.offOwner == \"Needs you: no improver works on this loop. Lift it yourself, or turn the improver on in its registry row.\"'"
 expect "a loop's drawer shows its Good against its Floor and its attempts" "q odd '.loops.good == \"Good: 50 · Floor at least 62% (below since 15 Nov) · attempt 1 of 2 · as of 21 Nov\"'"
 expect "a loop's goal lists the Targets it met at their checkpoints, newest first" "q odd '.loops.met == [\"Met Target at most 2 at its checkpoint (Good 2) · 26 Nov\", \"Met Target at most 4 at its checkpoint (Good 3) · 5 Nov\"]'"
@@ -205,8 +206,9 @@ expect "acts: a viewer who can't write sees a pending action with no Undo, Exten
   "q readonly '.acts.readonly.controls == 0 and (.acts.readonly.pending | startswith(\"Due \")) and .errors == []'"
 expect "look: the editor opens on the name with the face drawn, and Shuffle draws another" "q acts '.look.focus == \"name\" and .look.before and .look.after and .look.before != .look.after'"
 expect "look: a name another loop has says so and saves nothing" "q acts '.look.clash.err == \"Another loop already goes by that name.\" and .look.clash.saved == 0'"
-expect "look: Save shows the new name and @handle at once, in the drawer and the list, as one loop action" \
-  "q acts '(.look.at.h2 | startswith(\"Night owl\")) and .look.at.at == \"@owl\" and .look.at.row == \"Night owl\" and (.look.saved.store | length) == 1 and (.look.saved.store[0] | .key == \"ops-a\" and .name == \"Night owl\" and .handle == \"owl\" and (.avatar | test(\"^[a-z]+ [0-9]+$\")))'"
+expect "look: a Stands for that doesn't spell the handle says so and saves nothing" "q acts '.look.unspelt.err == \"Stands for needs one capitalised word per letter of the handle, in order.\" and .look.unspelt.saved == 0'"
+expect "look: Save shows the new name and handle at once, in the drawer and the list, as one loop action" \
+  "q acts '(.look.at.h2 | startswith(\"Night owl\")) and .look.at.at == \"OWL\" and .look.at.row == \"Night owl\" and (.look.saved.store | length) == 1 and (.look.saved.store[0] | .key == \"ops-a\" and .name == \"Night owl\" and .handle == \"owl\" and .stands == \"Overnight Watch Lead\" and (.avatar | test(\"^[a-z]+ [0-9]+$\")))'"
 expect "look: it says it waits for the registry, and stays out of the queue's waiting line" "q acts '(.look.saved.lines | index(\"Changed, waiting to reach the registry.\")) != null and (.look.saved.queue | map(select(test(\"owl\"; \"i\"))) | length) == 0'"
 expect "look: Undo takes it back, and nothing is wider than the phone" "q acts '.look.undone.row == \"ops-a\" and .look.undone.store == [] and .look.overflow <= 0 and .errors == []'"
 expect "look: a viewer who can't write gets no editor" "q readonly '.look.readonly == 0'"

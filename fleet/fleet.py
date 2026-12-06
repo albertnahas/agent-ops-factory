@@ -782,6 +782,7 @@ opted_in = lambda reg: reg.get("Improver", "").lower() == "on"  # the improver m
 KITS = ("chief", "manager", "support", "scout", "medic", "writer", "builder", "analyst")  # the avatars dashboard/index.html draws
 AVATAR = re.compile(rf"(?:({'|'.join(KITS)})(?: ([1-9][0-9]{{0,2}}))?)?")  # a kit and a look, 1 to 999, both optional
 NAME = re.compile(r"(?:[A-Za-z0-9][A-Za-z0-9 ._'-]{0,31})?")  # a loop's name for people: one short line, no | or markup
+initials = lambda words: "".join(re.findall(r"(?<![\w'-])[A-Z]", words)).lower()  # HELP from "Handles Every Letter Problem"
 short_name = lambda loop: re.sub(r"^(?:[\w-]+\.)+(?=[^.]+$)", "", loop)  # its Loop less any reverse-domain prefix, as the page shows it
 
 FAN_IN = 5  # more loops than this naming you in Read by is a fan-in warning, which --check prints but doesn't fail on
@@ -804,23 +805,28 @@ def links(registry, services, glass, bad=(), health=False):
     named = [(r["Loop"], r["Job"]) for r in registry] + [(r["Service"], r["Job"]) for r in services]
     alias = {k: n for n, j in named for k in (j, j.partition(":")[2]) if k} | {n: n for n, _ in named}
     cell = lambda r, k: r.get(k, "").strip()
-    # Handle: the loop's one-word name in messages and other tools, an alias for its Loop. Name: what people call it, its
-    # Loop less any prefix when blank. Avatar: a kit the dashboard draws and a look, the number that varies its colours
+    # Handle: the loop's one-word name in messages and other tools, an alias for its Loop. Stands for: the words its letters
+    # are the initials of; once the registry has that column, every loop needs both. Name: what people call it, its Loop
+    # less any prefix when blank. Avatar: a kit the dashboard draws and a look, the number that varies its colours
     taken, faces, said = {k.lower() for k in alias} | {"you", "nobody", "adhoc"}, {}, []
+    acronyms = any("Stands for" in r for r in registry)
     shown = {}  # each name people see, casefolded, and the first loop that shows it
     for r in registry: shown.setdefault(short_name(r["Loop"]).casefold(), r["Loop"])
     for r in registry:
         h, kit, own = cell(r, "Handle").lower(), AVATAR.fullmatch(cell(r, "Avatar").lower()), {r["Loop"].lower(), r["Job"].lower(), r["Job"].partition(":")[2].lower()}
+        means = cell(r, "Stands for")
         why = h and (not re.fullmatch(r"[a-z][a-z0-9-]{1,23}", h) and "a handle is one lowercase word of letters, digits and -"
                      or h in taken - own and "its handle is already a loop's, service's, job's or another handle's name")
+        spelt = acronyms and (not h and "it has no handle: an acronym of what it does, with what it stands for"
+                              or initials(means) != h and f"its Stands for, {means or 'blank'}, doesn't spell {h.upper()} with its capitalised words")
         name = cell(r, "Name")
         bad_name = name and (not NAME.fullmatch(name) and "a name is up to 32 letters, digits, spaces and . _ ' -"
                              or shown.get(name.casefold(), r["Loop"]) != r["Loop"] and "its name is already another loop's")
-        said += [f"{r['Loop']}: {why}"] * bool(why) + [f"{r['Loop']}: {bad_name}"] * bool(bad_name) \
+        said += [f"{r['Loop']}: {i}" for i in (why, spelt, bad_name) if i] \
             + [f"{r['Loop']}: avatar {cell(r, 'Avatar')} is none of {', '.join(KITS)}, with a look from 1 to 999 or none"] * (not kit)
         if h and not why: taken.add(h); alias[h] = r["Loop"]
         if name and not bad_name: shown[name.casefold()] = r["Loop"]
-        faces[r["Loop"]] = {"handle": h if h and not why else None, "name": name if name and not bad_name else None,
+        faces[r["Loop"]] = {"handle": h if h and not why else None, "stands": means if h and not why and initials(means) == h else None, "name": name if name and not bad_name else None,
                             "avatar": kit and kit[1] or None, "look": int(kit[2]) if kit and kit[2] else None}
     resolve = lambda c: "you" if c.lower() == "you" else alias.get(c, alias.get(c.lower(), c))
     reasons = {resolve(cell(g, "Who")): cell(g, "Why") for g in glass if cell(g, "Who")}
@@ -1079,7 +1085,7 @@ def build():
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
             "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "read_by", "supervisor", "supervisor_issue",
-            "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "name", "avatar", "look",
+            "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "handle", "stands", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at",
             "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
@@ -1391,14 +1397,15 @@ def recast(text, loop, values, rename=None):
 
 def action_ok(a):
     """An action row as the page writes it: these fields and no others, each of its kind. A loop action's key is the Loop
-    it renames; its name, handle and avatar are what the row should read, a blank one clearing its cell. A note's key is
+    it renames; its name, handle, avatar and, when the page sends it, stands (its handle's Stands for) are what the row
+    should read, a blank one clearing its cell. A note's key is
     the Loop it is about and its text what you wrote."""
     if isinstance(a, dict) and a.get("action") == "note":
         return set(a) == {"id", "key", "action", "at", "text"} and all(isinstance(v, str) for v in a.values()) \
             and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", a["key"]) and when(a["at"]) and 0 < len(a["text"].strip()) <= NOTE_MAX)
     if isinstance(a, dict) and a.get("action") == "loop":
-        return set(a) == {"id", "key", "action", "at", "name", "handle", "avatar"} and all(isinstance(v, str) for v in a.values()) \
-            and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", a["key"]) and when(a["at"]) and NAME.fullmatch(a["name"])
+        return set(a) - {"stands"} == {"id", "key", "action", "at", "name", "handle", "avatar"} and all(isinstance(v, str) for v in a.values()) \
+            and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", a["key"]) and when(a["at"]) and NAME.fullmatch(a["name"]) and "|" not in a.get("stands", "")
                      and re.fullmatch(r"(?:[a-z][a-z0-9-]{1,23})?", a["handle"]) and AVATAR.fullmatch(a["avatar"]))
     if not isinstance(a, dict) or set(a) != {"id", "key", "action", "at"} | ({"to"} if a.get("action") == "extend" else set()): return False
     if not all(isinstance(v, str) for v in a.values()) or a["action"] not in ACTS or not re.fullmatch(r"[0-9a-f]{64}", a["key"]) or not when(a["at"]): return False
@@ -1409,7 +1416,7 @@ def apply(actions):
     """The dashboard's actions, oldest first and at most APPLY_CAP a run. A queue action names a line you own by its key,
     the sha256 of the line: extend rewrites the line's due cell; dismiss moves it to DONE.md beside it as dropped, which
     the chief's counts skip. A key no line has is stale, never matched loosely. A loop action names a registry row by its
-    Loop and sets its Name, Handle and Avatar, carrying a new handle into the cells that named the old one; one that would
+    Loop and sets its Name, Handle, Avatar and any Stands for, carrying a new handle into the cells that named the old one; one that would
     give `--check` an issue it hasn't now is invalid, and the row stays as it was. A note names a registry loop and is left,
     from you and about that loop, in the inbox of the loop `notes.to` names (its supervisor, who decides what it becomes),
     with `notes.wake` (default the kit's), which never starts it; one wake refuses is left out of the result, so it waits
@@ -1458,10 +1465,10 @@ def apply(actions):
         if a["action"] == "loop":
             row = next((r for r in tables(md)[0] if r["Loop"] == a["key"]), None)
             old = (row or {}).get("Handle", "").strip().lower()
-            new = row and recast(md, a["key"], {"Name": a["name"], "Handle": a["handle"], "Avatar": a["avatar"]},
+            new = row and recast(md, a["key"], {"Name": a["name"], "Handle": a["handle"], "Avatar": a["avatar"], **({"Stands for": a["stands"]} if "stands" in a else {})},
                                  (old, a["handle"] or a["key"]) if old and old != a["handle"] else None)
             status = "stale" if new is None else "invalid" if set(check(new)[0]) - set(check(md)[0]) else "applied"
-            out[a["id"]] = {"status": status, "at": stamp, **{k: a[k] for k in ("key", "action", "name", "handle", "avatar")}}
+            out[a["id"]] = {"status": status, "at": stamp, **{k: a[k] for k in ("key", "action", "name", "handle", "avatar", "stands") if k in a}}
             if status == "applied": md, renamed = new, True
             continue
         n = next((i for i, line in enumerate(text) if line_key(line) == a["key"] and (f := queue_cells(line))

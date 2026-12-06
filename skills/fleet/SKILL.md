@@ -23,7 +23,7 @@ To give loops a ledger, their runners call `KIT/bin/claude-run` instead of `clau
 ## Day to day
 
 - **What's wrong?** Build, then read `OPS/fleet/loops.json`: failing, silent, flaky and unregistered first, each with its detail line. Read the ledger lines behind a failure before you explain it.
-- **Register a job:** add its row, rebuild, and confirm it no longer shows as Unregistered.
+- **Register a job:** add its row, with a handle and what it stands for (`FACTORY/fleet/REGISTRY.example.md`, Handle), rebuild, and confirm it no longer shows as Unregistered.
 - **Retire a loop:** ask the reason, show exactly what you'll remove, wait for yes. Then stop and remove its schedule (`launchctl bootout gui/$(id -u)/<label>` and move its plist out of LaunchAgents; delete the crontab line; disable the routine or task), delete its registry row, follow any retirement rules the registry file names, rebuild and confirm it's gone. Keep its charter.
 
 ## On claude.ai (optional)
