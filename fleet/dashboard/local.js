@@ -68,7 +68,7 @@
     seen.observe(document.documentElement, {subtree: true, childList: true, attributes: true, characterData: true});
     try { fn(); } finally {
       for (const r of seen.takeRecords()) if (stray(r)) { const e = r.target.nodeType === 1 ? r.target : r.target.parentElement;
-        console.error(`onData wrote outside a drawing: ${r.type} ${r.attributeName || ''} on ${e?.id || e?.closest('[data-draw]')?.dataset.draw || e?.nodeName}`); }
+        console.error(`onData wrote outside a drawing: ${r.type} ${r.attributeName || ''} on ${e ? e.id || e.closest('[data-draw]')?.dataset.draw || e.nodeName : 'a removed node'}`); }
       seen.disconnect();
     }
   };
