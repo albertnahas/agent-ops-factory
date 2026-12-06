@@ -109,6 +109,7 @@ check ladder Shop; check odd Shop; check big; check acts; check readonly
 q() { jq -e "$2" "$AGENT_OPS_DIR/$1.json" >/dev/null 2>&1; }
 for f in clique ladder; do
   expect "$f: the Factory tab draws, scopes and shows its lines in under 3 s" "q $f '.ms.factory + .ms.checks + .ms.scope < 3000 and .factory.lines > 0'"
+  expect "$f: picking Read by draws its help and its lines only" "q $f '(.factory.help | startswith(\"Read by: \")) and (.factory.graph | test(\"hide-esc\")) and (.factory.graph | test(\"hide-check\") | not)'"
   expect "$f: no page errors" "q $f '.errors == []'"
 done
 expect "odd rows: no page errors on either tab"      "q odd '.errors == []'"

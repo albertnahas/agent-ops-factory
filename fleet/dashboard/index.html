@@ -509,7 +509,7 @@ textarea.fx-input { resize: vertical; }
       <button type="button" class="fx-ltog fx-solo" data-problems>Problems</button>
       <span data-draw="new-loop" data-source="questions"></span>
     </div>
-    <p class="fx-muted fx-lhelp" id="layer-help"></p>
+    <p class="fx-muted fx-lhelp" id="layer-help" data-draw="layer-help" data-source="loops">—</p>
     <p class="fx-muted" id="factory-note" hidden><span data-draw="fleet-size" data-source="loops">—</span> loops are too many to draw at once. Pick a project:</p>
     <div class="fx-card fx-plain" id="factory-card">
       <div class="fx-canvas" id="factory-canvas" tabindex="0" aria-label="Factory graph: scroll to move around, pinch or hold Ctrl and scroll to zoom">
@@ -1750,13 +1750,13 @@ const LAYER_HELP = {
   esc: 'Escalates to: where a loop sends what needs a person. It climbs to the chief of staff, the only one that messages you.',
   parent: 'Parent: the one loop that reads each loop, writes its Orders and takes what needs a person. It climbs to the chief of staff, the only one that messages you.',
 };
+/* the choice of lines and its pressed state are set here; its help and the graph's lines are drawn */
 const showLayer = () => {
-  document.querySelectorAll('#layer-help').forEach((e) => { e.textContent = LAYER_HELP[tree() ? 'parent' : FX.layer]; });
   document.querySelectorAll('.fx-seg').forEach((e) => { e.hidden = tree(); });
   document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layer === FX.layer)));
-  document.querySelectorAll('#factory-graph').forEach((g) => LAYERS.forEach((k) => g.classList.toggle('hide-' + k, k !== layerNow())));
 };
-document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => { b.onclick = () => { FX.layer = b.dataset.layer; saveView(); showLayer(); }; });
+dash.draw('layer-help', (e) => { e.textContent = LAYER_HELP[tree() ? 'parent' : FX.layer]; });
+document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => { b.onclick = () => { FX.layer = b.dataset.layer; saveView(); showLayer(); ['layer-help', 'factory'].forEach((d) => dash.draw(d)); }; });
 showLayer();
 const setProblems = (on) => {
   FX.problems = on; saveView();

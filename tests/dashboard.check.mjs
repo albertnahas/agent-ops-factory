@@ -321,6 +321,7 @@ if (drawerOf.chatty) {
 await page.setViewportSize(desk);
 ms.factory = await timed(() => page.click('#tab-factory'));
 ms.checks = await timed(() => page.click('.fx-ltog[data-layer="check"]'));
+const layer = await page.evaluate(() => ({help: document.getElementById('layer-help').textContent, graph: document.getElementById('factory-graph').className}));
 ms.scope = await timed(() => page.selectOption('#scope', scope));
 const factory = await page.evaluate(() => ({
   count: document.querySelector('[data-draw="factory-count"]').textContent,
@@ -331,6 +332,7 @@ const factory = await page.evaluate(() => ({
   note: !!document.querySelector('#factory-note:not([hidden])'),
   picks: [...document.querySelectorAll('#factory-graph .fx-btn')].map((b) => b.textContent),
 }));
+Object.assign(factory, layer);
 if (factory.picks.length) {
   await page.click('#factory-graph .fx-btn'); await frames();
   factory.picked = await page.evaluate(() => document.querySelectorAll('#factory-graph .fx-fnode[data-tone]').length);
