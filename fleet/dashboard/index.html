@@ -10,6 +10,12 @@
 .fx-top { display: flex; align-items: center; justify-content: space-between; gap: var(--cds-gap-sm); }
 .fx-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .fx-tools .dash-select { width: auto; min-width: 0; max-width: 46vw; border-radius: 8px; }
+/* the last projects you picked, one tap away beside the picker; on a phone they take their own row under the title */
+.fx-recent { display: flex; gap: 6px; min-width: 0; margin-left: auto; padding: 3px; overflow-x: auto; scrollbar-width: none; }
+.fx-recent:empty { display: none; }
+.fx-recent .fx-pill { flex: none; padding: 5px 11px; font-size: var(--cds-font-size-caption); }
+.fx-recent .fx-pill[aria-pressed="true"] { background: var(--color-fg); color: var(--fx-card); border-color: var(--color-fg); }
+@media (max-width: 639px) { .fx-top { flex-wrap: wrap; } .fx-recent { order: 3; flex-basis: 100%; } }
 .fx-title { min-width: 0; }
 .fx-icon { all: unset; box-sizing: border-box; flex: none; width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; cursor: pointer;
   color: var(--color-fg-muted); background: color-mix(in srgb, var(--color-fg) 6%, transparent); font-size: 13px; font-weight: 700; font-style: italic; font-family: Georgia, serif; transition: opacity 120ms; }
@@ -482,6 +488,7 @@ textarea.fx-input { resize: vertical; }
 <div class="fx">
   <header class="fx-top" id="top">
     <div class="fx-title"><h1><span id="title-fleet">Loop fleet</span><span id="title-health" hidden>Loop health</span></h1><p class="fx-muted">Updated <span data-draw="synced">—</span></p></div>
+    <div class="fx-recent" role="group" aria-label="Recent projects" data-draw="recent" data-source="loops waiting"></div>
     <div class="fx-tools">
       <select class="dash-select" id="scope" data-draw="scope" aria-label="Project" data-source="loops waiting"></select>
       <button type="button" class="fx-icon" id="about-btn" aria-label="About this page" aria-expanded="false" aria-controls="about">i</button>
@@ -1528,7 +1535,14 @@ const LINK = Object.fromEntries((/[&=]/.test(location.hash) ? location.hash.slic
   .map((x) => x.includes('=') ? x.split(/=(.*)/s).slice(0, 2).map(unhash) : ['pane', x]));
 const link = (pane = FX.pane, project = dash.params().project) =>
   dash.setLink([pane !== 'factory' && pane, project && 'project=' + encodeURIComponent(project)].filter(Boolean).join('&') || null);
-const pickProject = (project) => { dash.setParams({project}); link(FX.pane, project); };
+/* the projects you picked, newest first, kept in this browser only; more are kept than shown, so a project that left the
+   data doesn't push out one still in it */
+const RECENT = 'fleet.recent', RECENT_SHOWN = 3, RECENT_KEPT = 12;
+const recent = () => { try { const v = JSON.parse(localStorage.getItem(RECENT)); return Array.isArray(v) ? [...new Set(v.filter((p) => typeof p === 'string' && p))] : []; } catch (e) { return []; } };
+const pickProject = (project) => {
+  if (project) try { localStorage.setItem(RECENT, JSON.stringify([project, ...recent().filter((p) => p !== project)].slice(0, RECENT_KEPT))); } catch (e) { /* not remembered */ }
+  dash.setParams({project}); link(FX.pane, project);
+};
 if (LINK.project) dash.setParams({project: LINK.project});
 const go = (pane) => {
   document.querySelectorAll('.fx-pane').forEach((p) => { p.hidden = p.id !== pane; });
@@ -1558,6 +1572,16 @@ dash.draw('scope', (sel) => {
   sel.replaceChildren(new Option('All projects', ''), ...(all.has('General') ? [new Option('General')] : []), ...projects.map((p) => new Option(p)));
   sel.value = project;
   sel.onchange = () => pickProject(sel.value);
+});
+/* chips for the recent picks still in the data, once there are two to toggle between, in name order so they hold still
+   while you toggle; the one showing goes back to All */
+dash.draw('recent', (box) => {
+  const known = new Set([dash.data('loops'), dash.data('waiting')].flatMap((d) => d.status === 'ok' ? d.data.map((r) => r.scope) : []));
+  const picks = recent().filter((p) => known.has(p)).slice(0, RECENT_SHOWN).sort((x, y) => x.localeCompare(y)), {project = ''} = dash.params();
+  box.replaceChildren(...(picks.length < 2 ? [] : picks.map((p) => {
+    const b = el('button', 'fx-pill', p); b.type = 'button'; b.setAttribute('aria-pressed', String(p === project));
+    b.onclick = () => pickProject(p === project ? '' : p); return b;
+  })));
 });
 /* the one status line: how the loops are, and what waits on you; both open Needs you */
 dash.draw('status', (box) => {
