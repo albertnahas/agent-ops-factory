@@ -41,9 +41,14 @@ loops = {
     "target":  (None, [("2026-11-24T09:00", "pass", None, 40, "higher"), ("2026-11-25T09:00", "pass", "sold 48", 48, "higher")]),
     "linked":  (None, [("2026-11-25T09:00", "pass", "report PR #494 for 2026-11-25 merged", None, None)]),
     "silent":  (None, []),
-    "labelled":(None, [("2026-11-25T09:00", "pass", "press desk ok: 0 emails triaged, 0 drafts", None, None), ("2026-11-24T09:00", "pass", "none to merge", None, None)]),
+    "labelled":(None, [("2026-11-23T09:00", "pass", "ig: nothing to post: reel done | tt: none due", None, None), ("2026-11-24T09:00", "pass", "none to merge", None, None),
+                       ("2026-11-25T09:00", "pass", "press desk ok: 0 emails triaged, 0 drafts", None, None)]),
+    "colon":   (None, [("2026-11-22T09:00", "pass", "0 fires in 14 days, each has a fix PR", None, None), ("2026-11-23T09:00", "pass", "merged 4 PRs: no conflicts", None, None)]),
+    "parts":   (None, [("2026-11-23T09:00", "pass", "ig: nothing to post | tt: posted 1 video", None, None)]),
+    "zeroes":  (None, [("2026-11-23T09:00", "pass", "0 errors, 3 PRs merged", None, None)]),
+    "hyphen":  (None, [("2026-11-23T09:00", "pass", "no-code page shipped", None, None)]),
     "steady":  (None, [(f"2026-{m}-{d:02}T09:00", "pass", "queue valid", None, None) for m, d in [("10", x) for x in range(10, 32)] + [("11", x) for x in range(1, 26)]]),
-    "routine": (None, [("2026-11-24T21:00", "pass", None, 3, "higher"), ("2026-11-25T08:00", "pass", "shipped the fix", None, None), ("2026-11-25T21:00", "pass", None, 5, "higher")]),
+    "routine": (None, [("2026-11-24T21:00", "pass", None, 3, "higher"), ("2026-11-24T23:00", "pass", "shipped the fix", None, None), ("2026-11-25T21:00", "pass", None, 5, "higher")]),
     "earlier": (None, [("2026-11-24T09:00", "pass", "wrote the review", None, None)]),
     "undated": (None, [("2026-11-20T09:00", "pass", "sold 3", None, None)]),
 }
@@ -89,8 +94,12 @@ expect "on one day a Good that moved beats a later plain line, and carries its o
 expect "on one day a met Target beats a Good that moved, linked to its Orders" "is target '[\"2026-11-25\",\"Met its Target of at least 45 (Good 48)\",\"https://github.com/demo/shop/blob/main/docs/orders/target.md\"]'"
 expect "a line that names a PR links it in the charter's repo" "is linked '[\"2026-11-25\",\"Report PR #494 for 2026-11-25 merged\",\"https://github.com/demo/shop/pull/494\"]'"
 expect "a run that did nothing after a label (ok: 0 …), or none, is none" "is labelled '$none'"
+expect "a did-nothing word after a colon later in a line hides no work" "is colon '[\"2026-11-23\",\"Merged 4 PRs: no conflicts\"]'"
+expect "a line counts when any part of it did something" "is parts '[\"2026-11-23\",\"Ig: nothing to post | tt: posted 1 video\"]'"
+expect "a leading 0 with a count above 0 later counts" "is zeroes '[\"2026-11-23\",\"0 errors, 3 PRs merged\"]'"
+expect "no as part of a word is no did-nothing" "is hyphen '[\"2026-11-23\",\"No-code page shipped\"]'"
 expect "a line repeated past the window still counts, dated from the first pass that said it" "is steady '[\"2026-10-10\",\"Queue valid\"]'"
-expect "a Good with no line of its own takes that day's line" "is routine '[\"2026-11-25\",\"Shipped the fix · Good 5, up from 3\"]'"
+expect "a Good with no line of its own takes the line its check last said, even from the day before" "is routine '[\"2026-11-25\",\"Shipped the fix · Good 5, up from 3\"]'"
 expect "a day's own report is its link, not only the newest" "is earlier '[\"2026-11-24\",\"Wrote the review\",\"https://github.com/demo/shop/blob/main/docs/reports/2026-11-24.md\"]'"
 expect "a met Target with no date, or a link that isn't a web page, is left out" "is undated '[\"2026-11-20\",\"Sold 3\"]'"
 exit $fail
