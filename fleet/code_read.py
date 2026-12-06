@@ -17,8 +17,9 @@ free (tiny PRs lift deploy frequency), so they are read, not chased.
   factory, over the last 28 days: first-pass A (merged PRs whose first `**Grade: X**` comment was an A, of those graded),
   open founder PRs and the oldest one's age, CI on main (merge commits whose checks passed, of those with checks), the
   project's loop cost per merged PR (runs.jsonl; none logged shows none, never 0), and loops vs sessions: the share of
-  merges whose head branch starts with a loop's `Branch` prefix in the registry. Every other merge is a session's, and the
-  branch prefixes those used are listed, so a loop with no Branch cell yet shows up there. With no Branch cell at all, none.
+  merges whose head branch starts with the `Branch` prefix of a loop in the registry scoped to the repo's project or
+  General (a loop with no project counts in every repo). Every other merge is a session's, and the branch prefixes those
+  used are listed, so a loop with no Branch cell yet shows up there. With no such Branch cell at all, none.
 Reads one paged GitHub search per repo and the repo's local checkout (git log of origin's default branch), found under
 waiting.github.memo_roots. A repo that fails to read keeps its last reading, with its own `as_of`. --record appends one
 line a day to the code ledger (config key `code`), which the builder reads; a day already recorded isn't read again. Tests only: CODE_FIXTURE, a JSON file {"prs": {repo: [rows]}, "open":
@@ -28,7 +29,7 @@ import datetime as dt, json, os, re, statistics, subprocess, sys
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, GH, REPO, checkouts, clock, fetched, finite, jsonl, origin
+from fleet import C, GH, REPO, checkouts, clock, fetched, finite, jsonl, norm, origin
 from revert_read import at, undone
 
 WEEKS, HOT_DAYS, RECENT = 12, 90, 28
@@ -169,14 +170,15 @@ def read(rows, now, before=None):
     """Every project repo's reading; a repo that fails keeps its reading in `before` (the last recorded day), if any."""
     now = now.astimezone()
     spent, out = spend(rows, now), {}
-    prefixes = tuple(dict.fromkeys(b.strip() for r in rows for b in (r.get("branch") or "").split(",") if b.strip()))
+    prefixes = lambda project: tuple(dict.fromkeys(b.strip() for r in rows if norm(r.get("scope") or "General") in (norm(project), "general")
+                                                   for b in (r.get("branch") or "").split(",") if b.strip()))
     for project, rs in sorted(repos(rows).items()):
         cmd = (C.get("incidents") or {}).get(project)
         try: incidents = restore(cmd)
         except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             incidents = None; print(f"code_read: {project} incidents: {e}", file=sys.stderr)
         for repo in rs:
-            try: out[repo] = read_repo(repo, project, now, prefixes, incidents)
+            try: out[repo] = read_repo(repo, project, now, prefixes(project), incidents)
             except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, IndexError) as e:
                 print(f"code_read: {repo}: {e}", file=sys.stderr)
                 if (before or {}).get(repo): out[repo] = before[repo]

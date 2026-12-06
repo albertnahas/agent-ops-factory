@@ -35,7 +35,8 @@ json.dump({
       pr(6, "2026-11-20T09:00:00Z", "2026-11-20T08:00:00Z"),                                              # window 2
       pr(7, "2026-11-20T09:00:00Z", "2026-11-20T08:00:00Z", base="next"),                                # another base: not a deploy
       pr(8, "2026-09-01T09:00:00Z", "2026-09-01T08:00:00Z")],                                            # older than 12 weeks: no window
-    "me/kit": [pr(1, "2026-11-30T09:00:00Z", "2026-11-30T08:00:00Z", head="seo-pages")]},
+    "me/kit": [pr(1, "2026-11-30T09:00:00Z", "2026-11-30T08:00:00Z", head="seo-pages"),     # Shop's loop prefix: a session here
+               pr(2, "2026-11-29T09:00:00Z", "2026-11-29T08:00:00Z", head="executor/2026-11-29")]},  # a General loop's
   "open": {"me/shop": [{"number": 9, "createdAt": "2026-11-20T09:00:00Z"}, {"number": 10, "createdAt": "2026-12-03T09:00:00Z"}], "me/kit": []},
   "commits": {"me/shop": [
       c("m1", "2026-12-03T09:00:00Z", "one (#1)", ["src/a.ts"]),
@@ -51,7 +52,8 @@ rows = [{"loop": "shop-ops", "project": "Shop", "scope": "Shop", "charter": "htt
         {"loop": "blog", "project": "Blog", "scope": "Blog", "charter": "https://github.com/me/blog/blob/main/B.md"},
         {"loop": "both-a", "project": "Kit", "scope": "Kit", "charter": "https://github.com/me/notes/blob/main/A.md"},
         {"loop": "both-b", "project": "Shop", "scope": "Shop", "charter": "https://github.com/me/notes/blob/main/B.md"},
-        {"loop": "local", "project": "Kit", "scope": "Kit", "charter": "~/kit/K.md"}]
+        {"loop": "local", "project": "Kit", "scope": "Kit", "charter": "~/kit/K.md"},
+        {"loop": "executor", "project": "", "scope": "General", "charter": "~/ops/E.md", "branch": "executor/"}]
 json.dump(rows, open(f"{d}/rows.json", "w"))
 with open(f"{d}/runs.jsonl", "w") as f:  # 6.00 within 28 days; 99.00 before them
     for r in [{"loop": "shop-ops", "date": "2026-12-03T10:00:00", "secs": 7200, "cost": 6.0},
@@ -68,11 +70,12 @@ from fleet import clock
 rows = json.load(open(f"{d}/rows.json"))
 res = code_read.read(rows, clock())
 bare = code_read.read([{k: v for k, v in r.items() if k != "branch"} for r in rows], clock())
+spelled = code_read.read([{**r, "project": r["project"].lower()} for r in rows], clock())["repos"]["me/shop"]["factory"]["by_loop"]
 mapped = code_read.repos(rows)
 code_read.C["codebases"] = {**cfg["codebases"], "Ops": ["me/kit", "me/gone", "me/never"]}
 code_read.fixture["fail"] = ["me/gone", "me/never"]
 kept = code_read.read(rows, clock(), {"me/gone": {**res["repos"]["me/kit"], "as_of": "2026-11-01"}})["repos"]
-print(json.dumps({"repos": mapped, "res": res, "nobranch": bare["repos"]["me/shop"]["factory"]["by_loop"],
+print(json.dumps({"repos": mapped, "res": res, "nobranch": bare["repos"]["me/shop"]["factory"]["by_loop"], "spelled": spelled,
                   "kept": [kept["me/gone"]["as_of"], "me/never" in kept]}))
 PY
 get() { python3 -c "import json, sys; r = json.load(open('$D/said.json')); print(json.dumps($1))"; }
@@ -97,9 +100,11 @@ expect "first-pass A reads each PR's first Grade comment, not its last" '[ "$(ge
 expect "open founder PRs and the oldest one's age" '[ "$(get "[$S[\"factory\"][\"open_x\"], $S[\"factory\"][\"oldest_x_days\"]]")" = "[2, 14]" ]'
 expect "CI on main: passed of those with a finished state" '[ "$(get "[$S[\"factory\"][\"ci\"], $S[\"factory\"][\"ci_of\"]]")" = "[0.667, 3]" ]'
 expect "loop cost per merge: the project's 28-day loop cost over its merges" '[ "$(get "$S[\"factory\"][\"cost_per_merge\"]")" = 1.2 ]'
-expect "loops vs sessions: a merge is a loop's when its head branch starts with a registry Branch prefix" '[ "$(get "[$S[\"factory\"][\"by_loop\"], r[\"res\"][\"repos\"][\"me/kit\"][\"factory\"][\"by_loop\"]]")" = "[0.2, 1.0]" ]'
+expect "loops vs sessions: a merge is a loop's when its head branch starts with the Branch prefix of a loop of its project or General" '[ "$(get "[$S[\"factory\"][\"by_loop\"], r[\"res\"][\"repos\"][\"me/kit\"][\"factory\"][\"by_loop\"]]")" = "[0.2, 0.5]" ]'
+expect "another project's loop prefix is a session's here" '[ "$(get "r[\"res\"][\"repos\"][\"me/kit\"][\"factory\"][\"sessions\"]")" = '"'"'"seo- 1"'"'"' ]'
 expect "the sessions' branch prefixes are listed, most first" '[ "$(get "$S[\"factory\"][\"sessions\"]")" = '"'"'"fix/ 3, claude/ 1"'"'"' ]'
 expect "a project whose loops logged no cost shows none, never \$0" '[ "$(get "r[\"res\"][\"repos\"][\"me/kit\"][\"factory\"][\"cost_per_merge\"]")" = null ]'
+expect "a project spelled another way than its scope keeps its loops' prefixes" '[ "$(get "r[\"spelled\"]")" = 0.2 ]'
 expect "with no Branch cell in the registry there is no loop share" '[ "$(get "r[\"nobranch\"]")" = null ]'
 expect "a repo that fails to read keeps its last reading; one that never read is left out" '[ "$(get "r[\"kept\"]")" = '"'"'["2026-11-01", false]'"'"' ]'
 expect "a repo with no checkout reads no git: no change failure, no direct pushes" '[ "$(get "[r[\"res\"][\"repos\"][\"me/kit\"][\"git\"], r[\"res\"][\"repos\"][\"me/kit\"][\"now\"][\"failure\"], r[\"res\"][\"repos\"][\"me/kit\"][\"now\"][\"direct\"]]")" = "[false, null, null]" ]'
