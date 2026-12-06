@@ -434,7 +434,7 @@ const nobody = await drawer('nobody');
 const opsA = await drawer('ops-a');
 /* a handle shows only in its loop's drawer, as an acronym after the name with what it stands for; the row and the page outside the drawer use the name */
 if (opsA) loops.handle = {...opsA.title, row: await page.textContent('#factory-graph .fx-lrow[data-loop="ops-a"] bdi'),
-  elsewhere: await page.evaluate(() => /ASK|Seekers/.test(document.querySelector('main, body').innerText))};
+  elsewhere: await page.evaluate(() => /\bASK\b|Answers Seekers Kindly/.test(document.querySelector('main, body').innerText))};
 if (opsA) loops.met = opsA.p.filter((s) => s.startsWith('Met Target'));
 if (opsA) loops.next = opsA.p.find((s) => s.startsWith('Next check'));
 if (opsA) loops.aim = ['Floor safe', 'Its supervisor', 'Good: '].map((t) => opsA.p.find((s) => s.startsWith(t)));

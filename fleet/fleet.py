@@ -782,7 +782,8 @@ opted_in = lambda reg: reg.get("Improver", "").lower() == "on"  # the improver m
 KITS = ("chief", "manager", "support", "scout", "medic", "writer", "builder", "analyst")  # the avatars dashboard/index.html draws
 AVATAR = re.compile(rf"(?:({'|'.join(KITS)})(?: ([1-9][0-9]{{0,2}}))?)?")  # a kit and a look, 1 to 999, both optional
 NAME = re.compile(r"(?:[A-Za-z0-9][A-Za-z0-9 ._'-]{0,31})?")  # a loop's name for people: one short line, no | or markup
-initials = lambda words: "".join(re.findall(r"(?<![\w'-])[A-Z]", words)).lower()  # HELP from "Handles Every Letter Problem"
+initials = lambda words: "".join(re.findall(r"(?<![\w'-])[A-Z]", words, re.A)).lower()  # help from "Handles Every Letter Problem"
+STANDS = re.compile(r"(?:[A-Za-z][A-Za-z ,.'&-]{0,79})?")  # a handle's Stands for as the page may write it: one plain line
 short_name = lambda loop: re.sub(r"^(?:[\w-]+\.)+(?=[^.]+$)", "", loop)  # its Loop less any reverse-domain prefix, as the page shows it
 
 FAN_IN = 5  # more loops than this naming you in Read by is a fan-in warning, which --check prints but doesn't fail on
@@ -818,6 +819,7 @@ def links(registry, services, glass, bad=(), health=False):
         why = h and (not re.fullmatch(r"[a-z][a-z0-9-]{1,23}", h) and "a handle is one lowercase word of letters, digits and -"
                      or h in taken - own and "its handle is already a loop's, service's, job's or another handle's name")
         spelt = acronyms and (not h and "it has no handle: an acronym of what it does, with what it stands for"
+                              or not re.fullmatch(r"[a-z]{3,6}", h) and "its handle is an acronym of 3 to 6 letters"
                               or initials(means) != h and f"its Stands for, {means or 'blank'}, doesn't spell {h.upper()} with its capitalised words")
         name = cell(r, "Name")
         bad_name = name and (not NAME.fullmatch(name) and "a name is up to 32 letters, digits, spaces and . _ ' -"
@@ -826,7 +828,7 @@ def links(registry, services, glass, bad=(), health=False):
             + [f"{r['Loop']}: avatar {cell(r, 'Avatar')} is none of {', '.join(KITS)}, with a look from 1 to 999 or none"] * (not kit)
         if h and not why: taken.add(h); alias[h] = r["Loop"]
         if name and not bad_name: shown[name.casefold()] = r["Loop"]
-        faces[r["Loop"]] = {"handle": h if h and not why else None, "stands": means if h and not why and initials(means) == h else None, "name": name if name and not bad_name else None,
+        faces[r["Loop"]] = {"handle": h if h and not why else None, "stands": means if acronyms else None, "name": name if name and not bad_name else None,
                             "avatar": kit and kit[1] or None, "look": int(kit[2]) if kit and kit[2] else None}
     resolve = lambda c: "you" if c.lower() == "you" else alias.get(c, alias.get(c.lower(), c))
     reasons = {resolve(cell(g, "Who")): cell(g, "Why") for g in glass if cell(g, "Who")}
@@ -1405,7 +1407,7 @@ def action_ok(a):
             and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", a["key"]) and when(a["at"]) and 0 < len(a["text"].strip()) <= NOTE_MAX)
     if isinstance(a, dict) and a.get("action") == "loop":
         return set(a) - {"stands"} == {"id", "key", "action", "at", "name", "handle", "avatar"} and all(isinstance(v, str) for v in a.values()) \
-            and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", a["key"]) and when(a["at"]) and NAME.fullmatch(a["name"]) and "|" not in a.get("stands", "")
+            and bool(re.fullmatch(r"[A-Za-z0-9_.-]+", a["key"]) and when(a["at"]) and NAME.fullmatch(a["name"]) and STANDS.fullmatch(a.get("stands", ""))
                      and re.fullmatch(r"(?:[a-z][a-z0-9-]{1,23})?", a["handle"]) and AVATAR.fullmatch(a["avatar"]))
     if not isinstance(a, dict) or set(a) != {"id", "key", "action", "at"} | ({"to"} if a.get("action") == "extend" else set()): return False
     if not all(isinstance(v, str) for v in a.values()) or a["action"] not in ACTS or not re.fullmatch(r"[0-9a-f]{64}", a["key"]) or not when(a["at"]): return False

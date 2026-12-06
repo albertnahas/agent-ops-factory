@@ -1337,14 +1337,14 @@ const looks = () => {
   const pend = new Map(storeRows('actions').filter((a) => a.action === 'loop').map((a) => [a.id, a]));
   FX.mine.forEach((a, id) => { if (a) pend.set(id, a); else pend.delete(id); });
   [...pend].filter(([, a]) => a.action === 'loop' && map.has(a.key)).sort(([, a], [, b]) => String(a.at).localeCompare(String(b.at)))
-    .forEach(([id, a]) => map.set(a.key, {...lookOf(a), id, pending: true}));
+    .forEach(([id, a]) => map.set(a.key, {...lookOf(a), ...('stands' in a ? {} : {stands: map.get(a.key).stands}), id, pending: true}));
   return map;
 };
 const NAME_OK = /^(?:[A-Za-z0-9][A-Za-z0-9 ._'-]{0,31})?$/, HANDLE_OK = /^(?:[a-z][a-z0-9-]{1,23})?$/;
-/* once any loop's handle is spelt out, every loop needs a handle whose letters are its Stands for's capitalised words,
-   as fleet.py's initials reads them */
-const spelt = () => (dash.data('loops').data || []).some((x) => x.stands);
-const initials = (words) => (String(words).match(/(?<![\w'-])[A-Z]/g) || []).join('').toLowerCase();
+/* once the registry has a Stands for column (stands is a string, blank or not), every loop needs a handle of 3 to 6 letters
+   that its Stands for's capitalised words spell, as fleet.py's initials reads them */
+const spelt = () => (dash.data('loops').data || []).some((x) => typeof x.stands === 'string');
+const initials = (words) => ((' ' + words).match(/[^\w'-][A-Z]/g) || []).map((m) => m[1]).join('').toLowerCase();
 const lookIssue = (r, name, handle, stands) => {
   const others = (dash.data('loops').data || []).filter((x) => x.loop !== r.loop && registered(x));
   if (!NAME_OK.test(name)) return 'A name is up to 32 letters, digits and spaces.';
@@ -1352,7 +1352,7 @@ const lookIssue = (r, name, handle, stands) => {
   if (!HANDLE_OK.test(handle)) return 'A handle is one lowercase word, at least two letters.';
   const taken = (x) => [x.loop, x.job, String(x.job || '').split(':')[1], looks().get(x.loop)?.handle].filter(Boolean).map((v) => String(v).toLowerCase());
   if (handle && (['you', 'nobody', 'adhoc'].includes(handle) || others.some((x) => taken(x).includes(handle)))) return 'That handle is taken.';
-  if (stands != null && !handle) return 'Every loop needs a handle: an acronym of what it does.';
+  if (stands != null && !/^[a-z]{3,6}$/.test(handle)) return 'Every loop needs a handle: an acronym of 3 to 6 letters that says what it does.';
   if (stands != null && initials(stands) !== handle) return 'Stands for needs one capitalised word per letter of the handle, in order.';
   return null;
 };
