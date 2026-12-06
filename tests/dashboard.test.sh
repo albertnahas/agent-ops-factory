@@ -112,6 +112,7 @@ for f in clique ladder; do
   expect "$f: picking Read by draws its help and its lines only" "q $f '(.factory.help | startswith(\"Read by: \")) and (.factory.graph | test(\"hide-esc\")) and (.factory.graph | test(\"hide-check\") | not)'"
   expect "$f: no page errors" "q $f '.errors == []'"
 done
+expect "the header's recent chips toggle between the last projects picked; the one showing goes back to All" "q clique '(.recent.before | length) == 2 and (.recent.before | index(\"Shop*\")) != null and .recent.before == (.recent.before | sort_by(rtrimstr(\"*\"))) and .recent.all == \"\" and .recent.back == \"Shop\"'"
 expect "odd rows: no page errors on either tab"      "q odd '.errors == []'"
 expect "odd rows: the phone lists loops by who reads them, no graph, no canvas" "q odd '.loops.sections >= 3 and .loops.rows > 0 and .loops.graph == 0 and (.loops.canvas | not)'"
 expect "a desktop node opens its loop's drawer"     "q odd '.factory.drawer'"

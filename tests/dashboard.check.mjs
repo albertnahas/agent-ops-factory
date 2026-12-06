@@ -322,7 +322,17 @@ await page.setViewportSize(desk);
 ms.factory = await timed(() => page.click('#tab-factory'));
 ms.checks = await timed(() => page.click('.fx-ltog[data-layer="check"]'));
 const layer = await page.evaluate(() => ({help: document.getElementById('layer-help').textContent, graph: document.getElementById('factory-graph').className}));
+/* another project first, so the header's recent chips have two to toggle between */
+const other = await page.$$eval('#scope option', (os, s) => os.map((o) => o.value).find((v) => v && v !== s), scope);
+if (scope && other) await page.selectOption('#scope', other);
 ms.scope = await timed(() => page.selectOption('#scope', scope));
+/* the recent chips: both picks, in name order, the one showing pressed; tapping it goes back to All, tapping it again returns */
+const recentChips = () => page.$$eval('.fx-recent button', (bs) => bs.map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')));
+const recent = {before: await recentChips()};
+if (recent.before.length) {
+  await page.click('.fx-recent button[aria-pressed="true"]'); recent.all = await page.inputValue('#scope');
+  await page.click(`.fx-recent button:text-is("${scope}")`); recent.back = await page.inputValue('#scope');
+}
 const factory = await page.evaluate(() => ({
   count: document.querySelector('[data-draw="factory-count"]').textContent,
   loops: document.querySelectorAll('#factory-graph .fx-fnode[data-tone]').length,
@@ -457,4 +467,4 @@ if (improver.rows) {
 }
 ms.overflow = await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth);
 await browser.close();
-console.log(JSON.stringify({every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, chat, evals, waiting, acts, look, notes}));
+console.log(JSON.stringify({recent, every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, chat, evals, waiting, acts, look, notes}));
