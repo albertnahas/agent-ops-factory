@@ -1321,7 +1321,7 @@ def talk(rows, now):
                 sender, about = alias.get(sender, sender), name(m.get("about"))
                 add(kind="note" if about else log.get("kind", "message"), at=t.isoformat(timespec="minutes"), to=name(m.get("to")) or log.get("to"),
                     loop=next((x for x in (about, sender) if x in loops), None), text=plain(str(m["subject"])), src=str(m["subject"]),
-                    detail=str(m.get("body") or "").strip()[:DETAIL] or None, link=log.get("link"), **{"from": sender})
+                    detail="\n\n".join(filter(None, (full(str(m["subject"]), plain(str(m["subject"]))), str(m.get("body") or "").strip())))[:DETAIL] or None, link=log.get("link"), **{"from": sender})
     for h in cfg.get("history", []):
         f = Path(h["path"]).expanduser()
         if not f.is_file(): continue

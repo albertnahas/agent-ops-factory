@@ -1091,13 +1091,13 @@ const feedRow = (e) => {
   /* what the line leaves out: a message's body, its first 2 lines under it, or the rest of a cut line. Read all shows it
      whole and stays open through a redraw */
   if (e.detail) {
-    const key = 'post:' + e.at + '\n' + e.text, cut = e.text.endsWith('…'), more = el('p', 'more'), b = el('button', 'fx-btn');
+    const key = 'post:' + e.at + '\n' + e.text, cut = e.text.endsWith('…') && e.detail.startsWith(e.text.slice(0, -1)), more = el('p', 'more'), b = el('button', 'fx-btn');
     const show = (open) => { li.classList.toggle('open', open); text.textContent = open && cut ? e.detail : e.text;
       b.textContent = open ? 'Show less' : 'Read all'; b.setAttribute('aria-expanded', String(open)); };
     more.append(...e.detail.split(/(https:\/\/[^\s<>"')\]]+)/).map((x, i) => { if (!(i % 2)) return x; const l = el('a', '', x); l.href = x; l.target = '_blank'; l.rel = 'noopener'; return l; }));
     b.type = 'button'; more.hidden = cut;
     b.onclick = () => { FX.open[FX.open.has(key) ? 'delete' : 'add'](key); show(FX.open.has(key)); };
-    body.append(more, b); show(FX.open.has(key));
+    body.append(more); if (cut || e.detail.length > 100 || e.detail.includes('\n')) body.append(b); show(FX.open.has(key));
   }
   right.append(el('span', '', e.pending ? 'Not sent yet' : stamp(e.at)));
   if (e.pending && FX.db) right.append(undoBtn(e.id));
