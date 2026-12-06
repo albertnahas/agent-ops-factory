@@ -439,6 +439,18 @@ span() { python3 -c 'import datetime as d, json, sys; r = json.load(sys.stdin); 
 expect "a run launchd hasn't ended carries since when and its usual length, trusted to its usual end plus as long again, 30 min at least" "build && [ \"\$(get work .usual_secs)\" = 900 ] && [ \"\$(span work)\" = 45 ]"
 expect "one past its usual end, or with none, is trusted 30 min from the build; an ended or kept-alive job isn't running" "[ \"\$(span slow)\" = 90 ] && [ \"\$(get slow .usual_secs)\" = null ] && [ \"\$(get rest .running_since)\$(get keep .running_since)\" = nullnull ] && scalar"
 expect "the job running this build isn't shown running, or every page it builds would glow" "[ \"\$(get self .running_since)\" = null ]"
+live() { sed 's/^window.FLEET_RUNNING = //; s/;$//' "$O/fleet/running.js" | jq -c "$1"; }
+expect "the build writes running.js with the same runs as its rows" "[ \"\$(live '.rows | keys')\" = '[\"slow\",\"work\"]' ] && [ \"\$(live '.rows.work.running_since')\" = \"\$(get work .running_since | jq -R .)\" ]"
+rm "$O/fleet/loops.json"; printf 'PID\tStatus\tLabel\n-\t0\tcom.t.work\n43\t0\tcom.t.slow\n-\t0\tcom.t.rest\n42\t0\tcom.t.keep\n44\t0\tcom.t.self\n' > "$O/launchctl.txt"
+expect "--running rewrites only running.js, with no git: a run that ended leaves it, one still going stays with its usual length" "PATH=/usr/bin/false-git:\$PATH GIT_DIR=/nonexistent build --running && [ ! -e \"\$O/fleet/loops.json\" ] && [ \"\$(live '.rows | keys')\" = '[\"slow\"]' ] && [ \"\$(live '.rows.slow.usual_secs')\" = null ] && [ -z \"\$(cat \"\$O/said\")\" ]"
+expect "--running is in the usage" "python3 fleet/fleet.py --help | grep -q -- '--running'"
+mk livenoreg; python3 - "$O/la" <<'P'
+import plistlib, sys
+open(f"{sys.argv[1]}/digest.plist", "wb").write(plistlib.dumps({"Label": "com.me.digest", "StartCalendarInterval": {"Hour": 9}}))
+P
+printf 'PID\tStatus\tLabel\n51\t0\tcom.me.digest\n' > "$O/launchctl.txt"; printf '   51    03:00\n' > "$O/ps.txt"; : > "$O/tree.txt"
+for s in 700 750 800; do printf '{"loop":"digest","date":"%s","subtype":"success","exit":0,"secs":%s}\n' "$(ago 30)" $s; done > "$O/runs.jsonl"
+expect "with no registry, --running names runs as the build does, with their usual length" "build && a=\$(live '.rows | map_values(.usual_secs)') && build --running && [ \"\$(live '.rows | map_values(.usual_secs)')\" = \"\$a\" ] && [ \"\$a\" = '{\"digest\":750}' ]"
 
 mk statuses; reg "$(row run)" "$(row can)" "$(row tmo)" "$(row gone)" "$(row late)" > "$O/REGISTRY.md"
 cloud "$(for r in run:running can:cancelled tmo:timed_out; do routine "\"${r%%:*}\"" true null "\"${r#*:}\"" "\"$(day 1)\""; printf ,; done)$(routine '"late"' true "\"$(day 2)\"")"

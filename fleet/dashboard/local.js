@@ -88,4 +88,28 @@
     setLink(name) { history.replaceState(null, '', name ? '#' + name : location.pathname); },
   };
   dark.addEventListener('change', () => location.reload());
+  /* a local page only: who runs now, from the build's running.js (by its full path, so a copy of the page reads it too),
+     which `fleet.py --running` rewrites between builds. A
+     file:// page can't fetch, so it loads as a script every POLL ms. While it is under FRESH ms old it is the whole truth
+     about who runs, so a run that ended leaves at once; an older one (nothing rewrites it) gives way to what the build
+     saw. Every poll takes its times, and the page redraws only when which loops run changes (a run with no usual length,
+     or past it, gets a later trust each time, which alone is no reason to redraw) */
+  const POLL = 10000, FRESH = 120000, KEYS = ['running_since', 'running_until', 'usual_secs'];
+  const loops = window.FLEET.loops.rows, built = new Map(loops.map((r) => [r, KEYS.map((k) => r[k] ?? null)]));
+  const who = (vals) => JSON.stringify(vals.map((v) => v[0] !== null));
+  let shown = who([...built.values()]);
+  const live = () => {
+    const s = document.createElement('script');
+    s.src = window.FLEET.running + '?' + Date.now();
+    s.onload = s.onerror = () => {
+      s.remove();
+      const f = window.FLEET_RUNNING, fresh = f && Date.now() - Date.parse(f.at) < FRESH;
+      const now = loops.map((r) => fresh ? KEYS.map((k, i) => f.rows[r.loop] ? f.rows[r.loop][k] ?? null : i < 2 ? null : r.usual_secs ?? null) : built.get(r));
+      loops.forEach((r, i) => KEYS.forEach((k, j) => { r[k] = now[i][j]; }));
+      const seen = who(now);
+      if (seen !== shown) { shown = seen; rerun(); }
+    };
+    document.head.append(s);
+  };
+  setInterval(live, POLL); live();
 })();
