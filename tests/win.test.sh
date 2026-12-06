@@ -2,7 +2,8 @@
 # Checks each loop's latest achievement (fleet.py's win): the newest of a Target it met, a passing check that moved its Good
 # the better way, and a passing check's own line; a failed, idle or zero run is none; on one day a met Target beats a Good
 # that moved, which beats a plain line; a line repeated unchanged dates from the first pass that said it; nothing older than
-# 30 days counts; the link is the report of that day, else the PR its line names. Made-up registry, charters and ledger only.
+# 30 days counts, though a line repeated since before then still does; the link is the report of that day, else the PR
+# its line names. Made-up registry, charters and ledger only.
 # Usage: tests/win.test.sh   Needs bash, jq, git and python3. Writes only to a temp folder.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -40,20 +41,26 @@ loops = {
     "target":  (None, [("2026-11-24T09:00", "pass", None, 40, "higher"), ("2026-11-25T09:00", "pass", "sold 48", 48, "higher")]),
     "linked":  (None, [("2026-11-25T09:00", "pass", "report PR #494 for 2026-11-25 merged", None, None)]),
     "silent":  (None, []),
+    "labelled":(None, [("2026-11-25T09:00", "pass", "press desk ok: 0 emails triaged, 0 drafts", None, None), ("2026-11-24T09:00", "pass", "none to merge", None, None)]),
+    "steady":  (None, [(f"2026-{m}-{d:02}T09:00", "pass", "queue valid", None, None) for m, d in [("10", x) for x in range(10, 32)] + [("11", x) for x in range(1, 26)]]),
+    "routine": (None, [("2026-11-24T21:00", "pass", None, 3, "higher"), ("2026-11-25T08:00", "pass", "shipped the fix", None, None), ("2026-11-25T21:00", "pass", None, 5, "higher")]),
+    "earlier": (None, [("2026-11-24T09:00", "pass", "wrote the review", None, None)]),
+    "undated": (None, [("2026-11-20T09:00", "pass", "sold 3", None, None)]),
 }
 reg = ["## Registry", "", "| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by |", "|---|---|---|---|---|---|---|---|"]
 runs = []
 for loop, (floor, lines) in loops.items():
     reg.append(f"| {loop} | Shop | cloud | routine:{loop} | daily | `docs/{loop}.md` | | you |")
     mission = f"<!-- mission -->\n- **Floor:** {floor}\n<!-- /mission -->\n" if floor else ""
-    report = "## Report\n\nWrite `docs/reports/YYYY-MM-DD.md`.\n" if loop == "ok" else ""
+    report = "## Report\n\nWrite `docs/reports/YYYY-MM-DD.md`.\n" if loop in ("ok", "earlier") else ""
     open(f"{d}/docs/{loop}.md", "w").write(f"# {loop}\n\n{mission}{report}")
     runs += [json.dumps({"loop": loop, "date": f"{at}:00", "check": c, **({"detail": t} if t else {}),
                          **({"value": v, "better": b} if v is not None else {})}) for at, c, t, v, b in lines]
 open(f"{d}/REGISTRY.md", "w").write("\n".join(reg) + "\n")
 open(f"{d}/runs.jsonl", "w").write("\n".join(runs) + "\n")
 open(f"{d}/docs/reports/2026-11-25.md", "w").write("# 25 Nov\n")
-open(f"{d}/achievements.jsonl", "w").write(json.dumps({"date": "2026-11-25", "loop": "target", "project": "Shop", "target": "at least 45 sales a week",
+open(f"{d}/docs/reports/2026-11-24.md", "w").write("# 24 Nov\n")
+open(f"{d}/achievements.jsonl", "w").write(json.dumps({"loop": "undated", "target": "at least 2", "value": 3, "checkpoint": None, "file": "~/orders.md"}) + "\n" + json.dumps({"date": "2026-11-25", "loop": "target", "project": "Shop", "target": "at least 45 sales a week",
     "value": 48, "checkpoint": "2026-11-25", "file": "https://github.com/demo/shop/blob/main/docs/orders/target.md"}) + "\n")
 PY
 # the charters on a GitHub repo's default branch, so their links (and the PR a line names) are on github.com
@@ -81,4 +88,9 @@ expect "a Good that crossed its Floor says so" "is floor '[\"2026-11-25\",\"Good
 expect "on one day a Good that moved beats a later plain line, and carries its own line" "is sameday '[\"2026-11-25\",\"Made 2 posts · Good 7, up from 5\"]'"
 expect "on one day a met Target beats a Good that moved, linked to its Orders" "is target '[\"2026-11-25\",\"Met its Target of at least 45 (Good 48)\",\"https://github.com/demo/shop/blob/main/docs/orders/target.md\"]'"
 expect "a line that names a PR links it in the charter's repo" "is linked '[\"2026-11-25\",\"Report PR #494 for 2026-11-25 merged\",\"https://github.com/demo/shop/pull/494\"]'"
+expect "a run that did nothing after a label (ok: 0 …), or none, is none" "is labelled '$none'"
+expect "a line repeated past the window still counts, dated from the first pass that said it" "is steady '[\"2026-10-10\",\"Queue valid\"]'"
+expect "a Good with no line of its own takes that day's line" "is routine '[\"2026-11-25\",\"Shipped the fix · Good 5, up from 3\"]'"
+expect "a day's own report is its link, not only the newest" "is earlier '[\"2026-11-24\",\"Wrote the review\",\"https://github.com/demo/shop/blob/main/docs/reports/2026-11-24.md\"]'"
+expect "a met Target with no date, or a link that isn't a web page, is left out" "is undated '[\"2026-11-20\",\"Sold 3\"]'"
 exit $fail

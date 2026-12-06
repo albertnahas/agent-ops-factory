@@ -1286,7 +1286,7 @@ const loopGoal = (r) => {
 /* its latest achievement: the newest thing a passing check says it got done in 30 days, or a Good that moved, or a Target
    it met (fleet.py's win), with the report or PR that shows it */
 const loopWin = (r) => {
-  const box = section('win', 'Latest achievement', r.win ? 'ok' : null), a = linkBtn(r.win_link, r.win_link === r.report ? 'Open report' : /\/pull\/\d+$/.test(r.win_link || '') ? 'Open PR' : 'Open');
+  const box = section('win', 'Latest achievement', r.win ? 'ok' : null), a = linkBtn(r.win_link, /\/pull\/\d+$/.test(r.win_link || '') ? 'Open #' + r.win_link.split('/').pop() : /\d{4}-\d\d-\d\d\.md$/.test(r.win_link || '') ? 'Open report' : 'Open');
   box.append(fact('trophy', r.win ? r.win + ' · ' + dayMonth(String(r.win_at)) : 'Nothing in the last 30 days that a check confirmed.'));
   if (a) { const acts = el('div', 'fx-acts'); acts.append(a); box.append(acts); }
   return box;
