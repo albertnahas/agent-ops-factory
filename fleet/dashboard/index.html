@@ -213,6 +213,7 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 @media (hover: hover) { .fx-ri:hover:not(.hush) .fx-ri-tip { opacity: 1; visibility: visible; } }
 .fx-fnode .fx-when { flex: none; display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding-left: 4px; font-size: 11px; color: var(--color-fg-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fx-fnode .fx-when + b { margin-left: 0; }
+.fx-fnode .fx-when.fx-run { color: var(--color-ok); font-weight: 600; }
 .fx-orders { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .fx-orders li { padding: 8px 10px; border-left: 3px solid var(--fx-c0, var(--color-fg)); border-radius: 0 8px 8px 0; background: var(--fx-tint); }
 .fx-orders p { margin: 0; color: var(--color-fg); }
@@ -641,6 +642,7 @@ const ICONS = {
   cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
   'app-window': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
   zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
   calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
   infinity: '<path d="M6 16c5 0 7-8 12-8a4 4 0 0 1 0 8c-5 0-7-8-12-8a4 4 0 1 0 0 8"/>',
@@ -799,10 +801,11 @@ const whenText = (r) => {
   if (!/^\d/.test(r.next_due)) return w + (w.toLowerCase() === r.schedule ? '' : sched);
   return 'Due now' + sched;
 };
-/* the card's mark: a clock and when it runs next, or with no clock schedule, a bolt and when it last ran */
+/* the card's mark: a pulse while it runs, else a clock and when it runs next, or with no clock schedule, a bolt and when it last ran */
 const whenMark = (r) => {
   const t = upcoming(r), m = el('span', 'fx-when');
-  if (t) m.append(icon('clock', 11), rel(t));
+  if (busyAt(r)) { m.classList.add('fx-run'); m.title = runText(r); m.append(icon('activity', 11), 'Running now'); }
+  else if (t) m.append(icon('clock', 11), rel(t));
   else if (r.last_run) m.append(icon('zap', 11), rel(r.last_run));
   else return null;
   return m;
@@ -1964,7 +1967,7 @@ dash.draw('factory', (box) => {
     b.append(el('span', '', fname(n)));
     const when = n.kind === 'loop' && whenMark(n.row); if (when) b.append(when);
     if (read) b.append(el('b', '', String(read)));
-    b.setAttribute('aria-label', fname(n) + (n.kind === 'loop' ? ', ' + LABEL[n.row.status] + (busyAt(n.row) ? ', running now' : '') + (rt ? ', ' + rt[1] : '') + (cad ? ', ' + cad : '') + (when ? (upcoming(n.row) ? ', next run ' : ', last run ') + when.textContent : '') : n.kind === 'ext' ? (n.service ? ', a service' : ', not in the registry') : '')
+    b.setAttribute('aria-label', fname(n) + (n.kind === 'loop' ? ', ' + LABEL[n.row.status] + (busyAt(n.row) ? ', running now' : '') + (rt ? ', ' + rt[1] : '') + (cad ? ', ' + cad : '') + (when && !busyAt(n.row) ? (upcoming(n.row) ? ', next run ' : ', last run ') + when.textContent : '') : n.kind === 'ext' ? (n.service ? ', a service' : ', not in the registry') : '')
       + (role ? ', ' + role : '') + (n.glass ? ', break-glass: ' + n.glass : '') + (read ? ', reads ' + read : '') + (gap ? ', nobody reads it' : '') + (issue ? ', ' + issue : ''));
     chips.set(n.id, b);
     return b;
