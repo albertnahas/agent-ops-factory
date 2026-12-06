@@ -1571,7 +1571,8 @@ dash.draw('lens', (box) => {
   });
 });
 const hours = (h) => h == null ? null : h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? +h.toFixed(1) + ' h' : +(h / 24).toFixed(1) + ' d';
-const percent = (x) => x == null ? null : (x < .1 && x > 0 ? +(100 * x).toFixed(1) : Math.round(100 * x)) + '%';
+/* a share as a percent, whole unless that would hide something: under 10%, or a round 0% or 100% that isn't */
+const percent = (x) => { if (x == null) return null; const v = 100 * x, n = Math.round(v); return (v < 10 || (n === 100 && v < 100) || (n === 0 && v > 0) ? +v.toFixed(1) : n) + '%'; };
 /* a 12-week line, oldest first, with a gap where a week has no value */
 const spark = (series) => {
   const v = String(series || '').split(',').map((x) => x === '' ? null : +x), max = Math.max(1e-9, ...v.filter((x) => x != null));
@@ -1598,7 +1599,7 @@ dash.draw('code', (box) => {
       tile('Deploys a week', r.deploys == null ? null : String(r.deploys), 'PR merges to ' + (r.branch || 'main') + (r.direct ? ' · ' + r.direct + ' direct pushes' : ''), r.deploys_weeks),
       tile('Lead time', hours(r.lead), 'first commit to merge, median', r.lead_weeks),
       tile('Change failure', r.git ? percent(r.failure) ?? 'none yet' : null, r.git ? 'merges reverted or fixed within 7 days' : 'no local checkout to read', r.failure_weeks),
-      tile('Time to restore', r.incidents == null ? null : r.incidents ? hours(r.restore) : 'No incidents', r.incidents == null ? 'no incident source for this project' : r.incidents + ' incidents, start to end, median', r.restore_weeks));
+      tile('Time to restore', r.incidents == null ? null : r.incidents ? hours(r.restore) : 'No incidents', r.incidents == null ? 'no incident source connected (incidents in fleet.json)' : r.incidents + ' incidents, start to end, median', r.restore_weeks));
     const fact = el('p', 'fx-cfacts'), f = (label, value) => { if (value == null) return; const s = el('span'); s.append(el('b', '', value), ' ' + label); fact.append(s); };
     f('first-pass A' + (r.graded ? ' of ' + r.graded + ' graded' : ''), percent(r.first_a));
     f((r.open_x === 1 ? 'founder PR open' : 'founder PRs open') + (r.oldest_x_days != null ? ', oldest ' + r.oldest_x_days + ' days' : ''), String(r.open_x ?? 0));

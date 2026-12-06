@@ -1584,12 +1584,13 @@ def code(rows, now):
     spark = lambda xs: ",".join("" if x is None else str(x) for x in reversed(xs))
     out = []
     for repo, x in r["repos"].items():
-        base = {"kind": "repo", "repo": repo, "project": x["project"], "scope": of.get(x["project"], "General"), "as_of": r["date"]}
-        out.append({**base, "branch": x["branch"], "git": x["git"], **x["now"], **x["factory"],
+        base = {"repo": repo, "project": x["project"], "scope": of.get(x["project"], "General"), "as_of": r["date"]}
+        out.append({**base, "kind": "repo", "branch": x["branch"], "git": x["git"], **x["now"], **x["factory"],
                     **{f"{k}_weeks": spark(x[k]) for k in ("deploys", "direct", "lead", "failure", "restore")},
-                    "undone": ", ".join(f"#{u['pr']} {u['kind']}" for u in x["undone"]) or None})
+                    "undone_prs": ", ".join(f"#{u['pr']} {u['kind']}" for u in x["undone"]) or None})
         out += [{**base, "kind": "hotspot", **h} for h in x["hotspots"]]
-    return out
+    keys = list(dict.fromkeys(k for o in out for k in o))  # one shape for every row, as a dataset's columns
+    return [{k: o.get(k) for k in keys} for o in out]
 
 # --- output
 

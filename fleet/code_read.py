@@ -77,7 +77,7 @@ def commits(repo, since):
         out.append({"sha": sha, "date": date, "message": message.strip(), "files": [f for f in files.split("\n") if f]})
     return out, ref.split("/", 1)[1]
 
-median = lambda xs: round(statistics.median(xs), 1) if xs else None
+median = lambda xs: round(statistics.median(xs), 3) if xs else None  # hours, to the second or so
 share = lambda n, of: round(n / of, 3) if of else None
 
 def runs(rows, now):

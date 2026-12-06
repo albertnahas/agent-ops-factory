@@ -109,10 +109,10 @@ from fleet import code, clock
 rows = [{**r, "scope": r["scope"]} for r in json.load(open(f"{sys.argv[1]}/rows.json"))]
 print(json.dumps(code(rows, clock())))
 PY
-expect "the code dataset: a row a repo and a row a hotspot, every cell a scalar" \
-  "python3 -c \"import json; r = json.load(open('$D/rows.out')); assert {x['kind'] for x in r} == {'repo', 'hotspot'}; assert all(not isinstance(v, (list, dict)) for x in r for v in x.values())\""
+expect "the code dataset: a row a repo and a row a hotspot, all with the same columns, every cell a scalar" \
+  "python3 -c \"import json; r = json.load(open('$D/rows.out')); assert {x['kind'] for x in r} == {'repo', 'hotspot'}; assert len({tuple(x) for x in r}) == 1; assert all(not isinstance(v, (list, dict)) for x in r for v in x.values())\""
 expect "a 12-week series is a comma line, oldest first, blank where unmeasured" \
-  "python3 -c \"import json; r = [x for x in json.load(open('$D/rows.out')) if x['kind'] == 'repo' and x['repo'] == 'me/shop'][0]; assert r['failure_weeks'].endswith(',0.0,1.0,'), r['failure_weeks']; assert r['deploys_weeks'].endswith(',1,2,2'); assert r['undone'] == '#3 fixed, #4 reverted'\""
+  "python3 -c \"import json; r = [x for x in json.load(open('$D/rows.out')) if x['kind'] == 'repo' and x['repo'] == 'me/shop'][0]; assert r['failure_weeks'].endswith(',0.0,1.0,'), r['failure_weeks']; assert r['deploys_weeks'].endswith(',1,2,2'); assert r['undone_prs'] == '#3 fixed, #4 reverted'\""
 # health, never a goal: no Good, KPI, ratchet, signal or improver reader reads the code ledger or code_read
 expect "no Good, KPI or improver path reads code health" "! grep -lE 'code_read|C\\[\"code\"\\]|code\\.jsonl' fleet/improve_read.py fleet/ratchet.py fleet/signal_read.py improver/check.py >/dev/null"
 expect "the code ledger writes no good: line" "! grep -q 'good' $D/code.jsonl"

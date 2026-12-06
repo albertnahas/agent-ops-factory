@@ -275,7 +275,7 @@ load = lambda n: json.load(open(f"{d}/fleet/{n}.json"))
 base = {"repo": "me/shop", "project": "Shop", "scope": "Shop", "as_of": "2026-12-04"}
 code = [{**base, "kind": "repo", "branch": "main", "git": True, "deploys": 12.5, "direct": 3.0, "lead": 0.4, "failure": 0.042, "restore": None, "incidents": None,
          "merged": 50, "graded": 40, "first_a": 0.625, "open_x": 2, "oldest_x_days": 9, "ci": 0.98, "ci_of": 50, "by_loop": 0.3, "cost_per_merge": 1.25,
-         "deploys_weeks": "8,9,10,,12,13,14,11,12,12,13,14", "direct_weeks": "", "lead_weeks": "0.5,0.4", "failure_weeks": "0,0.1,0,,,,,,,,0.05,", "restore_weeks": "", "undone": "#3 fixed"},
+         "deploys_weeks": "8,9,10,,12,13,14,11,12,12,13,14", "direct_weeks": "", "lead_weeks": "0.5,0.4", "failure_weeks": "0,0.1,0,,,,,,,,0.05,", "restore_weeks": "", "undone_prs": "#3 fixed"},
         {**base, "kind": "hotspot", "path": "src/a/very/long/path/that/does/not/fit/on/a/phone/screen/at/all/checkout.ts", "changes": 14, "undone": 2},
         {**base, "kind": "hotspot", "path": "README.md", "changes": 6, "undone": 0}]
 html(load("loops")["rows"], load("waiting")["rows"], load("loops")["meta"], "Loop fleet", code=code)
