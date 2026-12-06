@@ -58,8 +58,22 @@
       seen.disconnect();
     }
   };
+  /* as claude.ai's check, outside a drawing a script sets only these attributes, a drawing's own element only hidden, and
+     never anything inside a drawing */
+  const FREE = ['class', 'style', 'hidden', 'open', 'disabled', 'checked', 'selected', 'value', 'tabindex'];
+  const stray = (r) => { const e = r.target.nodeType === 1 ? r.target : r.target.parentElement, d = e && e.closest('[data-draw]');
+    return r.type !== 'attributes' || (d ? d !== e || r.attributeName !== 'hidden' : !FREE.includes(r.attributeName) && !r.attributeName.startsWith('aria-')); };
+  const watch = (fn) => {
+    const seen = new MutationObserver(() => {});
+    seen.observe(document.documentElement, {subtree: true, childList: true, attributes: true, characterData: true});
+    try { fn(); } finally {
+      for (const r of seen.takeRecords()) if (stray(r)) { const e = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+        console.error(`onData wrote outside a drawing: ${r.type} ${r.attributeName || ''} on ${e?.id || e?.closest('[data-draw]')?.dataset.draw || e?.nodeName}`); }
+      seen.disconnect();
+    }
+  };
   const watchers = [];
-  const rerun = () => { Object.values(calcs).forEach((c) => delete c.value); watchers.forEach((f) => f()); Object.keys(draws).forEach((n) => window.dash.draw(n)); };
+  const rerun = () => { Object.values(calcs).forEach((c) => delete c.value); watchers.forEach(watch); Object.keys(draws).forEach((n) => window.dash.draw(n)); };
   const dark = matchMedia('(prefers-color-scheme: dark)');
   window.dash = {
     get colors() { return (dark.matches ? look.dark : look.light).charts; },
@@ -72,7 +86,7 @@
       return {status: 'ok', data: c.value};
     },
     calc(id, spec) { calcs[id] = {...spec}; },
-    onData(fn) { watchers.push(fn); fn(); },
+    onData(fn) { watchers.push(fn); watch(fn); },
     draw(name, fn) {
       if (fn) draws[name] = fn;
       /* as on claude.ai, an element under a hidden attribute (its own, or a hidden tab's) is drawn once that's lifted */
