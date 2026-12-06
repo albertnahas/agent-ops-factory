@@ -70,11 +70,12 @@ from fleet import clock
 rows = json.load(open(f"{d}/rows.json"))
 res = code_read.read(rows, clock())
 bare = code_read.read([{k: v for k, v in r.items() if k != "branch"} for r in rows], clock())
+spelled = code_read.read([{**r, "project": r["project"].lower()} for r in rows], clock())["repos"]["me/shop"]["factory"]["by_loop"]
 mapped = code_read.repos(rows)
 code_read.C["codebases"] = {**cfg["codebases"], "Ops": ["me/kit", "me/gone", "me/never"]}
 code_read.fixture["fail"] = ["me/gone", "me/never"]
 kept = code_read.read(rows, clock(), {"me/gone": {**res["repos"]["me/kit"], "as_of": "2026-11-01"}})["repos"]
-print(json.dumps({"repos": mapped, "res": res, "nobranch": bare["repos"]["me/shop"]["factory"]["by_loop"],
+print(json.dumps({"repos": mapped, "res": res, "nobranch": bare["repos"]["me/shop"]["factory"]["by_loop"], "spelled": spelled,
                   "kept": [kept["me/gone"]["as_of"], "me/never" in kept]}))
 PY
 get() { python3 -c "import json, sys; r = json.load(open('$D/said.json')); print(json.dumps($1))"; }
@@ -103,6 +104,7 @@ expect "loops vs sessions: a merge is a loop's when its head branch starts with 
 expect "another project's loop prefix is a session's here" '[ "$(get "r[\"res\"][\"repos\"][\"me/kit\"][\"factory\"][\"sessions\"]")" = '"'"'"seo- 1"'"'"' ]'
 expect "the sessions' branch prefixes are listed, most first" '[ "$(get "$S[\"factory\"][\"sessions\"]")" = '"'"'"fix/ 3, claude/ 1"'"'"' ]'
 expect "a project whose loops logged no cost shows none, never \$0" '[ "$(get "r[\"res\"][\"repos\"][\"me/kit\"][\"factory\"][\"cost_per_merge\"]")" = null ]'
+expect "a project spelled another way than its scope keeps its loops' prefixes" '[ "$(get "r[\"spelled\"]")" = 0.2 ]'
 expect "with no Branch cell in the registry there is no loop share" '[ "$(get "r[\"nobranch\"]")" = null ]'
 expect "a repo that fails to read keeps its last reading; one that never read is left out" '[ "$(get "r[\"kept\"]")" = '"'"'["2026-11-01", false]'"'"' ]'
 expect "a repo with no checkout reads no git: no change failure, no direct pushes" '[ "$(get "[r[\"res\"][\"repos\"][\"me/kit\"][\"git\"], r[\"res\"][\"repos\"][\"me/kit\"][\"now\"][\"failure\"], r[\"res\"][\"repos\"][\"me/kit\"][\"now\"][\"direct\"]]")" = "[false, null, null]" ]'

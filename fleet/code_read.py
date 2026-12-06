@@ -29,7 +29,7 @@ import datetime as dt, json, os, re, statistics, subprocess, sys
 from collections import Counter
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, GH, REPO, checkouts, clock, fetched, finite, jsonl, origin
+from fleet import C, GH, REPO, checkouts, clock, fetched, finite, jsonl, norm, origin
 from revert_read import at, undone
 
 WEEKS, HOT_DAYS, RECENT = 12, 90, 28
@@ -170,7 +170,7 @@ def read(rows, now, before=None):
     """Every project repo's reading; a repo that fails keeps its reading in `before` (the last recorded day), if any."""
     now = now.astimezone()
     spent, out = spend(rows, now), {}
-    prefixes = lambda project: tuple(dict.fromkeys(b.strip() for r in rows if (r.get("scope") or "General") in (project, "General")
+    prefixes = lambda project: tuple(dict.fromkeys(b.strip() for r in rows if norm(r.get("scope") or "General") in (norm(project), "general")
                                                    for b in (r.get("branch") or "").split(",") if b.strip()))
     for project, rs in sorted(repos(rows).items()):
         cmd = (C.get("incidents") or {}).get(project)
