@@ -437,6 +437,32 @@ textarea.fx-input { resize: vertical; }
   @keyframes fx-fill { to { width: 95%; } }
   @keyframes fx-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 }
+/* the project lens: a chip per project with a codebase, and that codebase's health above its loops. Health, never a goal */
+.fx-lens { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.fx-lens:empty { display: none; }
+.fx-lens .fx-pill { flex: none; padding: 6px 12px; }
+.fx-lens .fx-pill[aria-pressed="true"] { background: var(--color-fg); color: var(--fx-card); border-color: var(--color-fg); }
+.fx-code:empty { display: none; }
+.fx-code { display: grid; gap: var(--cds-gap-sm); }
+.fx-code > header { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 8px; padding: 12px 14px 0; flex-wrap: wrap; border-bottom: 0; }
+.fx-code h2 { color: var(--color-fg); font-size: var(--cds-font-size-body); }
+.fx-code h2 a { color: inherit; text-decoration: none; } .fx-code h2 a:hover { text-decoration: underline; }
+.fx-dora { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--color-border-line); border-block: 1px solid var(--color-border-line); }
+.fx-dora > div { background: var(--fx-card); padding: 10px 14px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.fx-dora b { font-size: 22px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.fx-dora b.none { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); font-weight: 500; }
+.fx-dora svg { width: 100%; height: 22px; color: var(--color-fg-muted); overflow: visible; }
+.fx-dora small, .fx-code small { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.fx-cfacts { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 14px; margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.fx-cfacts b { color: var(--color-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fx-hot { list-style: none; margin: 0; padding: 0 14px 12px; display: grid; gap: 4px; font-size: var(--cds-font-size-caption); }
+.fx-hot li { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.fx-hot code { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.fx-hot b { font-variant-numeric: tabular-nums; min-width: 2.5ch; text-align: right; }
+.fx-hot .bad { color: var(--color-bad); white-space: nowrap; }
+.fx-code h3 { margin: 0; padding: 4px 14px 0; font-size: var(--cds-font-size-caption); font-weight: 600; color: var(--color-fg-muted); }
+@media (max-width: 639px) { .fx-dora { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fx-fnode.dim, .fx-lrow.dim { opacity: .4; }
 </style>
 
 <div class="fx">
@@ -471,6 +497,8 @@ textarea.fx-input { resize: vertical; }
   </div>
 
   <section class="fx-pane" id="factory" role="tabpanel" aria-labelledby="tab-factory">
+    <div class="fx-lens" role="group" aria-label="Project lens" data-draw="lens" data-source="code"></div>
+    <div class="fx-code" data-draw="code" data-source="code"></div>
     <div class="fx-fbar">
       <p class="fx-fdoor" data-draw="factory-door" data-source="loops"></p>
       <div class="fx-seg" role="group" aria-label="Lines">
@@ -1528,6 +1556,65 @@ dash.draw('health-sum', (e) => {
   e.textContent = [ledger() && c.status === 'ok' && '$' + c.data.toLocaleString('en') + ' in 30 days', ran && Math.round(100 * checks.reduce((a, m) => a + +m[1], 0) / ran) + '% of checks passed'].filter(Boolean).join(' · ');
 });
 
+/* the project lens (fleet/README.md, "Code health"): a chip per project whose codebase the builder reads; picking one keeps
+   its loops bright, dims the loops its chains reach, and shows its repos' health above them. Health only: no loop's Good
+   reads these, so nothing here is a goal or a bar */
+const codeRows = () => { const c = dash.data('code'); return c.status === 'ok' ? c.data : []; };
+dash.draw('lens', (box) => {
+  const scopes = [...new Set(codeRows().filter((r) => r.kind === 'repo').map((r) => r.scope))].sort((a, b) => (a === 'General') - (b === 'General') || a.localeCompare(b));
+  const {project = ''} = dash.params();
+  box.replaceChildren();
+  if (!scopes.length) return;
+  ['', ...scopes].forEach((p) => {
+    const b = el('button', 'fx-pill', p || 'All'); b.type = 'button'; b.setAttribute('aria-pressed', String(p === project));
+    b.onclick = () => pickProject(p); box.append(b);
+  });
+});
+const hours = (h) => h == null ? null : h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? +h.toFixed(1) + ' h' : +(h / 24).toFixed(1) + ' d';
+/* a share as a percent, whole unless that would hide something: under 10%, or a round 0% or 100% that isn't */
+const percent = (x) => { if (x == null) return null; const v = 100 * x, n = Math.round(v); return (v < 10 || (n === 100 && v < 100) || (n === 0 && v > 0) ? +v.toFixed(1) : n) + '%'; };
+/* a 12-week line, oldest first, with a gap where a week has no value */
+const spark = (series) => {
+  const v = String(series || '').split(',').map((x) => x === '' ? null : +x), max = Math.max(1e-9, ...v.filter((x) => x != null));
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 110 22'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+  let d = '', pen = false;
+  v.forEach((x, i) => { if (x == null) { pen = false; return; } d += (pen ? 'L' : 'M') + (i * 10) + ' ' + (20 - 18 * x / max).toFixed(1) + ' '; pen = true; });
+  const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', d.trim()); path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.5'); path.setAttribute('vector-effect', 'non-scaling-stroke'); path.setAttribute('stroke-linejoin', 'round');
+  const last = [...v].reverse().findIndex((x) => x != null);
+  svg.append(path);
+  if (last >= 0) { const i = v.length - 1 - last, c = document.createElementNS(svg.namespaceURI, 'circle'); c.setAttribute('cx', i * 10); c.setAttribute('cy', (20 - 18 * v[i] / max).toFixed(1)); c.setAttribute('r', '2'); c.setAttribute('fill', 'currentColor'); svg.append(c); }
+  return svg;
+};
+dash.draw('code', (box) => {
+  const {project = ''} = dash.params(), rows = codeRows().filter((r) => project && r.scope === project);
+  box.replaceChildren();
+  rows.filter((r) => r.kind === 'repo').forEach((r) => {
+    const card = el('section', 'fx-card fx-code'), head = el('header'), h = el('h2'), a = el('a', '', r.repo.split('/')[1]);
+    a.href = 'https://github.com/' + r.repo; a.target = '_blank'; a.rel = 'noopener';
+    h.append(a); head.append(h, el('small', '', 'Code health, as of ' + r.as_of + ' · 12 weeks · health, not a goal'));
+    const tile = (label, value, sub, series) => { const t = el('div'); t.append(el('small', '', label), el('b', value == null ? 'none' : '', value ?? 'Not measured'), spark(series), el('small', '', sub)); return t; };
+    const dora = el('div', 'fx-dora');
+    dora.append(
+      tile('Deploys a week', r.deploys == null ? null : String(r.deploys), 'PR merges to ' + (r.branch || 'main') + (r.direct ? ' · ' + r.direct + ' direct pushes' : ''), r.deploys_weeks),
+      tile('Lead time', hours(r.lead), 'first commit to merge, median', r.lead_weeks),
+      tile('Change failure', r.git ? percent(r.failure) ?? 'none yet' : null, r.git ? 'merges reverted or fixed within 7 days' : 'no local checkout to read', r.failure_weeks),
+      tile('Time to restore', r.incidents == null ? null : !r.incidents ? 'No incidents' : r.restore == null ? 'Still open' : hours(r.restore),
+        r.incidents == null ? 'no incident source connected (incidents in fleet.json)'
+          : [r.incidents && r.incidents + (r.incidents === 1 ? ' incident' : ' incidents') + ' in 12 weeks', r.restore != null && 'start to end, median', r.open_incidents && r.open_incidents + ' still open'].filter(Boolean).join(', ') || 'none in 12 weeks', r.restore_weeks));
+    const fact = el('p', 'fx-cfacts'), f = (label, value) => { if (value == null) return; const s = el('span'); s.append(el('b', '', value), ' ' + label); fact.append(s); };
+    f('first-pass A' + (r.graded ? ' of ' + r.graded + ' graded' : ''), percent(r.first_a));
+    f((r.open_x === 1 ? 'founder PR open' : 'founder PRs open') + (r.oldest_x_days != null ? ', oldest ' + r.oldest_x_days + ' days' : ''), String(r.open_x ?? 0));
+    f('CI passed on ' + (r.branch || 'main'), percent(r.ci));
+    f('loop cost per merged PR', r.cost_per_merge == null ? null : dollars(r.cost_per_merge));
+    f('of merges by loops, the rest by sessions', percent(r.by_loop));
+    if (r.by_loop != null && r.sessions) fact.append(el('span', '', 'Sessions branched from ' + r.sessions));
+    const hot = codeRows().filter((x) => x.kind === 'hotspot' && x.repo === r.repo).slice(0, 8), ul = el('ol', 'fx-hot');
+    hot.forEach((x) => { const li = el('li'), c = el('code', '', x.path); c.title = x.path; li.append(el('b', '', String(x.changes)), c); if (x.undone) li.append(el('span', 'bad', x.undone + ' later fixed or reverted')); ul.append(li); });
+    card.append(head, dora, fact, ...(hot.length ? [el('h3', '', 'Changed most in 90 days'), ul] : []));
+    box.append(card);
+  });
+});
 /* health mode: the loops by where they run */
 /* one card per project, General for loops with none; the projects with the most to look at come first */
 dash.draw('loop-list', (box) => {
@@ -1791,6 +1878,7 @@ const routeList = (box, g) => {
     capped(ul, ns, 25, 'route:' + k, (n) => {
       const li = el('li'), b = el('button', 'fx-row fx-lrow'); b.type = 'button'; b.dataset.loop = n.id;
       if (URGENT.includes(n.row.status)) b.dataset.tone = TONE[n.row.status];
+      if (dash.params().project && n.row.scope !== dash.params().project) b.classList.add('dim');
       b.append(dot(TONE[n.row.status], LABEL[n.row.status]), titleCell(loopTitle(n.row), whenLine(n.row, n.row.project)), icon('right', 14, 'chev'));
       busy(b, n.row);
       b.onclick = () => openSheet({kind: 'loop', id: n.id}, b);
@@ -1832,6 +1920,7 @@ dash.draw('factory', (box) => {
     if (n.glass) b.classList.add('glass');
     const rt = n.kind === 'loop' && runtimeOf(n.row);
     if (n.kind === 'loop') { b.dataset.tone = TONE[n.row.status]; b.append(dot(TONE[n.row.status], LABEL[n.row.status])); }
+    if (n.kind === 'loop' && dash.params().project && n.row.scope !== dash.params().project) b.classList.add('dim');
     /* one line per chip: status and name; where and how often it runs show on hover and in its drawer */
     const cad = n.kind === 'loop' && n.row.cadence;
     if (n.kind === 'loop') { b.append(face(n.row, 16)); busy(b, n.row); }

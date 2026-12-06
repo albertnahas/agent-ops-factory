@@ -22,6 +22,7 @@ It works with nothing set up. With no registry it lists every job it finds with 
 | `improvements.jsonl` | the improver's history: each change it made to a loop, the failure it targets and whether it was confirmed or reverted | once an improver runs |
 | GitHub, a queue file, decision memos | what waits on you: PRs with your label, owner-you queue lines, open decisions in your repos' `docs/` and `bets/`, each with `since`, the day it started waiting (a PR's creation; for a line or a decision, the oldest commit that added its first 40 characters to its file) | optional, `waiting` in `fleet.json` |
 | `reverts.jsonl` | written by `fleet/revert_read.py --record`: each week's graded merges reverted or fixed within 7 days | once something runs it with `--record` |
+| `code.jsonl` | written by the builder once a day from `fleet/code_read.py`: each project repo's code health, from GitHub and its local checkout | written on its own once a project's charters live in a GitHub repo |
 | `signal.jsonl` | written by `fleet/signal_read.py --record`: each day's signal reading, which carries a loop's run of noise days | once something runs it with `--record` |
 | `kpi.jsonl` | the improver's dated record of the KPI of each loop with Improver on; the page reads KPIs from the checks, not from this | once an improver runs |
 | Orders, charters, reports, message logs | what loops tell each other, on the Feeds tab and in each loop's drawer | Orders and reports once loops have them; logs and history files with `talk` in `fleet.json` |
@@ -122,6 +123,23 @@ A check asks whether a loop did its job; signal asks whether that mattered. `pyt
 ### Revert rate
 
 A grade judges a PR when it merges; the revert rate reads whether the grade held. `python3 fleet/revert_read.py` takes, with no model, every PR merged with a `grade:` label across the owner's repos (`waiting.github.owner`) from Monday to Sunday of the week before last, so each merge's 7 days have passed, and reads each repo's default-branch commits after it. A PR is `reverted` when a commit within 7 days of its merge names it (`#N`) and its subject starts with "revert", as GitHub's Revert button and a `git revert` of a squash merge both write, and `fixed` when such a commit's subject has "fix" in it instead. Its own squash commit never counts. A fix that doesn't name the PR isn't seen, so the rate is a floor. `--json` prints `{"week", "repos", "total"}`, each repo with `merged`, `reverted`, `fixed`, `rate` and the `prs` caught; `--record` appends it once a week to the reverts ledger, config key `reverts` (default `reverts.jsonl`). Fleet health shows the latest week as "Graded merges reverted or fixed in 7 days", with the repo whose rate is highest.
+
+### Code health
+
+The other numbers say whether the loops run well; code health says whether they leave each codebase better. Pick a project in the chips above the Factory graph and its loops stay bright, the loops their chains reach dim, and a card a repo shows above them: the four DORA numbers, each with a 12-week line, the files changed most, and how the factory works on that repo.
+
+These are health, never goals. No Good, Floor or Target reads them and the improver never aims at them (`improver/IMPROVER.md`): an agent factory can lift deploy frequency for free by cutting PRs smaller, so a number chased here stops saying anything.
+
+`fleet/code_read.py` reads them with no model. A project's repos are the GitHub repos its loops' charters live in, less any another project's charters also use; `codebases` in `fleet.json` (`{"Project": ["owner/name"]}`) replaces a project's list, and `[]` drops it. For each repo it runs one paged GitHub search (PRs merged in the last 12 weeks with their first commit, merge commit checks and comments, and the open founder PRs) and reads `git log` of origin's default branch in its local checkout, found under `waiting.github.memo_roots`. Each 12-week series is 7-day windows ending at the build; a headline is the last 28 days.
+
+- **Deploys a week**: PRs merged into the default branch, as a push there deploys. Commits pushed straight to it show beside it as direct pushes.
+- **Lead time**: hours from a PR's first commit to its merge, the median.
+- **Change failure**: of those merges, the share a later commit reverted or fixed within 7 days, by the revert rate's rule. Only merges whose 7 days have passed count, so the newest week stays blank. A repo with no local checkout isn't measured.
+- **Time to restore**: hours from an incident's start to its end, the median, from `incidents` in `fleet.json` (`{"Project": "<command>"}`, a command that prints a JSON list of `{"opened_at", "resolved_at"}`; a time with no zone is UTC). An incident still open counts, with no restore yet. A project with none shows Not measured, never 0.
+- **Changed most in 90 days**: the files the most default-branch commits touched, each with how many of those commits belonged to a PR that was later reverted or fixed.
+- **Factory**, last 28 days: first-pass A (merged PRs whose first `**Grade: X**` comment was an A, of those graded, as the label only keeps the last grade), founder PRs open and the oldest one's age, CI passed on the default branch (merge commits whose checks passed, of those that finished), the project's loop cost per merged PR (from the ledger; none logged shows none), and loops vs sessions: the share of merges whose head branch starts with a loop's **Branch** prefix in the registry. Every other merge is a session's, and the card lists the branch prefixes sessions used, so a loop whose row has no Branch yet shows up there. With no Branch cell anywhere, there's no share.
+
+The builder reads it once a day and appends it to the code ledger, config key `code` (default `code.jsonl`); later builds that day reuse it. A repo that fails to read (a renamed repo, a rate limit) keeps its last reading with its own date, and the others still read. It writes `code.json` for the page: a `repo` row a repo with each series as a comma line, oldest first, and a `hotspot` row a file. `python3 fleet/code_read.py --json` prints a fresh reading for the repos in the last build's `loops.json`.
 
 ## Config
 

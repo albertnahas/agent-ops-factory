@@ -265,4 +265,27 @@ expect "busy: a run stops glowing by itself once its trust runs out, with no new
 expect "busy: the desktop graph's chips pulse green as failing ones pulse red, and its zoom survives the redraw; reduced motion keeps the green marks and bar, with nothing moving" "b '(.desktop.busy | length == 2) and .desktop.pulse == \"fx-pulse-ok\" and .desktop.kept == {busy: [\"shop-daily-ops\"], zoom: true}' && b '.still.busy == .phone.busy and [.still.glow, .still.bob, .still.blink] == [\"none\", \"none\", \"none\"]'"
 expect "busy: no page errors; nothing wider than the phone" "b '.errors == [] and .phone.width == 0 and .still.width == 0'"
 
+# the project lens, on the demo with made-up code health for Shop: a chip a project with a codebase, its strip above its
+# loops with the loops it only reaches dimmed, numbers as written, Not measured where there's no source, at phone width and desktop
+python3 - "$AGENT_OPS_DIR/demo" <<'P'
+import json, os, sys
+d = sys.argv[1]; os.environ.update(AGENT_OPS_DIR=d, FLEET_CONFIG=f"{d}/fleet.json"); sys.path.insert(0, "fleet")
+from fleet import html
+load = lambda n: json.load(open(f"{d}/fleet/{n}.json"))
+base = {"repo": "me/shop", "project": "Shop", "scope": "Shop", "as_of": "2026-12-04"}
+code = [{**base, "kind": "repo", "branch": "main", "git": True, "deploys": 12.5, "direct": 3.0, "lead": 0.4, "failure": 0.042, "restore": None, "incidents": None,
+         "merged": 50, "graded": 40, "first_a": 0.625, "open_x": 2, "oldest_x_days": 9, "ci": 0.98, "ci_of": 50, "by_loop": 0.3, "cost_per_merge": 1.25,
+         "deploys_weeks": "8,9,10,,12,13,14,11,12,12,13,14", "direct_weeks": "", "lead_weeks": "0.5,0.4", "failure_weeks": "0,0.1,0,,,,,,,,0.05,", "restore_weeks": "", "undone_prs": "#3 fixed", "sessions": "fix/ 4, claude/ 2", "open_incidents": None},
+        {**base, "kind": "hotspot", "path": "src/a/very/long/path/that/does/not/fit/on/a/phone/screen/at/all/checkout.ts", "changes": 14, "undone": 2},
+        {**base, "kind": "hotspot", "path": "README.md", "changes": 6, "undone": 0}]
+html(load("loops")["rows"], load("waiting")["rows"], load("loops")["meta"], "Loop fleet", code=code)
+P
+perl -e 'alarm 60; exec @ARGV' node tests/dashboard.code.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/code.json"
+k() { jq -e "$1" "$AGENT_OPS_DIR/code.json" >/dev/null; }
+expect "lens: All and each project with a codebase; All shows no strip and dims nothing" "k '.phone.chips == [\"All\", \"Shop\"] and .phone.views.All.repos == [] and .phone.views.All.dim == 0'"
+expect "lens: Shop shows its repo, the four numbers as written and Not measured with no incident source" "k '.desktop.views.Shop.repos == [\"shop\"] and .desktop.views.Shop.tiles == [\"Deploys a week: 12.5\", \"Lead time: 24 min\", \"Change failure: 4.2%\", \"Time to restore: Not measured\"]'"
+expect "lens: the factory line and hotspots, the undone one flagged; the pick is in the link and the chip" "k '(.phone.views.Shop.facts | test(\"63% first-pass A of 40 graded.*2 founder PRs open, oldest 9 days.*98% CI passed on main.*1[.]25 loop cost per merged PR.*30% of merges by loops, the rest by sessions.*Sessions branched from fix/ 4\")) and .phone.views.Shop.hot == 2 and .phone.views.Shop.flagged == 1 and .phone.views.Shop.link == \"#project=Shop\" and .phone.views.Shop.pressed == \"Shop\"'"
+expect "lens: loops outside Shop that its chains reach are dimmed, its own stay bright" "k '.desktop.views.Shop.dim > 0 and .desktop.views.Shop.bright > 0 and .phone.views.Shop.dim > 0'"
+expect "lens: no page errors; nothing wider than the phone" "k '.errors == [] and all(.phone.views[]; .sideways == 0)'"
+
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
