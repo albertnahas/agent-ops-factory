@@ -1283,7 +1283,15 @@ const loopGoal = (r) => {
     box.append(fact('trophy', 'Met Target ' + levelOf(rest.join(' | ')) + ' at its checkpoint (Good ' + value + ') · ' + dayMonth(day))); });
   return box;
 };
-const loopMore = (r) => (more) => { const reg = registered(r); [loopHealth(r), reg && loopGoal(r), reg && loopWho(r), loopChanges(r), defsRow(r), loopActs(r)].forEach((x) => x && more.append(x)); };
+/* its latest achievement: the newest thing a passing check says it got done in 30 days, or a Good that moved, or a Target
+   it met (fleet.py's win), with the report or PR that shows it */
+const loopWin = (r) => {
+  const box = section('win', 'Latest achievement', r.win ? 'ok' : null), a = linkBtn(r.win_link, /\/pull\/\d+$/.test(r.win_link || '') ? 'Open #' + r.win_link.split('/').pop() : /\d{4}-\d\d-\d\d\.md$/.test(r.win_link || '') ? 'Open report' : 'Open');
+  box.append(fact('trophy', r.win ? r.win + ' · ' + dayMonth(String(r.win_at)) : 'Nothing in the last 30 days that a check confirmed.'));
+  if (a) { const acts = el('div', 'fx-acts'); acts.append(a); box.append(acts); }
+  return box;
+};
+const loopMore = (r) => (more) => { const reg = registered(r); [reg && loopWin(r), loopHealth(r), reg && loopGoal(r), reg && loopWho(r), loopChanges(r), defsRow(r), loopActs(r)].forEach((x) => x && more.append(x)); };
 const loopRow = (r, key, grouped) => {
   const right = el('span', 'r');
   right.append(hist(r.history), el('span', '', r.last_run ? rel(r.last_run) : r.result || r.status === 'no record' ? 'unknown' : 'never'));
@@ -2247,7 +2255,7 @@ const SHEETS = {
     const k = looks().get(r.loop);
     return {title: shortName(r.loop), face: r, handle: k?.handle, stands: k?.stands, tone: TONE[r.status], sub: [busyAt(r) && 'Running now', LABEL[r.status], r.project || 'General', r.loop !== shortName(r.loop) && r.loop].filter(Boolean).join(' · '), fill: (box) => {
       const reg = registered(r);
-      [loopMission(r), loopHealth(r), reg && loopGoal(r), reg && loopWho(r), reg && loopOrders(r), loopChanges(r), defsRow(r), loopLook(r), loopActs(r)].forEach((x) => x && box.append(x));
+      [loopMission(r), reg && loopWin(r), loopHealth(r), reg && loopGoal(r), reg && loopWho(r), reg && loopOrders(r), loopChanges(r), defsRow(r), loopLook(r), loopActs(r)].forEach((x) => x && box.append(x));
       if (registered(r)) loopTalk(r, box);
     }};
   },
