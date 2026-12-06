@@ -17,6 +17,7 @@ const open = async (opts) => {
   await page.addInitScript(([runs, now]) => {
     const local = (s) => { const d = new Date(now + s * 1000); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19); };
     let data;
+    Object.defineProperty(window, 'FLEET_RUNNING', {get: () => undefined, set: () => {}});  /* what the build baked in, never running.js */
     Object.defineProperty(window, 'FLEET', {configurable: true, get: () => data, set: (v) => {
       v.loops.rows.forEach((r) => { const m = runs[r.loop]; if (m) Object.assign(r, {running_since: local(m[0]), running_until: local(m[1]), usual_secs: m[2]}); });
       data = v;

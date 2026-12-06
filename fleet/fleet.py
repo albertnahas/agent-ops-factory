@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fleet builder, no model. Reads $AGENT_OPS_DIR/fleet.json and writes <out>/loops.json (every scheduled loop, service and
 one-off job with its health), <out>/waiting.json (everything waiting on you), <out>/talk.json (what loops tell each
-other and you) and <out>/dashboard.html (all three, drawn).
+other and you), <out>/dashboard.html (all three, drawn) and <out>/running.js (who runs now, which --running rewrites alone).
 Sources: the registry file, launchd plists, your crontab, the run ledger, <out>/cloud.json (Claude routines and
 desktop tasks, written by the claude.ai sync in fleet/SYNC.md), and optionally a queue file, GitHub PRs and decision memos.
 fleet/README.md says how each status is decided."""
@@ -958,6 +958,32 @@ def snapshot():
         for r in (s.get(key) if isinstance(s.get(key), list) else []) if isinstance(r, dict) for n in [name(r.get(id))] if n}
     return when(s.get("at")), items("routines", "name"), items("tasks", "id")
 
+def running(j, l, now):
+    """A run launchd started that hasn't ended (j its job, l its ledger summary): since when, and until when a page built now
+    may trust that: the run's usual end (now, if that has passed), plus as long again, 30 min at least. Times carry their
+    offset, so any reader's clock agrees. {} for anything else."""
+    if not (j and j.get("up") is not None and not j["daemon"]): return {}
+    since, usual = now - dt.timedelta(seconds=j["up"]), dt.timedelta(seconds=(l or {}).get("usual") or 0)
+    return {"running_since": since.astimezone().isoformat(timespec="seconds"),
+            "running_until": (max(since + usual, now) + max(usual, dt.timedelta(minutes=30))).astimezone().isoformat(timespec="seconds")}
+
+def running_file(rows, now):
+    """<out>/running.js: the loops running now, which a local dashboard.html reloads between builds (dashboard/local.js).
+    Written whole and then renamed, so a page never loads half of it."""
+    data = json.dumps({"at": now.astimezone().isoformat(timespec="seconds"), "rows": rows}).replace("<", "\\u003c")
+    C["out"].mkdir(parents=True, exist_ok=True); tmp = C["out"] / ".running.js.tmp"
+    tmp.write_text(f"window.FLEET_RUNNING = {data};\n"); tmp.replace(C["out"] / "running.js")
+
+def live():
+    """--running: only who runs now, for the local page between builds. The registry, launchd and the ledger, never git,
+    GitHub or a check, so it takes about a second and can run every few seconds."""
+    now = clock()
+    registry, services, _, _ = tables()
+    jobs = fixture_jobs(C["jobs"]) if C["jobs"] else launchd_jobs()
+    led = ledger(now)[0]
+    regs = [(r["Loop"], r["Job"]) for r in registry] + [(s["Service"], s["Job"]) for s in services] or [(k, k) for k in jobs]
+    running_file({loop: {**f, "usual_secs": (led.get(loop) or {}).get("usual")} for loop, job in regs if (f := running(jobs.get(job), led.get(loop), now))}, now)
+
 def build():
     now = clock()
     registry, services, glass, bad = tables()
@@ -1044,11 +1070,7 @@ def build():
             row["detail"] = ("its output file's name is worked out as it runs, so when it last ran is unknown" if j.get("unset") == "$" else
                              f"its output file uses {j['unset']}, which the crontab doesn't set, so when it last ran is unknown" if j.get("unset") else
                              "cron keeps no record of runs: send this line's output to a file (>> file 2>&1) to see when it last ran")
-        if j and j.get("up") is not None and not j["daemon"]:  # a run launchd started that hasn't ended
-            since, usual = now - dt.timedelta(seconds=j["up"]), dt.timedelta(seconds=led[loop]["usual"] if loop in led and led[loop]["usual"] else 0)
-            # a page built mid-run trusts it until the run's usual end (now, if that has passed), plus as long again, 30 min at least
-            row.update(running_since=since.astimezone().isoformat(timespec="seconds"),  # with its offset, so any reader's clock agrees
-                       running_until=(max(since + usual, now) + max(usual, dt.timedelta(minutes=30))).astimezone().isoformat(timespec="seconds"))
+        row.update(running(j, led.get(loop), now))
         if loop in led: row["usual_secs"] = led[loop]["usual"]
         checked = (loop in led and led[loop]["has_checks"]) or bool(check)
         late = False
@@ -1172,6 +1194,7 @@ def build():
     health_rows = [] if health else code(rows, now)
     write("code", health_rows, meta[:1])
     html(rows, items, meta, "Loop health" if health else "Loop fleet", changes, (asked, meta[:1] + prompts), heard, spent, health_rows)
+    running_file({r["loop"]: {k: r[k] for k in ("running_since", "running_until", "usual_secs")} for r in rows if r.get("running_since")}, now)
     return rows
 
 # --- what loops say to each other
@@ -1608,7 +1631,8 @@ def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()
                        "costs": {"rows": list(spent), "meta": meta[:1]},
                        "code": {"rows": list(code), "meta": meta[:1]},
                        "look": json.loads((ROOT / "dashboard/look.json").read_text()),
-                       "params": json.loads((ROOT / "dashboard/params.json").read_text()), **({"store": store} if store else {})}, ensure_ascii=False).replace("<", "\\u003c")  # no </script> or <!-- can end the script
+                       "params": json.loads((ROOT / "dashboard/params.json").read_text()), "running": (C["out"] / "running.js").resolve().as_uri(),
+                       **({"store": store} if store else {})}, ensure_ascii=False).replace("<", "\\u003c")  # no </script> or <!-- can end the script
     page = (ROOT / "dashboard/index.html").read_text()
     shim = (ROOT / "dashboard/local.js").read_text()
     (C["out"] / "dashboard.html").write_text(
@@ -1616,10 +1640,10 @@ def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()
         f'<title>{title}</title></head><body>\n<script>window.FLEET = {data};</script>\n<script>{shim}</script>\n'
         f'<div id="dash-root">\n{page}\n</div>\n</body></html>\n')
 
-USAGE = "usage: fleet.py [--check | --apply <actions.json>]\n  (no argument) build the data files and the dashboard\n  --check        check the registry only\n  --apply FILE   apply the dashboard's actions"
+USAGE = "usage: fleet.py [--check | --running | --apply <actions.json>]\n  (no argument) build the data files and the dashboard\n  --check        check the registry only\n  --running      rewrite only running.js, who runs now, for the local page\n  --apply FILE   apply the dashboard's actions"
 
 if __name__ == "__main__":
-    if sys.argv[1:] and sys.argv[1] not in ("--apply", "--check"):  # never build on an argument it doesn't know
+    if sys.argv[1:] and sys.argv[1] not in ("--apply", "--check", "--running"):  # never build on an argument it doesn't know
         help = sys.argv[1] in ("-h", "--help")
         print(f"{__doc__}\n\n{USAGE}" if help else USAGE, file=sys.stdout if help else sys.stderr)
         sys.exit(0 if help else 2)
@@ -1632,6 +1656,8 @@ if __name__ == "__main__":
         if issues: print("; ".join(issues))
         for w in warn: print(f"warning: {w}")
         sys.exit(bool(issues))
+    if sys.argv[1:] == ["--running"]:
+        live(); sys.exit(0)
     rows = build()
     counts = {}
     for r in rows: counts[r["status"]] = counts.get(r["status"], 0) + 1

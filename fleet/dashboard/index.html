@@ -2361,6 +2361,9 @@ dash.draw('sheet', (box) => {
   const cur = FX.stack[FX.stack.length - 1], prev = box.querySelector('.fx-sheet');
   if (prev && FX.drawn) FX.drawn.top = prev.scrollTop;
   const fresh = !box.firstChild, held = box.contains(document.activeElement);
+  /* a redraw while someone types puts them back in the same field, caret and all: fields are told apart by their label */
+  const was = held && document.activeElement, field = was && /^(TEXTAREA|INPUT)$/.test(was.tagName) && (was.getAttribute('aria-label') || was.placeholder);
+  const caret = field && [was.selectionStart, was.selectionEnd];
   box.replaceChildren();
   const page = cur && SHEETS[cur.kind](cur), opening = FX.drawn !== cur; /* only a page newly shown slides in, not a redraw */
   FX.drawn = page ? cur : null;
@@ -2386,7 +2389,9 @@ dash.draw('sheet', (box) => {
   Object.assign(bg.style, {left: v.x - b.left + 'px', top: v.y - b.top + 'px', width: v.w + 'px', height: v.h + 'px'});
   for (const ev of ['wheel', 'touchmove']) bg.addEventListener(ev, (e) => { if (!sheet.contains(e.target)) e.preventDefault(); }, {passive: false});
   sheet.scrollTop = cur.top || 0;
-  if (fresh || held) x.focus({preventScroll: true});
+  const back = field && [...sheet.querySelectorAll('textarea, input')].find((e) => (e.getAttribute('aria-label') || e.placeholder) === field);
+  if (back) { back.focus({preventScroll: true}); back.setSelectionRange?.(...caret); }
+  else if (fresh || held) x.focus({preventScroll: true});
 });
 /* what shows at all is decided here, before the drawings: an element a drawing hid would never be drawn again */
 dash.onData(() => {
