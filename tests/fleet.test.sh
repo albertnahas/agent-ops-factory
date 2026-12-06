@@ -298,6 +298,12 @@ expect "a handle names its loop wherever a loop is named" "[ \"\$(get chief .rea
 expect "a loop may keep its own name as its handle; an unknown kit draws none" "[ \"\$(get chief .handle)/\$(get chief .avatar)\" = chief/null ]"
 expect "a taken or malformed handle is dropped" "[ \"\$(get dup .handle)\$(get clash .handle)\$(get bad .handle)\" = nullnullnull ]"
 expect "--check fails on each of them" "! build --check && (for l in dup clash bad 'chief: avatar'; do grep -q \"\$l\" \"\$O/said\" || exit 1; done)"
+mk spelt; { printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by | Handle | Stands for |\n|---|---|---|---|---|---|---|---|---|---|\n'
+  for r in "ok|help|Handles Every Letter Problem" "pr|patch|PRs Audited, Then Cracks Handled" "none||" "off|dawn|Drops a Wholesome Note" "long|shipped|Sweeps Heals Improves Protects Plus Every Day"; do IFS='|' read -r l h m <<< "$r"
+    echo "| $l | P | cloud | routine:$l | daily | | | you | $h | $m |"; done; } > "$O/REGISTRY.md"
+expect "a handle carries what it stands for, its capitalised words' initials" "build && [ \"\$(get ok .stands)/\$(get pr .stands)\" = 'Handles Every Letter Problem/PRs Audited, Then Cracks Handled' ] && [ \"\$(get off .stands)\" = 'Drops a Wholesome Note' ]"
+expect "once the registry has Stands for, --check fails on a loop with no handle, one longer than 6 letters, or one it doesn't spell" \
+  "! build --check && grep -q 'none: it has no handle' \"\$O/said\" && grep -q \"off: its Stands for, Drops a Wholesome Note, doesn't spell DAWN\" \"\$O/said\" && grep -q 'long: its handle is an acronym of 3 to 6 letters' \"\$O/said\" && ! grep -q -e 'ok:' -e 'pr:' \"\$O/said\""
 expect "the dashboard draws every kit fleet.py accepts" "[ \"\$(python3 -c 'import sys; sys.path.insert(0, \"fleet\"); from fleet import KITS; print(*sorted(KITS))')\" = \"\$(grep -o '^const KIT = {.*' -A1 fleet/dashboard/index.html | grep -oE '[a-z]+: \\[' | cut -d: -f1 | sort | xargs)\" ]"
 
 mk cloud; reg "$(row a)" "$(row b)" "$(row c)" > "$O/REGISTRY.md"
@@ -683,6 +689,10 @@ git -C "$R" commit -qam services && git -C "$R" push -q 2>/dev/null
 loopact '[["blog", "Diary", "scribe", "writer 5"]]'
 expect "the last Registry row renames with tables below it, and break-glass follows its new handle" \
   "rapply && jq -e '.y0.status == \"applied\"' $R/res.json >/dev/null && grep -q '^| blog | P | cloud | routine:blog | daily |  |  | boss | boss |  | scribe | writer 5 | Diary |\$' $R/REGISTRY.md && grep -q '^| scribe | production down |\$' $R/REGISTRY.md && FLEET_CONFIG=$R.json python3 fleet/fleet.py --check >/dev/null"
+echo '[{"id": "s0", "key": "blog", "action": "loop", "at": "2026-11-29T09:00:00+01:00", "name": "Diary", "handle": "scribe", "stands": "Some Craft In Bold Easy words", "avatar": "writer 5"}]' > "$R/acts.json"
+cp "$R/REGISTRY.md" "$R/r0"
+expect "a Stands for that would leave other loops without a handle is invalid, and the registry stays as it was" "rapply && jq -e '.s0.status == \"invalid\" and .s0.stands == \"Some Craft In Bold Easy words\"' $R/res.json >/dev/null && cmp -s $R/r0 $R/REGISTRY.md"
+expect "a loop action may carry stands: one plain line, no | or newline, at most 80 characters" "python3 -c 'import sys; sys.path.insert(0, \"fleet\"); from fleet import action_ok as ok; a = {\"id\": \"i\", \"key\": \"blog\", \"action\": \"loop\", \"at\": \"2026-11-29T09:00:00+01:00\", \"name\": \"\", \"handle\": \"ask\", \"avatar\": \"\"}; sys.exit(not (ok(a) and ok({**a, \"stands\": \"Answers Seekers Kindly\"}) and not any(ok({**a, \"stands\": s}) for s in (\"A|S\", \"Ask\\n| evil |\", \"S\" * 81))))'"
 
 # --apply, notes: yours on a loop, left in its supervisor's inbox by a wake that never starts it. A stub wake
 printf '#!/bin/sh\n[ "$1" = down ] && exit 1\nprintf "%%s|%%s|%%s|%%s|%%s|%%s\\n" "$WAKE_FROM" "$WAKE_ABOUT" "$WAKE_START" "$1" "$2" "$3" >> %s/woke\n' "$R" > "$R/wake"; chmod +x "$R/wake"

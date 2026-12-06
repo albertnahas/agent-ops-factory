@@ -10,22 +10,23 @@ Every scheduled loop you run, one row each. `fleet/fleet.py` reads the two table
 - **Role** (optional) is `chief` for your chief of staff, the one loop that may message you (`master` is read as `chief`), or `manager` for the loop that takes its project's escalations (one per project). Once a loop is the chief of staff, `fleet.py --check` fails on any other loop that escalates to you, unless it's in the Break-glass table.
 - **Improver** (optional) is `on` to let the fleet's improver (`improver/IMPROVER.md`) change how this loop works; blank means it never does. `fleet.py --check` fails on any other value.
 - **Moves** (optional) is the input from its project's brief that the loop exists to move, by the name the brief gives it. Blank is fine: a loop that keeps things running (support, incidents, the heartbeat) moves none. An input no loop moves is an Order for the project's supervisor, not a new loop.
-- **Handle** (optional) is the loop's name for people and other tools: one lowercase word, unique, and rare enough that grepping messages and reports finds only this loop. It is an alias, so Parent may use it, and the dashboard shows it only in the loop's drawer, as a small grey @handle beside its name; everywhere else the loop goes by its own name. A loop may keep its own one-word name as its handle. `fleet.py --check` fails on a handle that is malformed or already a loop's, service's, job's or another handle's name.
+- **Handle** is the loop's short name for people and other tools: an acronym of 3 to 6 letters that says what the loop does and is easy to say, like `help` for a support loop. Write it in lowercase; the dashboard shows it in capitals. It is an alias, so Parent may use it, and the dashboard shows it only in the loop's drawer, beside its name, with what it stands for under it; everywhere else the loop goes by its own name. `fleet.py --check` fails on a handle that is malformed or already a loop's, service's, job's or another handle's name.
+- **Stands for** is what the handle's letters mean: one capitalised word per letter, in order, with any small words between them in lowercase (`Handles Every Letter Problem`, `Reads the Inbox Then Answers`). Once the registry has this column, `fleet.py --check` fails on any loop with no handle of 3 to 6 letters, or whose Stands for doesn't spell it, so every new row needs both. Without the column, a handle stays optional.
 - **Avatar** (optional) is the kit its face on the dashboard wears: `chief`, `manager`, `support`, `scout`, `medic`, `writer`, `builder` or `analyst`, and optionally a look from 1 to 999 after it (`writer 42`) that changes the face's skin and the colour of its gear. Blank means its Role's kit, else one its name picks; the body's colour comes from its project.
 - **Name** (optional) is what people call the loop on the dashboard: up to 32 letters, digits, spaces and `. _ ' -`, and no other loop's. Blank means its Loop less any reverse-domain prefix. The Loop never changes, because its history, checks and readers hang off it.
-- The dashboard's **Rename or new face**, in each loop's drawer, sets Name, Handle and Avatar for you: Shuffle draws a new kit and look, and Save leaves a change that fleet-sync writes into this file (`fleet/SYNC.md`, Apply), carrying a new handle into every Parent that named the old one. A change that would clash with another loop is dropped, and the drawer says so.
+- The dashboard's **Rename or new face**, in each loop's drawer, sets Name, Handle, Stands for and Avatar for you: Shuffle draws a new kit and look, and Save leaves a change that fleet-sync writes into this file (`fleet/SYNC.md`, Apply), carrying a new handle into every Parent that named the old one. A change that would clash with another loop is dropped, and the drawer says so.
 - **Charter** is a backticked path to the loop's charter, which the dashboard links to, with the Orders and latest report the charter names (`fleet/README.md`, "What defines a loop"). Words alone link nothing.
 - **Project** groups the dashboard; leave it empty for loops that serve no one project (they show under General, with any project `fleet.json` lists under `general`).
 
 ## Registry
 
-| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Parent | Delivers to | Role | Improver | Moves | Handle | Avatar | Name |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| myapp-daily-ops | MyApp | cloud | routine:myapp-daily-ops | daily 06:00 | `myapp/docs/AGENT_LOOP.md` | report PR for today (`checks/myapp-daily-ops.py`) | chief |  | manager | on |  | opsy | manager 7 | Daily ops |
-| myapp-smoke | MyApp | mac | com.me.myapp-smoke | daily 05:30 | `myapp/e2e/` | the tests | myapp-daily-ops |  |  |  |
-| digest |  | cloud | routine:digest | weekly Mon 07:00 | `digest/CHARTER.md` | email sent (`checks/digest.py`) | chief | you |  |  |
-| heartbeat |  | mac | com.me.heartbeat | daily 07:00 | `bin/heartbeat.py` | its own liveness line | chief |  |  |  |  |
-| chief |  | mac | com.me.chief | daily 08:00 | `CHIEF.md` | queue is valid (`checks/chief.py`) | you |  | chief |  |
+| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Parent | Delivers to | Role | Improver | Moves | Handle | Stands for | Avatar | Name |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| myapp-daily-ops | MyApp | cloud | routine:myapp-daily-ops | daily 06:00 | `myapp/docs/AGENT_LOOP.md` | report PR for today (`checks/myapp-daily-ops.py`) | chief |  | manager | on |  | keel | Keeps Everything Errand-free and Live | manager 7 | Daily ops |
+| myapp-smoke | MyApp | mac | com.me.myapp-smoke | daily 05:30 | `myapp/e2e/` | the tests | myapp-daily-ops |  |  |  |  | puff | Pokes the User Flows First |
+| digest |  | cloud | routine:digest | weekly Mon 07:00 | `digest/CHARTER.md` | email sent (`checks/digest.py`) | chief | you |  |  |  | wow | Writes Our Week |
+| heartbeat |  | mac | com.me.heartbeat | daily 07:00 | `bin/heartbeat.py` | its own liveness line | chief |  |  |  |  | pulse | Pings Unattended Loops for Silent Errors |
+| chief |  | mac | com.me.chief | daily 08:00 | `CHIEF.md` | queue is valid (`checks/chief.py`) | you |  | chief |  |  | cos | Chief Of Staff |
 
 ## Services
 

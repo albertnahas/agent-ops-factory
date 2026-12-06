@@ -105,7 +105,7 @@ if (acts.offered) {
 
 
 /* renaming a loop and shuffling its face, with the test store: the editor opens on the name with the face drawn big;
-   Shuffle draws another; a name another loop has says so and saves nothing; Save shows the new name and @handle at once,
+   Shuffle draws another; a name another loop has says so and saves nothing; Save shows the new name and handle at once,
    in the drawer and the list, as one loop action, and stays out of the queue's waiting line; Undo takes it back. A viewer
    who can't write gets no editor */
 const look = {};
@@ -124,7 +124,10 @@ if (acts.offered) {
     if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/rename-shuffled.png'});
     await page.fill('.fx-sheet [data-look="name"]', 'shop1'); await page.click('.fx-sheet [data-save]'); await frames();
     look.clash = await page.evaluate(() => ({err: document.querySelector('.fx-look p.warn')?.textContent ?? null, saved: Object.values(FLEET.store.actions).filter((a) => a.action === 'loop').length}));
-    await page.fill('.fx-sheet [data-look="name"]', 'Night owl'); await page.fill('.fx-sheet [data-look="handle"]', '@Owl'); await page.click('.fx-sheet [data-save]'); await frames();
+    await page.fill('.fx-sheet [data-look="name"]', 'Night owl'); await page.fill('.fx-sheet [data-look="handle"]', '@Owl');
+    await page.fill('.fx-sheet [data-look="stands"]', 'Overnight Watch'); await page.click('.fx-sheet [data-save]'); await frames();
+    look.unspelt = await page.evaluate(() => ({err: document.querySelector('.fx-look p.warn')?.textContent ?? null, saved: Object.values(FLEET.store.actions).filter((a) => a.action === 'loop').length}));
+    await page.fill('.fx-sheet [data-look="stands"]', 'Overnight Watch Lead'); await page.click('.fx-sheet [data-save]'); await frames();
     look.at = await named();
     await page.waitForFunction(() => dash.data('actions').data.some((a) => a.action === 'loop'), null, {timeout: 10000}).catch(() => {});
     look.saved = await named();
@@ -414,7 +417,8 @@ const drawer = async (name) => {
   await row.first().click(); await frames();
   const out = {p: await sheetText(), changes: await page.evaluate(() => document.querySelectorAll('.fx-sheet .fx-changes li').length),
     groups: await page.evaluate(() => [...document.querySelectorAll('.fx-sheet .fx-changes')].map((ul) => ul.previousElementSibling?.textContent)),
-    title: await page.evaluate(() => ({h2: document.querySelector('.fx-sheet h2')?.textContent, at: document.querySelector('.fx-sheet h2 .fx-id')?.textContent ?? null})),
+    title: await page.evaluate(() => ({h2: document.querySelector('.fx-sheet h2')?.textContent, at: document.querySelector('.fx-sheet h2 .fx-id')?.textContent ?? null,
+      hover: document.querySelector('.fx-sheet h2 .fx-id')?.title ?? null, stands: document.querySelector('.fx-sheet .fx-stands')?.textContent ?? null})),
     onePct: await page.evaluate(() => { const p = [...document.querySelectorAll('.fx-sheet .fx-fact')].find((f) => f.textContent.startsWith('1%: '));
       return p ? {line: p.textContent, rubbed: !!window.rubbed, tags: [...p.querySelectorAll('span *')].map((e) => e.tagName)} : null; }),
     moved: await page.evaluate(() => [...document.querySelectorAll('.fx-sheet .fx-moved')].flatMap((m) => [m.parentNode.querySelector('a, span:not(.fx-dot)').textContent, m.textContent]))};
@@ -428,9 +432,9 @@ if (shop1) { loops.changes = shop1.changes; loops.groups = shop1.groups; loops.g
 if (lonely) loops.measured = lonely.p.find((s) => s.startsWith('Good: '));
 const nobody = await drawer('nobody');
 const opsA = await drawer('ops-a');
-/* a handle shows only in its loop's drawer, as @handle after the name; the row and the page outside the drawer use the name */
+/* a handle shows only in its loop's drawer, as an acronym after the name with what it stands for; the row and the page outside the drawer use the name */
 if (opsA) loops.handle = {...opsA.title, row: await page.textContent('#factory-graph .fx-lrow[data-loop="ops-a"] bdi'),
-  elsewhere: await page.evaluate(() => document.querySelector('main, body').innerText.includes('warden'))};
+  elsewhere: await page.evaluate(() => /\bASK\b|Answers Seekers Kindly/.test(document.querySelector('main, body').innerText))};
 if (opsA) loops.met = opsA.p.filter((s) => s.startsWith('Met Target'));
 if (opsA) loops.next = opsA.p.find((s) => s.startsWith('Next check'));
 if (opsA) loops.aim = ['Floor safe', 'Its supervisor', 'Good: '].map((t) => opsA.p.find((s) => s.startsWith(t)));
