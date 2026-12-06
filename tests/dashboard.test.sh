@@ -288,8 +288,9 @@ expect "lens: the factory line and hotspots, the undone one flagged; the pick is
 expect "lens: loops outside Shop that its chains reach are dimmed, its own stay bright" "k '.desktop.views.Shop.dim > 0 and .desktop.views.Shop.bright > 0 and .phone.views.Shop.dim > 0'"
 expect "lens: no page errors; nothing wider than the phone" "k '.errors == [] and all(.phone.views[]; .sideways == 0)'"
 
-# the local page between builds: running.js beside it (what fleet.py --running rewrites) is read every 10 s with no reload
-perl -e 'alarm 90; exec @ARGV' node tests/dashboard.live.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" shop-daily-ops > "$AGENT_OPS_DIR/live.json"
+# the local page between builds: running.js beside it (what fleet.py --running rewrites) is read every 10 s with no reload,
+# on a demo of its own, since the lens above redraws the shared one without its New loop form
+bash tests/fleet-demo.sh "$AGENT_OPS_DIR/live" >/dev/null && perl -e 'alarm 120; exec @ARGV' node tests/dashboard.live.mjs "$AGENT_OPS_DIR/live/fleet/dashboard.html" shop-daily-ops > "$AGENT_OPS_DIR/live.json"
 v() { jq -e "$1" "$AGENT_OPS_DIR/live.json" >/dev/null; }
 expect "live: a run in running.js glows within one poll with no reload, and leaves within one once the file drops it" "v '.before == [] and .on == [\"shop-daily-ops\"] and .inS <= 12 and .off == [] and .outS <= 12'"
 expect "live: a drawer's half-typed message keeps its text, focus and caret through the redraw; a stale running.js is ignored; no page errors" "v '.draft == \"half a thought\" and .focused == \"TEXTAREA 14\" and .stale == [] and .errors == []'"
