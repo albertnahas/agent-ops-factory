@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Outcome check for SYNC.md: the receipt names the six uploads, is no older than the data files fleet.py wrote (so the
+"""Outcome check for SYNC.md: the receipt names the seven uploads, is no older than the data files fleet.py wrote (so the
 dashboard shows what the builder holds), carries the page it published, records no failed kit pull, the cloud snapshot was
 taken in the same run, the Apply step ran in it, and no action row from the page has waited over 24 hours."""
 import hashlib, json, subprocess, sys
@@ -13,8 +13,8 @@ snap = json.loads((D / "cloud.json").read_text()) if (D / "cloud.json").exists()
 at = (t := when(rec.get("at"))) and t.timestamp() or 0
 page = hashlib.sha256((Path(__file__).resolve().parent / "dashboard/index.html").read_bytes()).hexdigest()
 bad = []
-DATA = ("loops", "waiting", "changes", "questions", "talk", "costs")
-if set(rec.get("blobs", {})) != set(DATA): bad.append("receipt lacks the six uploads")
+DATA = ("loops", "waiting", "changes", "questions", "talk", "costs", "code")
+if set(rec.get("blobs", {})) != set(DATA): bad.append("receipt lacks the seven uploads")
 if at < int(max((D / f"{f}.json").stat().st_mtime for f in DATA)): bad.append("data files changed after the last upload")
 if any(isinstance(v, (list, dict)) for f in DATA for r in json.loads((D / f"{f}.json").read_text())["rows"] for v in r.values()):
     bad.append("a data file has a cell that isn't a scalar, which claude.ai can't draw")

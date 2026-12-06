@@ -38,6 +38,15 @@ def commits(repo, since, until):
     pages = gh("api", "--paginate", "--slurp", f"repos/{repo}/commits?since={since.isoformat()}&until={until.isoformat()}&per_page=100")
     return [{"sha": c["sha"], "date": c["commit"]["committer"]["date"], "message": c["commit"]["message"]} for page in pages for c in page]
 
+def undone(n, t, later):
+    """("reverted" or "fixed", sha) of the first commit in `later` that undid PR #n merged at t, else None."""
+    for c in later:
+        subject = c["message"].split("\n", 1)[0]
+        if not t < at(c["date"]) <= t + DAYS or subject.rstrip().endswith(f"(#{n})") or not re.search(rf"#{n}\b", c["message"]): continue
+        kind = "reverted" if subject.lower().startswith("revert") else "fixed" if re.search(r"\bfix", subject, re.I) else None
+        if kind: return kind, c["sha"]
+    return None
+
 week = lambda now: now.date() - dt.timedelta(days=now.weekday() + 14)  # Monday of the week before last
 
 def read(now):
@@ -53,14 +62,10 @@ def read(now):
         for p in (p for p in prs if p["repository"]["nameWithOwner"] == repo):
             n, t = p["number"], at(p["closedAt"])
             out["merged"] += 1
-            for c in later:
-                subject = c["message"].split("\n", 1)[0]
-                if not t < at(c["date"]) <= t + DAYS or subject.rstrip().endswith(f"(#{n})") or not re.search(rf"#{n}\b", c["message"]): continue
-                kind = "reverted" if subject.lower().startswith("revert") else "fixed" if re.search(r"\bfix", subject, re.I) else None
-                if kind:
-                    out[kind] += 1
-                    out["prs"].append({"pr": n, "title": p["title"], kind: c["sha"][:7]})
-                    break
+            u = undone(n, t, later)
+            if u:
+                out[u[0]] += 1
+                out["prs"].append({"pr": n, "title": p["title"], u[0]: u[1][:7]})
         out["rate"] = round((out["reverted"] + out["fixed"]) / out["merged"], 3)
         repos[repo.split("/", 1)[1]] = out
     n = sum(r["merged"] for r in repos.values())

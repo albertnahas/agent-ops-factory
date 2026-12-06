@@ -460,8 +460,8 @@ expect "a memo in bets/ is read too" "python3 -c \"import sys; sys.path.insert(0
 mk sync; build; python3 - "$O/fleet" <<'P'
 import datetime as dt, hashlib, json, os, sys
 d = sys.argv[1]; t = int(dt.datetime.now().timestamp())
-for f in ("loops.json", "waiting.json", "changes.json", "questions.json", "talk.json", "costs.json"): os.utime(f"{d}/{f}", (t + .5, t + .5))
-json.dump({"at": dt.datetime.fromtimestamp(t).isoformat(), "blobs": {"loops": 1, "waiting": 1, "changes": 1, "questions": 1, "talk": 1, "costs": 1},
+for f in ("loops.json", "waiting.json", "changes.json", "questions.json", "talk.json", "costs.json", "code.json"): os.utime(f"{d}/{f}", (t + .5, t + .5))
+json.dump({"at": dt.datetime.fromtimestamp(t).isoformat(), "blobs": {"loops": 1, "waiting": 1, "changes": 1, "questions": 1, "talk": 1, "costs": 1, "code": 1},
            "page": hashlib.sha256(open("fleet/dashboard/index.html", "rb").read()).hexdigest()}, open(f"{d}/receipt.json", "w"))
 json.dump({"at": dt.datetime.fromtimestamp(t).astimezone().isoformat(), "routines": [], "tasks": []}, open(f"{d}/cloud.json", "w"))
 json.dump([], open(f"{d}/actions.json", "w")); json.dump({}, open(f"{d}/applied.json", "w"))

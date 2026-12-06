@@ -28,11 +28,12 @@ def load_config():
             "quality": path("quality", "quality.jsonl"),
             "reruns": path("reruns", "reruns.json"),
             "achievements": path("achievements", "achievements.jsonl"),
-            "signal": path("signal", "signal.jsonl"), "reverts": path("reverts", "reverts.jsonl"),
+            "signal": path("signal", "signal.jsonl"), "reverts": path("reverts", "reverts.jsonl"), "code": path("code", "code.jsonl"),
             "eval": path("eval", "eval/result.json"),
             "refresh": cfg.get("refresh", "Rebuilt by fleet.py"), "waiting": cfg.get("waiting", {}), "talk": cfg.get("talk", {})}
 
 C = load_config()
+sys.modules.setdefault("fleet", sys.modules[__name__])  # so a reader this build imports (code_read) shares its config and caches
 GH = shutil.which("gh") or next((p for p in ("/opt/homebrew/bin/gh", "/usr/local/bin/gh") if Path(p).exists()), None)
 
 clock = lambda: when(os.environ.get("FLEET_NOW")) or dt.datetime.now().replace(microsecond=0)  # FLEET_NOW replays a past time
@@ -1168,7 +1169,9 @@ def build():
     placed = {r["loop"]: (r["project"], r["scope"]) for r in rows}
     spent = spend(by_loop, now, lambda loop: placed.get(loop, ("One-off" if loop == "adhoc" else "Unregistered", "General")))
     write("costs", spent, meta[:1])
-    html(rows, items, meta, "Loop health" if health else "Loop fleet", changes, (asked, meta[:1] + prompts), heard, spent)
+    health_rows = [] if health else code(rows, now)
+    write("code", health_rows, meta[:1])
+    html(rows, items, meta, "Loop health" if health else "Loop fleet", changes, (asked, meta[:1] + prompts), heard, spent, health_rows)
     return rows
 
 # --- what loops say to each other
@@ -1569,13 +1572,32 @@ def weight(rows):
                       "budget": b["index_lines"], "kb": kb, "kb_budget": b["index_kb"], "over": n > b["index_lines"] or kb > b["index_kb"]})
     return sorted(({"over": i["size"] > i["budget"], **i} for i in items), key=lambda i: (not i["over"], i["kind"], i["path"]))
 
+# --- code health
+
+def code(rows, now):
+    """The code dataset: a row a project repo with its DORA and factory numbers (each 12-week series a comma line, oldest
+    first, blank where unmeasured) and a row a hotspot, from today's fleet/code_read.py reading, read once a day."""
+    import code_read
+    r = code_read.daily(rows, now)
+    if not r: return []
+    of = {x["project"]: x["scope"] for x in rows}
+    spark = lambda xs: ",".join("" if x is None else str(x) for x in reversed(xs))
+    out = []
+    for repo, x in r["repos"].items():
+        base = {"kind": "repo", "repo": repo, "project": x["project"], "scope": of.get(x["project"], "General"), "as_of": r["date"]}
+        out.append({**base, "branch": x["branch"], "git": x["git"], **x["now"], **x["factory"],
+                    **{f"{k}_weeks": spark(x[k]) for k in ("deploys", "direct", "lead", "failure", "restore")},
+                    "undone": ", ".join(f"#{u['pr']} {u['kind']}" for u in x["undone"]) or None})
+        out += [{**base, "kind": "hotspot", **h} for h in x["hotspots"]]
+    return out
+
 # --- output
 
 def write(name, rows, meta):
     C["out"].mkdir(parents=True, exist_ok=True)
     (C["out"] / f"{name}.json").write_text(json.dumps({"rows": rows, "meta": meta}, indent=1, ensure_ascii=False) + "\n")
 
-def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()), spent=(), store=None):
+def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()), spent=(), code=(), store=None):
     """The same page the claude.ai dashboard runs, with a local stand-in for its runtime and the data inlined. `store`, a
     test's saved rows ({actions: {id: row}, applied: {id: row}}), turns on the stand-in's db; see dashboard/local.js."""
     data = json.dumps({"loops": {"rows": rows, "meta": meta}, "waiting": {"rows": items, "meta": meta[:1]},
@@ -1583,6 +1605,7 @@ def html(rows, items, meta, title, changes=(), questions=((), ()), heard=((), ()
                        "questions": {"rows": list(questions[0]), "meta": list(questions[1])},
                        "talk": {"rows": list(heard[0]), "meta": list(heard[1])},
                        "costs": {"rows": list(spent), "meta": meta[:1]},
+                       "code": {"rows": list(code), "meta": meta[:1]},
                        "look": json.loads((ROOT / "dashboard/look.json").read_text()),
                        "params": json.loads((ROOT / "dashboard/params.json").read_text()), **({"store": store} if store else {})}, ensure_ascii=False).replace("<", "\\u003c")  # no </script> or <!-- can end the script
     page = (ROOT / "dashboard/index.html").read_text()
