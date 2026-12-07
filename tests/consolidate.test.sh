@@ -29,4 +29,25 @@ expect "naming the archive without linking it fails" "! check $T/before.md $T/af
 sed 's|(./OPS.archive.md)|(https://example.com/OPS.archive.md)|' "$T/after.md" > "$T/after-away.md"
 expect "a link to the archive's name on another site isn't a link to it" "! check $T/before.md $T/after-away.md $T/OPS.archive.md"
 expect "the pass says how many lines moved" "check $T/before.md $T/after.md $T/OPS.archive.md | grep -q ', 3 moved out,'"
+
+# Meaning pass trigger: one folder a week, the least recently reviewed of those with enough memories, dated from the done log
+O="$T/ops"; mkdir -p "$O"/mem/{big,small,old,gone}
+for i in 1 2 3; do : > "$O/mem/big/m$i.md"; : > "$O/mem/old/m$i.md"; : > "$O/mem/gone/m$i.md"; done
+: > "$O/mem/big/m4.md"; : > "$O/mem/small/m1.md"; : > "$O/mem/big/archive.md"; : > "$O/mem/big/topic-x.md"
+for d in big small old gone; do : > "$O/mem/$d/MEMORY.md"; done
+printf '# Queue\ndate | kind | item | owner | next | done when | source\n' > "$O/QUEUE.md"
+printf '# Done\ndate | kind | item | outcome\n2026-11-01 | meaning | %s/mem/old | done: moved 2\n2026-11-20 | meaning | %s/mem/big | skipped\n' "$O" "$O" > "$O/DONE.md"
+echo "{\"home\": \"$O\", \"memory\": [\"$O/mem/*/MEMORY.md\"], \"waiting\": {\"queue\": {\"path\": \"$O/QUEUE.md\"}}, \"meaning\": {\"min\": 3, \"skip\": [\"$O/mem/gone\"]}}" > "$O/fleet.json"
+meaning() { FLEET_NOW="$1" FLEET_CONFIG="$O/fleet.json" python3 consolidate/meaning.py --json ${2:-} > "$O/said"; }
+meaning 2026-12-01T10:00
+expect "meaning: counts memories, not the index, archive or topic files; skips the skip list and folders under min" "jq -e '([.folders[] | {(.path | split(\"/\") | last): .memories}] | add) == {big: 4, small: 1, old: 3}' $O/said"
+expect "meaning: a never-reviewed folder is due before one reviewed, and an outcome not 'done' isn't a review" "jq -e '.due.path | endswith(\"/mem/big\")' $O/said"
+expect "meaning: a dry run writes no state" "[ ! -e $O/meaning.json ]"
+printf '2026-11-28 | meaning | %s/mem/big | done: nothing lost\n' "$O" >> "$O/DONE.md"
+meaning 2026-12-01T10:00 --record
+expect "meaning: --record keeps the done dates, and nothing is due within 7 days of a pass" "jq -e '.due == null and .recorded' $O/said && jq -e '.[\"$O/mem/big\"] == \"2026-11-28\"' $O/meaning.json"
+meaning 2026-12-04T23:00
+expect "meaning: after a week the folder reviewed longest ago is due" "jq -e '.due == null' $O/said && meaning 2026-12-05T00:00 && jq -e '.due.path | endswith(\"/mem/old\")' $O/said"
+printf '# Done\ndate | kind | item | outcome\n' > "$O/DONE.md"; meaning 2026-12-06T10:00
+expect "meaning: the state keeps a date the done log has lost" "jq -e '.folders[] | select(.path | endswith(\"/mem/big\")) | .reviewed == \"2026-11-28\"' $O/said"
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
