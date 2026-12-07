@@ -43,11 +43,18 @@ meaning 2026-12-01T10:00
 expect "meaning: counts memories, not the index, archive or topic files; skips the skip list and folders under min" "jq -e '([.folders[] | {(.path | split(\"/\") | last): .memories}] | add) == {big: 4, small: 1, old: 3}' $O/said"
 expect "meaning: a never-reviewed folder is due before one reviewed, and an outcome not 'done' isn't a review" "jq -e '.due.path | endswith(\"/mem/big\")' $O/said"
 expect "meaning: a dry run writes no state" "[ ! -e $O/meaning.json ]"
-printf '2026-11-28 | meaning | %s/mem/big | done: nothing lost\n' "$O" >> "$O/DONE.md"
+printf '2026-11-28 | meaning | %s/mem/big/ (4 memories) | done: nothing lost\n' "$O" >> "$O/DONE.md"
 meaning 2026-12-01T10:00 --record
 expect "meaning: --record keeps the done dates, and nothing is due within 7 days of a pass" "jq -e '.due == null and .recorded' $O/said && jq -e '.[\"$O/mem/big\"] == \"2026-11-28\"' $O/meaning.json"
 meaning 2026-12-04T23:00
 expect "meaning: after a week the folder reviewed longest ago is due" "jq -e '.due == null' $O/said && meaning 2026-12-05T00:00 && jq -e '.due.path | endswith(\"/mem/old\")' $O/said"
+printf '2026-12-05 | meaning | %s/mem/old | dropped: over cap\n' "$O" >> "$O/DONE.md"; meaning 2026-12-06T10:00
+expect "meaning: a line closed some other way rests the trigger a week, and the folder comes back after it" "jq -e '.due == null' $O/said && meaning 2026-12-12T10:00 && jq -e '.due.path | endswith(\"/mem/old\")' $O/said"
 printf '# Done\ndate | kind | item | outcome\n' > "$O/DONE.md"; meaning 2026-12-06T10:00
-expect "meaning: the state keeps a date the done log has lost" "jq -e '.folders[] | select(.path | endswith(\"/mem/big\")) | .reviewed == \"2026-11-28\"' $O/said"
+expect "meaning: the state keeps a date the done log has lost, and a done line names the folder with ~ or in full" "jq -e '.folders[] | select(.path | endswith(\"/mem/big\")) | .reviewed == \"2026-11-28\"' $O/said"
+mkdir -p "$HOME/.meaning-test.$$" && trap 'rm -rf "$T" "$HOME/.meaning-test.$$"' EXIT; H="$HOME/.meaning-test.$$"; for i in 1 2 3; do : > "$H/m$i.md"; done; : > "$H/MEMORY.md"
+printf '# Done\ndate | kind | item | outcome\n2026-12-01 | meaning | ~/.meaning-test.%s | done: x\n' $$ > "$O/DONE.md"; rm -f "$O/meaning.json"
+echo "{\"home\": \"$O\", \"memory\": [\"$H/MEMORY.md\"], \"waiting\": {\"queue\": {\"path\": \"$O/QUEUE.md\"}}, \"meaning\": {\"min\": 3}}" > "$O/fleet.json"
+meaning 2026-12-02T10:00
+expect "meaning: a folder under home is shown with ~ and matched from a ~ done line" "jq -e '.folders[0].path == \"~/.meaning-test.$$\" and .folders[0].reviewed == \"2026-12-01\"' $O/said"
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
