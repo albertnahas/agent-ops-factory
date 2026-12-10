@@ -1283,7 +1283,7 @@ const loopChanges = (r) => {
    attempts left before it comes to you; a Good with no bar is measured, against no Floor; a check with no Good line gives no KPI */
 /* the Good against its Target, the goal, and its Floor, the danger line */
 /* a Floor or Target as its level ("at least 48", "at most 15"), its sentence left to the charter; the whole line when it has none */
-const levelOf = (t) => String(t).match(/\b(?:at least|at most)\s+[\d,]*\.?\d+%?/i)?.[0] || t;
+const levelOf = (t) => String(t).match(/\b(?:at least|at most)\s+[$€£]?[\d,]*\.?\d+%?/i)?.[0] || t;
 const targetText = (r) => r.target && 'Target ' + levelOf(r.target) + (['met', 'below'].includes(r.target_state) ? ' (' + r.target_state + ')' : '');
 const floorText = (r) => r.floor ? 'Floor ' + levelOf(r.floor) : 'no Floor set';
 const goodText = (r) => r.kpi === 'met' || r.kpi === 'below'
