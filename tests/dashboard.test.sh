@@ -113,6 +113,7 @@ for f in clique ladder; do
   expect "$f: no page errors" "q $f '.errors == []'"
 done
 expect "the header's recent chips toggle between the last projects picked; the one showing goes back to All" "q clique '(.recent.before | length) == 2 and (.recent.before | index(\"Shop*\")) != null and .recent.before == (.recent.before | sort_by(rtrimstr(\"*\"))) and .recent.all == \"\" and .recent.back == \"Shop\"'"
+expect "the board shows a project's loops below their Floor, the biggest shortfall for the bar first, with Good, Floor and since when" "q odd '.board.behind == [[\"nobody · since 20 Nov\", \"Good 1, Floor at least 2\"], [\"shop1 · since 15 Nov\", \"Good 50, Floor at least 62%\"]]'"
 expect "odd rows: no page errors on either tab"      "q odd '.errors == []'"
 expect "odd rows: the phone lists loops by who reads them, no graph, no canvas" "q odd '.loops.sections >= 3 and .loops.rows > 0 and .loops.graph == 0 and (.loops.canvas | not)'"
 expect "a desktop node opens its loop's drawer"     "q odd '.factory.drawer'"
@@ -222,7 +223,7 @@ expect "Read all shows the rest of the Mission, it stays open after a redraw, an
   "q odd '(.chat.missionOpen.shown | length) == 7 and .chat.missionOpen.shown[0] == .chat.mission.shown[0] and .chat.missionOpen.shown[4] == \"Hard limits\" and .chat.missionOpen.button == \"Show less\" and .chat.missionKept == .chat.missionOpen and .chat.missionLess == {shown: .chat.mission.shown, button: \"Read all\"}'"
 expect "scrolled past the Mission, a redraw keeps the drawer where it was" "q odd '.chat.scroll == [300, 300, 300]'"
 expect "a loop's drawer shows its latest achievement next, as text, dated, with its link" "q odd '.chat.mission.sections[1] == \"Latest achievement\" and .chat.mission.win == \"Sent <script>window.won = 1</script> 12 events · 21 Nov\" and .chat.mission.winLink == \"https://github.com/o/r/pull/7\"'"
-expect "a loop with no achievement in 30 days says so plainly" "q odd '.chat.none.win == \"Nothing in the last 30 days that a check confirmed.\" and .chat.none.winLink == null'"
+expect "a loop with no achievement in 30 days says so plainly" "q odd '.chat.none.win == \"No Target met and no gain in its Good in the last 30 days.\" and .chat.none.winLink == null'"
 expect "a loop with no Mission shows no Mission box" "q odd '.chat.none.mission == null and (.chat.none.sections | index(\"Mission\") | not)'"
 expect "a Conversation of 5 or fewer shows them all, with no Show more" "q odd '.chat.talk.bubbles == 2 and .chat.talk.more == null'"
 expect "a longer Conversation shows the newest 5, then Show more opens the rest in place" "q acts '.chat.talk.bubbles == 5 and .chat.talk.more == \"Show more (2)\" and .chat.talk.newest == \"Message 7\" and .chat.all.bubbles == 7 and (.chat.all.more | not) and .chat.all.newest == \"Message 7\" and .errors == []'"

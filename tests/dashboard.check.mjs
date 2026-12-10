@@ -326,6 +326,8 @@ const layer = await page.evaluate(() => ({help: document.getElementById('layer-h
 const other = await page.$$eval('#scope option', (os, s) => os.map((o) => o.value).find((v) => v && v !== s), scope);
 if (scope && other) await page.selectOption('#scope', other);
 ms.scope = await timed(() => page.selectOption('#scope', scope));
+/* the board in the lens: the loops doing best, and those furthest below their Floor, each a top line and its text */
+const board = await page.evaluate(() => Object.fromEntries(['wins', 'behind'].map((k) => [k, [...document.querySelectorAll(`[data-draw="${k}"] button`)].map((b) => [b.querySelector('small').textContent, b.querySelector('span').textContent])])));
 /* the recent chips: both picks, in name order, the one showing pressed; tapping it goes back to All, tapping it again returns */
 const recentChips = () => page.$$eval('.fx-recent button', (bs) => bs.map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')));
 const recent = {before: await recentChips()};
@@ -467,4 +469,4 @@ if (improver.rows) {
 }
 ms.overflow = await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth);
 await browser.close();
-console.log(JSON.stringify({recent, every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, chat, evals, waiting, acts, look, notes}));
+console.log(JSON.stringify({board, recent, every: everyBad, everyCount, ms, errors, attention, back, factory, canvas, loops, improver, form, talk, chat, evals, waiting, acts, look, notes}));

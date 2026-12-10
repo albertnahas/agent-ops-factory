@@ -718,48 +718,25 @@ def kpi(loop, rs, opened, today, improver=True, floor=None, target=None):
     attempts = sum(c.get("loop") == loop and str(c.get("date") or "") >= line["since"] for c in opened)
     return {**line, "attempts": attempts, "of": OF, "escalated": attempts >= OF}
 
-def quiet(line):
-    """Whether every part of a line (split at |, ;, a dash or and) says its run did nothing: the part, as written or after a
-    leading `label: ` with no digits in it, starts with idle, nothing, none, no or 0, and none of its clauses starts with a
-    count above 0."""
-    did = lambda p: re.match(r"(?:idle|nothing|none)\b|(?:no|0)\s", p, re.I)
-    part = lambda p: (did(p) or did(re.sub(r"^[^:\d]*: ", "", p, count=1))) and not re.search(r"(?:^|, )0*[1-9]", p)
-    return all(part(p.strip()) for p in re.split(r"\s*[|;]\s*|\s+[—–-]\s+|\s+and\s+", line))
-
-def headline(detail):
-    """What a check line says its run got done: its first line that isn't a Good line, less a leading pass or ok, as plain
-    text; None for a run that says it did nothing (quiet)."""
-    h = next((s for l in str(detail or "").split("\n") if (s := l.strip()) and not GOOD.fullmatch(s)), "")
-    h = re.sub(r"^(?:pass|ok)\b[,:]?\s*", "", h, flags=re.I)
-    return None if not h or quiet(h) else plain(h[0].upper() + h[1:], 140)
-
 def win(rs, met, floor, now):
-    """A loop's latest achievement in WINDOW days, as (day, text, link, weight): the newest of each Target it met (the achievements
-    ledger) and each passing check that moved its Good the better way or says what its run got done. A failed or idle run
-    is none. On one day a met Target beats a Good that moved, which beats a plain line. A line a check repeats unchanged
-    dates from the first pass that said it, and counts while its latest pass is in the window; a line with no text (a Good
-    the builder logged) neither breaks the repeat nor goes bare: it takes the line its check said within a day before. None when nothing
-    in the window counts. Its weight is how much it says: 2 a met Target, 1 a Good that moved, 0 a plain line. rs: its check lines, oldest first."""
-    bar, found, prev, said, start, last = level(floor), [], None, None, None, None
+    """A loop's latest achievement in WINDOW days, as (day, text, link, weight), and only ever impact, never work done: the newest
+    of each Target it met (the achievements ledger), weight 2, and each passing check whose Good moved the better way, weight 1.
+    A PR opened or a report written moves nothing by itself, so a check's own line is none. On one day a met Target beats a
+    Good that moved. None when nothing in the window counts. rs: its check lines, oldest first."""
+    bar, found, prev = level(floor), [], None
     for a in met:
         m, day = LEVEL.search(str(a.get("target"))), iso(str(a.get("date"))[:10])
-        if day: found.append((day, day, 2, f"Met its Target of {m.group(0) if m else plain(str(a.get('target')), 60)} (Good {a.get('value')})",
+        if day: found.append((day, 2, f"Met its Target of {m.group(0) if m else plain(str(a.get('target')), 60)} (Good {a.get('value')})",
                               a.get("file") if str(a.get("file")).startswith("https://") else None))
     for r in rs:
-        v, ok, day = r.get("value") if num(r.get("value")) else None, r.get("check") == "pass", r["at"].date()
-        h = headline(r.get("detail")) if ok else None
-        if "detail" in r or not ok: start, said, last = start if h == said else r["at"], h, r["at"]
-        better = bar[1] if bar else r.get("better")
-        if ok and v is not None and prev is not None and ahead(v, prev, better):
-            g = (f"Good {v}, past its Floor of {bar[0]} (was {prev})" if bar and not ahead(bar[0], v, better) and ahead(bar[0], prev, better)
-                 else f"Good {v}, {'down' if better == 'lower' else 'up'} from {prev}")
-            h = h if "detail" in r else said if last and r["at"] - last <= dt.timedelta(days=1) else None
-            found.append((day, day, 1, f"{h} · {g}" if h else g, None))
-        elif h: found.append((start.date(), day, 0, h, None))
+        v, better = r.get("value") if num(r.get("value")) else None, bar[1] if bar else r.get("better")
+        if r.get("check") == "pass" and v is not None and prev is not None and ahead(v, prev, better):
+            found.append((r["at"].date(), 1, f"Good {v}, past its Floor of {bar[0]} (was {prev})" if bar and not ahead(bar[0], v, better) and ahead(bar[0], prev, better)
+                          else f"Good {v}, {'down' if better == 'lower' else 'up'} from {prev}", None))
         if v is not None: prev = v
     since = (now - dt.timedelta(days=WINDOW)).date()
-    best = max(((f[0], f[2], i, f) for i, f in enumerate(found) if f[1] >= since), default=None)
-    return best and (best[3][0].isoformat(), best[3][3], best[3][4], best[1])
+    best = max(((f[0], f[1], i, f) for i, f in enumerate(found) if f[0] >= since), default=None)
+    return best and (best[3][0].isoformat(), best[3][2], best[3][3], best[1])
 
 def evals():
     """The replay eval's latest scores (eval/result.json, written by eval/replay.py --json) as `Eval:` meta lines, so
@@ -1144,12 +1121,11 @@ def build():
             r.update({col: k.get(key) for key, col in KPI.items()})
     met = {}  # the Targets each loop met, from the ledger fleet/ratchet.py --record appends to, oldest first
     for a in map(json.loads, filter(str.strip, lines(C["achievements"]))): met.setdefault(a["loop"], []).append(a)
-    for r in rows:  # its latest achievement, linked to its report of that day, else to the PR its line names in its charter's repo
+    for r in rows:  # its latest achievement, linked to its report of that day
         w = r["loop"] in ours and win(sorted(by.get(r["loop"], []) + ([r.pop("ran")] if "ran" in r else []), key=lambda c: c["at"]), met.get(r["loop"], []), r["floor"], now)
         if not w: continue
-        folder, pr, repo = r.get("reports_dir"), REF.search(w[1]), REPO.match(r.get("charter") or "")
-        r.update(win=w[1], win_at=w[0], win_weight=w[3], win_link=w[2] or (where(folder / f"{w[0]}.md") if folder and f"{w[0]}.md" in dated(folder)
-                                                          else pr and repo and f"https://github.com/{repo.group(1)}/pull/{pr.group(1)}"))
+        folder = r.get("reports_dir")
+        r.update(win=w[1], win_at=w[0], win_weight=w[3], win_link=w[2] or (where(folder / f"{w[0]}.md") if folder and f"{w[0]}.md" in dated(folder) else None))
     qs = qualities()
     for r in rows:  # its latest Quality, when a rubric grades its output
         q = (qs.get(r["loop"]) or [None])[-1]
