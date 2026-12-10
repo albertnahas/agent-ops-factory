@@ -55,5 +55,5 @@ Two loops can change a loop without the founder. Its Parent sets strategy throug
 | A/B Order | An Order that alternates its current way (A) and a change (B) by day and is read by `fleet/ab_read.py`, not before and after | [playbook](FACTORY_PLAYBOOK.md#supervisors-and-orders) |
 | ratchet | Floors and Targets only move up. `fleet/ratchet.py` lists the candidates | [fleet README](../fleet/README.md) |
 | achievement | A Target met at its checkpoint, recorded once in the achievements ledger by `ratchet.py --record` | [fleet README](../fleet/README.md) |
-| latest achievement | What a loop last got done in 30 days: a met Target, a Good that moved the better way, or a passing check's line that says it did something. The first box of its drawer | [fleet README](../fleet/README.md) |
+| latest achievement | A loop's latest impact in 30 days: a met Target or a Good that moved the better way. Work done (a PR, a report) never counts. The first box of its drawer | [fleet README](../fleet/README.md) |
 | friction, 1% | The last line of each run: the one thing that slowed it down and what would fix it. Logged as `friction`; the improver reads it | [fleet README](../fleet/README.md), [kit README](https://github.com/albertnahas/agent-ops-kit#readme) (`bin/claude-run`) |
