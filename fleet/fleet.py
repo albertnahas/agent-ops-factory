@@ -686,9 +686,9 @@ def good(loop, ok, out, now):
     if value is not None: line.update(value=value, better=better, **({"bar": bar} if bar is not None else {}))
     with open(C["goods"], "a") as f: f.write(json.dumps(line) + "\n")
 
-LEVEL = re.compile(r"(at least|at most)\s+([\d,]*\.?\d+)", re.I)
+LEVEL = re.compile(r"(at least|at most)\s+[$€£]?([\d,]*\.?\d+)", re.I)
 def level(text):
-    """(number, better) from the first `at least|at most <number>` in a Floor or Target, commas allowed, else None, as for
+    """(number, better) from the first `at least|at most <number>` in a Floor or Target, commas and a leading $, € or £ allowed, else None, as for
     a Floor that says it's `unmeasured: ` yet."""
     m = isinstance(text, str) and not text.startswith("unmeasured:") and LEVEL.search(text)
     if not m: return None

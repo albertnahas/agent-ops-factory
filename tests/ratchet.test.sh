@@ -30,7 +30,7 @@ loops = {
                 ("2026-11-23", 20, "higher", None), (week[48], 48, "higher", None)]),
     "short":  ("at least 28", "at least 45", [(week[47], 50, "higher", None), (week[48], 52, "higher", None)]),
     "gap":    ("at least 28", "at least 45", [(week[45], 50, "higher", None), (week[47], 50, "higher", None), (week[48], 52, "higher", None)]),
-    "cap":    ("at least 1,000", "at least 1,200", [(week[w], v, "higher", None) for w, v in ((45, 2000), (46, 2100), (47, 2200), (48, 2300))]),
+    "cap":    ("at least $1,000 a month", "at least $1,200 a month", [(week[w], v, "higher", None) for w, v in ((45, 2000), (46, 2100), (47, 2200), (48, 2300))]),
     "rate":   ("at least 0.5", None, [(week[w], v, "higher", None) for w, v in ((45, 0.731), (46, 0.8), (47, 0.9), (48, 0.85))]),
     "exact":  ("at least 0.5", None, [(week[w], v, "higher", None) for w, v in ((45, 0.57), (46, 0.8), (47, 0.9), (48, 0.85))]),
     "later":  ("unmeasured: from December, at least 1 bet a month", None, [(week[48], 3, "higher", 4)]),
@@ -65,8 +65,8 @@ expect "a Target met before its Next check, or below at it, is no candidate" "jq
 expect "a Floor safe 4 weeks running: raise it to the worst of them, the founder's call" \
   "[ \"\$(cand steady floor)\" = '{\"loop\":\"steady\",\"kind\":\"floor\",\"owner\":\"founder\",\"better\":\"higher\",\"current\":28,\"proposed\":38,\"weeks\":[{\"week\":\"2026-W45\",\"value\":38},{\"week\":\"2026-W46\",\"value\":46},{\"week\":\"2026-W47\",\"value\":50},{\"week\":\"2026-W48\",\"value\":48}],\"from\":\"- **Floor:** at least 28 orders a week\",\"to\":\"- **Floor:** at least 38 orders a week\"}' ]"
 expect "the change keeps the file it goes in" "jq -e '[.candidates[] | select(.loop == \"steady\") | .file | sub(\".*/docs/\"; \"docs/\")] == [\"docs/orders/steady.md\", \"docs/steady.md\"]' $D/r.json >/dev/null"
-expect "a Floor raise past the Target says to raise the Target first, commas kept" \
-  "jq -e '[.candidates[] | select(.loop == \"cap\") | [.kind, .proposed, .to, .note]] == [[\"floor\", 2000, \"- **Floor:** at least 2,000\", \"passes the Target at least 1,200: raise the Target first\"]]' $D/r.json >/dev/null"
+expect "a Floor raise past the Target says to raise the Target first, its currency sign and commas kept" \
+  "jq -e '[.candidates[] | select(.loop == \"cap\") | [.kind, .proposed, .to, .note]] == [[\"floor\", 2000, \"- **Floor:** at least \$2,000 a month\", \"passes the Target at least \$1,200 a month: raise the Target first\"]]' $D/r.json >/dev/null"
 expect "a Floor is rounded toward the loose side, and one at two decimals isn't moved" "jq -e '[.candidates[] | select(.loop == \"rate\" or .loop == \"exact\") | [.loop, .proposed]] == [[\"rate\", 0.73], [\"exact\", 0.57]]' $D/r.json >/dev/null"
 expect "fewer weeks, or a week missing, proposes nothing" "jq -e '[.candidates[] | select(.loop == \"short\" or .loop == \"gap\")] == []' $D/r.json >/dev/null"
 expect "a loop below its Floor or Target, or met with no Target, proposes nothing" "jq -e '[.candidates[] | select(.loop == \"lift\" or .loop == \"lower\" or .loop == \"loose\" or .loop == \"hit\")] == []' $D/r.json >/dev/null"
