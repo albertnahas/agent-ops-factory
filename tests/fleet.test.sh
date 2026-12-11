@@ -193,6 +193,8 @@ def() { jq -r --arg l "$1" --arg k "$2" '.rows[] | select(.loop == $l) | .[$k] /
 expect "Checked by, the column's old name, still reads as Read by" "[ \"\$(def ops read_by)\" = you ]"
 expect "a charter is found from the registry's folder"  "[ \"\$(def ops charter)\" = docs/OPS.md ]"
 expect "its Orders are the first orders file it names"  "[ \"\$(def ops orders)\" = docs/orders/ops.md ]"
+printf '# Orders: ads\n' > "$AGENT_OPS_DIR/docs/orders/ads.md"; sed -i.bak 's|^Not \[orders/x.md\] yet|Ads keep [orders/ads.md](./orders/ads.md). Not [orders/x.md] yet|' "$AGENT_OPS_DIR/docs/OPS.md"; python3 fleet/fleet.py >/dev/null
+expect "an Orders file whose title names other loops isn't the citing charter's" "[ \"\$(def ops orders)\" = docs/orders/ops.md ]"
 expect "its report is the newest dated file its report section names" "[ \"\$(def ops report)\" = docs/reports/2026-11-21.md ]"
 expect "Good is the charter's Floor and its Orders' Target" "[ \"\$(def ops floor)\" = 'at least 30 orders a week' ] && [ \"\$(def ops target)\" = 'at least 40 orders a week' ] && [ -z \"\$(def nightly floor)\" ]"
 expect "the Mission is the text inside its charter's mission markers, less its leading Mission heading, none without them" "[ \"\$(def ops mission)\" = \"\$(printf 'More orders.\\n\\n- **Floor:** at least 30 orders a week\\n- **Source:** the orders table')\" ] && [ -z \"\$(def nightly mission)\$(def bare mission)\" ]"

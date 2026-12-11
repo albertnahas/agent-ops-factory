@@ -427,13 +427,15 @@ def job_links(j):
     return {"runner": where(j.get("runner")), "log": tilde(Path(j["log"]).resolve()) if j.get("log") else None}
 
 def goal(reg, roots):
-    """A registry loop's charter and its text, its Orders and lessons (the first `orders/<name>.md` or `lessons/<name>.md` its charter names that is beside it, or one folder up),
+    """A registry loop's charter and its text, its Orders and lessons (the first `orders/<name>.md` or `lessons/<name>.md` its charter names that is beside it, or one folder up, and for Orders whose title names the loop when it names any),
     its Mission (the text inside `mission` markers, less a leading `## Mission` heading, the box's own title), the Floor that Mission keeps and the Target of its Orders, each with its whole line."""
     charter = locate(reg.get("Charter"), reg.get("Project", ""), roots)
     text = read(charter) if charter else ""
     # beside the charter, or one folder up for a charter in docs/loops/, as new-loop writes them
-    beside = lambda d: next((f for n in re.findall(rf"{d}/([\w.-]+\.md)", text) for f in (charter.parent / d / n, charter.parent.parent / d / n) if exists(f)), None)
-    orders = beside("orders")
+    beside = lambda d, ok=lambda f: True: next((f for n in re.findall(rf"{d}/([\w.-]+\.md)", text) for f in (charter.parent / d / n, charter.parent.parent / d / n) if exists(f) and ok(f)), None)
+    # an Orders file whose `# Orders: <loop>, …` title names loops is theirs alone, so a charter that only cites another loop's Orders doesn't take them
+    owners = lambda f: (m := re.match(r"#\s*Orders:\s*(.+)", read(f))) and set(re.split(r"[\s,]+", m.group(1).strip()))
+    orders = beside("orders", lambda f: reg["Loop"] in (owners(f) or {reg["Loop"]}))
     kept = "".join(re.findall(r"<!-- mission -->(.*?)<!-- /mission -->", text, re.S))
     floor = re.search(r"^[-*\s]*\*\*Floor:\*\*\s*(.+?)\s*$", kept, re.M)
     md = read(orders) if orders else ""
