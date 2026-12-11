@@ -133,8 +133,11 @@ R
 printf '# other\n\n<!-- mission -->\n- **Floor:** at least 10\n<!-- /mission -->\n' > "$D/docs/other.md"
 for d in 2026-11-12 2026-11-26 2026-12-02; do printf '{"loop":"posts","date":"%sT09:00:00","check":"pass","value":20,"better":"higher"}\n' $d; done >> "$D/runs.jsonl"
 for d in 2026-11-12 2026-11-19 2026-11-26 2026-12-02; do printf '{"loop":"other","date":"%sT09:00:00","check":"pass","value":30,"better":"higher"}\n' $d; done >> "$D/runs.jsonl"
-expect "a Floor held 4 weeks is its parent's to raise, or say why not; the chief gets one whose Parent is you" \
-  "U $D/rev && [ \"\$(grep 'Floor held' $D/due)\" = \"\$(printf '%s\n' 'posts: Floor held 4 weeks (20, 15, 20, 20): raise it to 15 or say why not (passes the Target at least 12 a day: raise the Target first)' 'other: Floor held 4 weeks (30, 30, 30, 30): raise it to 30 or say why not')\" ]"
-expect "a Floor raise is never a gap in the supervisor's coverage" "S $D/rev; ! grep -q 'Floor held' $D/said && ! grep -q '^other' $D/said"
+mkdir -p "$D/rev2" && { cat "$D/rev/2026-12-02.md"; echo '   - other: kept · read through 2026-12-02 · next check 2026-12-10'; } > "$D/rev2/2026-12-02.md"
+expect "a Floor raise waits for the loop's next check, so moving the check declines it" "U $D/rev2 && ! grep -q 'Floor held' $D/due"
+export FLEET_NOW=2026-12-12T09:00:00
+expect "at its next check a Floor held 4 weeks is its parent's to raise, its worst reading each week; the chief gets one whose Parent is you" \
+  "U $D/rev2 && [ \"\$(grep 'Floor held' $D/due)\" = \"\$(printf '%s\n' 'posts: Floor held 4 weeks (20, 15, 14, 20): raise it to 14 or say why not (passes the Target at least 12 a day: raise the Target first)' 'other: Floor held 4 weeks (30, 30, 30, 30): raise it to 30 or say why not')\" ]"
+expect "a Floor raise is never a gap in the supervisor's coverage" "S $D/rev2; ! grep -q 'Floor held' $D/said && ! grep -q '^other' $D/said"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }

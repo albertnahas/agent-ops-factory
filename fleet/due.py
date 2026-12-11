@@ -9,7 +9,8 @@ due for a review, and why. A loop is due when
   - since its last review, its Good fell below its Floor, its newest report asked for an Orders change (a fired stop rule is
     one), or the improver's newest report sent its supervisor a note about it.
 A Target met at a due Next check says so, for the supervisor to decide its raise there. A Floor raise fleet/ratchet.py proposes
-is listed for the loop's parent to make or say why not, the chief's for a loop with no parent; it is never a review owed.
+is listed for the loop's parent (the chief's for a loop with no parent) when its Next check is due too, so the parent makes it
+or declines it by moving that check; it is never a review owed.
 The newest report is the supervisor's latest dated YYYY-MM-DD.md: give the file, or its folder. It carries one line for every
 loop, `- <loop>: <kept|changed|retired|paused> · read through YYYY-MM-DD`, then optionally `· reviewed YYYY-MM-DD` (the day of
 the review, when an earlier one is carried forward; else the report's date) and `· next check YYYY-MM-DD`.
@@ -75,15 +76,19 @@ def owed(supervisor, path):
         out[loop] = why
     return today, day, said, out
 
-def floors(supervisor):
-    """[(loop, reason)] for each Floor raise fleet/ratchet.py proposes for a loop the supervisor is the parent of."""
-    now, roots, by, up = clock(), memo_checkouts(), checks(), parents()
+def floors(supervisor, path):
+    """[(loop, reason)] for each Floor raise fleet/ratchet.py proposes for a loop the supervisor is the parent of, at its due Next check."""
+    now, roots, by, up, said = clock(), memo_checkouts(), checks(), parents(), lines(newest(path))[1]
+    def due(loop, g):
+        nxt = g["checkpoints"]["next"] if g["orders_file"] else iso(said[loop][-1][2]) if said.get(loop) else None
+        return nxt and nxt <= now.date()
     return [(reg["Loop"], f"Floor held {WEEKS} weeks ({', '.join(str(w['value']) for w in c['weeks'])}): raise it to {c['proposed']} or say why not"
                           + (f" ({c['note']})" if "note" in c else ""))
-            for reg in tables()[0] if up.get(reg["Loop"]) == supervisor and (c := floor(reg, goal(reg, roots), by.get(reg["Loop"], []), now, supervisor))]
+            for reg in tables()[0] if up.get(reg["Loop"]) == supervisor and (g := goal(reg, roots)) and due(reg["Loop"], g)
+            and (c := floor(reg, g, by.get(reg["Loop"], []), now, supervisor))]
 
 if __name__ == "__main__":
     if len(sys.argv) != 3: sys.exit(__doc__)
     today, _, _, out = owed(*sys.argv[1:])
-    due = [(loop, w) for loop, why in out.items() for _, w in why] + floors(sys.argv[1])
+    due = [(loop, w) for loop, why in out.items() for _, w in why] + floors(*sys.argv[1:])
     print("\n".join(f"{loop}: {w}" for loop, w in due) or f"nothing due on {today} for {len(out)} loops")
