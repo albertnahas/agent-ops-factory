@@ -28,14 +28,16 @@ loops = {
     "lower":  ("a median of at most 5 minutes", "at most 3 minutes", [(week[48], 4, "higher", 1)]),
     "hit":    ("at least 10", "at least 12", [(week[48], 15, "higher", None)]),
     "steady": ("at least 28 orders a week", "at least 45 orders a week",
-               [(week[45], 38, "higher", None), (week[46], 46, "higher", None), (week[47], 50, "higher", None),
-                ("2026-11-23", 20, "higher", None), (week[48], 48, "higher", None)]),
+               [(week[45], 40, "higher", None), (week[46], 46, "higher", None), (week[47], 50, "higher", None),
+                ("2026-11-23", 39, "higher", None), (week[48], 48, "higher", None)]),
     "short":  ("at least 28", "at least 45", [(week[47], 50, "higher", None), (week[48], 52, "higher", None)]),
     "gap":    ("at least 28", "at least 45", [(week[45], 50, "higher", None), (week[47], 50, "higher", None), (week[48], 52, "higher", None)]),
     "cap":    ("at least $1,000 a month", "at least $1,200 a month", [(week[w], v, "higher", None) for w, v in ((45, 2000), (46, 2100), (47, 2200), (48, 2300))]),
     "rate":   ("at least 0.5", None, [(week[w], v, "higher", None) for w, v in ((45, 0.731), (46, 0.8), (47, 0.9), (48, 0.85))]),
     "exact":  ("at least 0.5", None, [(week[w], v, "higher", None) for w, v in ((45, 0.57), (46, 0.8), (47, 0.9), (48, 0.85))]),
     "later":  ("unmeasured: from December, at least 1 bet a month", None, [(week[48], 3, "higher", 4)]),
+    "fast":   ("at most 10 minutes", None, [(week[45], 5, "lower", None), (week[46], 6, "lower", None), (week[47], 4, "lower", None),
+               ("2026-11-23", 7, "lower", None), (week[48], 3, "lower", None)]),
     "share":  ("at least 40% of visits", None, [(week[w], v, "higher", None) for w, v in ((45, 50), (46, 55), (47, 60), (48, 52))]),
     "pct":    ("at least 40% of visits", None, [(week[w], v, "higher", None) for w, v in ((45, 50), (46, 55), (47, 60), (48, 52))]),
 }
@@ -68,24 +70,25 @@ cand() { jq -c --arg l "$1" --arg k "$2" '.candidates[] | select(.loop == $l and
 expect "a Target met at its Next check: named for its supervisor, with no number proposed" \
   "[ \"\$(cand steady target)\" = '{\"loop\":\"steady\",\"kind\":\"target\",\"owner\":\"supervisor\",\"better\":\"higher\",\"current\":45,\"value\":48,\"as_of\":\"2026-11-25\",\"checkpoint\":\"2026-11-26\",\"from\":\"- **Target:** at least 45 orders a week\"}' ]"
 expect "a Target met before its Next check, or below at it, is no candidate" "jq -e '[.candidates[] | select(.kind == \"target\") | .loop] == [\"steady\"]' $D/r.json >/dev/null"
-expect "a Floor safe 4 weeks running: raise it to the worst of them, its parent's call" \
-  "[ \"\$(cand steady floor)\" = '{\"loop\":\"steady\",\"kind\":\"floor\",\"owner\":\"parent\",\"parent\":\"boss\",\"better\":\"higher\",\"current\":28,\"proposed\":38,\"weeks\":[{\"week\":\"2026-W45\",\"value\":38},{\"week\":\"2026-W46\",\"value\":46},{\"week\":\"2026-W47\",\"value\":50},{\"week\":\"2026-W48\",\"value\":48}],\"from\":\"- **Floor:** at least 28 orders a week\",\"to\":\"- **Floor:** at least 38 orders a week\"}' ]"
+expect "a Floor safe 4 weeks running: raise it to the worst reading of them, its parent's call" \
+  "[ \"\$(cand steady floor)\" = '{\"loop\":\"steady\",\"kind\":\"floor\",\"owner\":\"parent\",\"parent\":\"boss\",\"better\":\"higher\",\"current\":28,\"proposed\":39,\"weeks\":[{\"week\":\"2026-W45\",\"value\":40},{\"week\":\"2026-W46\",\"value\":46},{\"week\":\"2026-W47\",\"value\":50},{\"week\":\"2026-W48\",\"value\":39}],\"from\":\"- **Floor:** at least 28 orders a week\",\"to\":\"- **Floor:** at least 39 orders a week\"}' ]"
 expect "the change keeps the file it goes in" "jq -e '[.candidates[] | select(.loop == \"steady\") | .file | sub(\".*/docs/\"; \"docs/\")] == [\"docs/orders/steady.md\", \"docs/steady.md\"]' $D/r.json >/dev/null"
 expect "a Floor raise past the Target says to raise the Target first, its currency sign and commas kept" \
   "jq -e '[.candidates[] | select(.loop == \"cap\") | [.kind, .proposed, .to, .note]] == [[\"floor\", 2000, \"- **Floor:** at least \$2,000 a month\", \"passes the Target at least \$1,200 a month: raise the Target first\"]]' $D/r.json >/dev/null"
 expect "a Floor is rounded toward the loose side, and one at two decimals isn't moved" "jq -e '[.candidates[] | select(.loop == \"rate\" or .loop == \"exact\") | [.loop, .proposed]] == [[\"rate\", 0.73], [\"exact\", 0.57]]' $D/r.json >/dev/null"
+expect "an at most Floor takes each week's highest reading, and proposes the highest of those" "jq -e '[.candidates[] | select(.loop == \"fast\") | [.proposed, [.weeks[].value]]] == [[7, [5, 6, 4, 7]]]' $D/r.json >/dev/null"
 expect "a loop with Parent you goes to the chief, and so does the chief's own" "jq -e '[.candidates[] | select(.kind == \"floor\" and (.loop == \"cap\" or .loop == \"rate\")) | .parent] == [\"rate\", \"rate\"]' $D/r.json >/dev/null"
 expect "a share Floor needs a share Good: % on the Good's rows proposes, none doesn't" "jq -e '[.candidates[] | select(.loop == \"share\" or .loop == \"pct\") | [.loop, .proposed, .to]] == [[\"pct\", 50, \"- **Floor:** at least 50% of visits\"]]' $D/r.json >/dev/null"
 expect "fewer weeks, or a week missing, proposes nothing" "jq -e '[.candidates[] | select(.loop == \"short\" or .loop == \"gap\")] == []' $D/r.json >/dev/null"
 expect "a loop below its Floor or Target, or met with no Target, proposes nothing" "jq -e '[.candidates[] | select(.loop == \"lift\" or .loop == \"lower\" or .loop == \"loose\" or .loop == \"hit\")] == []' $D/r.json >/dev/null"
 expect "with no value this week yet, the weeks end last week" "FLEET_NOW=2026-11-30T10:00:00 python3 fleet/ratchet.py --json | jq -e '[.candidates[] | select(.loop == \"steady\" and .kind == \"floor\")] | length == 1' >/dev/null"
-expect "the plain output prints one line a candidate" "python3 fleet/ratchet.py | grep -qF 'Floor raise steady (parent boss): 28 -> 38 from weeks 38, 46, 50, 48 in '"
+expect "the plain output prints one line a candidate" "python3 fleet/ratchet.py | grep -qF 'Floor raise steady (parent boss): 28 -> 39 from weeks 40, 46, 50, 39 in '"
 
 python3 fleet/ratchet.py --json --record > "$D/r.json"
 expect "--record adds each met Target to the ledger, never a Floor" "jq -e '[.recorded[] | [.loop, .target, .value, .checkpoint]] == [[\"steady\", \"at least 45 orders a week\", 48, \"2026-11-26\"]]' $D/r.json >/dev/null && [ \$(wc -l < $D/achievements.jsonl) -eq 1 ]"
 expect "a second run records nothing new" "python3 fleet/ratchet.py --json --record | jq -e '.recorded == []' >/dev/null && [ \$(wc -l < $D/achievements.jsonl) -eq 1 ]"
 expect "the first --record notes each Floor and Target with no subject, so nothing is announced" \
-  "jq -e '.changed == []' $D/r.json >/dev/null && jq -se 'length == 20 and all(has(\"subject\") | not) and any(. == {date: \"2026-11-26\", loop: \"steady\", kind: \"target\", new: \"at least 45 orders a week\"})' $D/levels.jsonl >/dev/null"
+  "jq -e '.changed == []' $D/r.json >/dev/null && jq -se 'length == 21 and all(has(\"subject\") | not) and any(. == {date: \"2026-11-26\", loop: \"steady\", kind: \"target\", new: \"at least 45 orders a week\"})' $D/levels.jsonl >/dev/null"
 # the charters on a GitHub repo's default branch, so a change links its commit
 git -C "$D" init -q && git -C "$D" add -A && git -C "$D" -c user.name=t -c user.email=t@t commit -qm seed
 git -C "$D" remote add origin https://github.com/demo/shop.git && git -C "$D" update-ref refs/remotes/origin/main HEAD && git -C "$D" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main

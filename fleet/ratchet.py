@@ -3,7 +3,7 @@
 Goods the dashboard reads (fleet/README.md, "Raising the bar").
   Target met: its Orders' Next check is today or past and its latest Good meets the Target. The supervisor decides the raise
   there, so no number is proposed.
-  Floor raise: on the safe side of its Floor in each of the last 4 weeks, one value a week: the latest valued reading of that
+  Floor raise: on the safe side of its Floor in each of the last 4 weeks, one value a week: the worst valued reading of that
   ISO week (a running total's value is already its 7-day gain). Proposed: the worst of those 4, never looser. The weeks end
   with this week, or last week while this one has no value yet; a week with no value means no candidate, and neither does a
   Floor that is a share (`%` right after its number) over a Good that isn't, or the other way round. The loop's parent
@@ -20,11 +20,11 @@ from fleet import C, LEVEL, ahead, checks, clock, git, goal, level, lines, links
 
 WEEKS = 4  # the Floor's, the founder's number
 
-def weekly(rs, now, n):
-    """[(ISO week, value)] for the n weeks ending with this week (last week while this one has no value), or None."""
-    latest = {}
-    for r in rs:  # oldest first, so each week keeps its latest value
-        if num(r.get("value")): latest[tuple(r["at"].isocalendar())[:2]] = r["value"]
+def weekly(rs, now, n, better):
+    """[(ISO week, its worst value)] for the n weeks ending with this week (last week while this one has no value), or None."""
+    latest, worst = {}, min if better == "higher" else max
+    for r in rs:
+        if num(r.get("value")): w = tuple(r["at"].isocalendar())[:2]; latest[w] = worst(latest.get(w, r["value"]), r["value"])
     end = now if tuple(now.isocalendar())[:2] in latest else now - dt.timedelta(weeks=1)
     weeks = [tuple((end - dt.timedelta(weeks=i)).isocalendar())[:2] for i in reversed(range(n))]
     return [("%d-W%02d" % w, latest[w]) for w in weeks] if all(w in latest for w in weeks) else None
@@ -67,7 +67,7 @@ def share(text):
 def floor(reg, g, rs, now, parent):
     lv, line = level(g["floor"]), g["floor_line"]
     valued = [r for r in rs if num(r.get("value"))]
-    weeks = lv and valued and share(g["floor"]) == (valued[-1].get("unit") == "%") and weekly(rs, now, WEEKS)
+    weeks = lv and valued and share(g["floor"]) == (valued[-1].get("unit") == "%") and weekly(rs, now, WEEKS, lv[1])
     if not weeks or any(ahead(lv[0], v, lv[1]) for _, v in weeks): return None
     values = [v for _, v in weeks]
     proposed = nice(min(values) if lv[1] == "higher" else max(values), lv[1])
