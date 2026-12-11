@@ -27,7 +27,7 @@ def load_config():
             "improvements": path("improvements", "improvements.jsonl"), "kpi": path("kpi", "kpi.jsonl"), "goods": path("goods", "goods.jsonl"),
             "quality": path("quality", "quality.jsonl"),
             "reruns": path("reruns", "reruns.json"),
-            "achievements": path("achievements", "achievements.jsonl"),
+            "achievements": path("achievements", "achievements.jsonl"), "levels": path("levels", "levels.jsonl"),
             "signal": path("signal", "signal.jsonl"), "reverts": path("reverts", "reverts.jsonl"), "code": path("code", "code.jsonl"),
             "eval": path("eval", "eval/result.json"),
             "refresh": cfg.get("refresh", "Rebuilt by fleet.py"), "waiting": cfg.get("waiting", {}), "talk": cfg.get("talk", {})}
@@ -671,17 +671,17 @@ def qualities():
     for rs in by.values(): rs.sort(key=lambda r: r["at"])
     return by
 
-GOOD = re.compile(r"good: (-?[0-9]+(?:\.[0-9]+)?) (higher|lower|total)(?: (-?[0-9]+(?:\.[0-9]+)?))?")
+GOOD = re.compile(r"good: (-?[0-9]+(?:\.[0-9]+)?)(%?) (higher|lower|total)(?: (-?[0-9]+(?:\.[0-9]+)?))?")
 def good(loop, ok, out, now):
-    """A check the builder runs counts its Good as ops-check does: the last `good: <value> <higher|lower|total> [<bar>]`
-    line of its output, a total turned into its gain since the latest total from 7 days or more before. One line a loop a day
+    """A check the builder runs counts its Good as ops-check does: the last `good: <value>[%] <higher|lower|total> [<bar>]`
+    line of its output (`%` marks a share, `unit` on its line), a total turned into its gain since the latest total from 7 days or more before. One line a loop a day
     goes to the goods file, as the build runs more often than the loop."""
     found = [m for m in (GOOD.fullmatch(l.rstrip()) for l in out.replace("\r", "").split("\n")) if m]
     rs = checks().get(loop, [])
     if not found or any(r["at"].date() == now.date() for r in rs): return
-    value, better, bar = found[-1].group(1, 2, 3)
+    value, unit, better, bar = found[-1].group(1, 2, 3, 4)
     value, bar = (x and (float(x) if "." in x else int(x)) for x in (value, bar))
-    line = {"loop": loop, "date": now.isoformat(), "check": "pass" if ok else "fail"}
+    line = {"loop": loop, "date": now.isoformat(), "check": "pass" if ok else "fail", **({"unit": unit} if unit else {})}
     if better == "total":
         before = [r["total"] for r in rs if num(r.get("total")) and r["at"].date() <= (now - dt.timedelta(days=7)).date()]
         line["total"], better, value = value, "higher", value - before[-1] if before else None
@@ -1299,7 +1299,7 @@ def talk(rows, now):
                 sender, about = alias.get(sender, sender), name(m.get("about"))
                 add(kind="note" if about else log.get("kind", "message"), at=t.isoformat(timespec="minutes"), to=name(m.get("to")) or log.get("to"),
                     loop=next((x for x in (about, sender) if x in loops), None), text=plain(str(m["subject"])), src=str(m["subject"]),
-                    detail="\n\n".join(filter(None, (full(str(m["subject"]), plain(str(m["subject"]))), str(m.get("body") or "").strip())))[:DETAIL] or None, link=log.get("link"), **{"from": sender})
+                    detail="\n\n".join(filter(None, (full(str(m["subject"]), plain(str(m["subject"]))), str(m.get("body") or "").strip())))[:DETAIL] or None, link=name(m.get("link")) or log.get("link"), **{"from": sender})
     for h in cfg.get("history", []):
         f = Path(h["path"]).expanduser()
         if not f.is_file(): continue
