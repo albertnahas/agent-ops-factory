@@ -21,7 +21,7 @@ Two loops can change a loop without the founder. Its Parent sets strategy throug
 | charter | The one file that is a loop's instruction set | [kit AGENT_LOOP.md](https://github.com/albertnahas/agent-ops-kit/blob/main/docs/AGENT_LOOP.md) |
 | mission block | Charter text between `mission` markers: mission, kill switch, hard limits, merge policy, the PR sweep step. Founder only; the mission guard flags any change | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#supervisors-and-orders) |
 | charter body | The charter outside its mission blocks. Edited through graded PRs by the Parent and the improver | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#supervisors-and-orders) |
-| Floor | The danger line a loop's Good must never fall below. In the charter's Mission, so the founder's | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#supervisors-and-orders), [fleet README](../fleet/README.md) |
+| Floor | The danger line a loop's Good must never fall below. In the charter's Mission: its parent raises it, only the founder lowers or restates it | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#supervisors-and-orders), [fleet README](../fleet/README.md) |
 | Target | The next goal, a `Target:` line in the loop's Orders. The Parent's | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#supervisors-and-orders) |
 | the loop's North Star (its Good) | The outcome the loop exists to move, printed by its check as the `good:` line from a source the loop can't write. A report that landed is health, not Good | [kit README](https://github.com/albertnahas/agent-ops-kit#readme) (`bin/ops-check`) |
 | the product's North Star | The metric in a product's brief, by the name its metrics code gives it. Loops serve it through the registry's Moves cell | [FACTORY_PLAYBOOK](FACTORY_PLAYBOOK.md#one-brief-per-product) |
