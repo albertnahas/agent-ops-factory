@@ -45,6 +45,7 @@ def check(path, base, report):
     if not old: return [f"{tilde(path)} isn't in git at {base}, so there is nothing to judge the fold against"], ""
     bad = [] if path.name in text else [f"no report at {tilde(report)} naming {path.name}"]
     if new == old:
+        bad += [] if (archive.read_text() if archive.exists() else "") == at_base(archive) else [f"the file is unchanged but {archive.name} changed"]
         return bad + ([] if "Nothing folded:" in text else ["the file is unchanged and the report doesn't say `Nothing folded:` with why"]), \
                f"nothing folded in {path.name}, {len(old.encode()) / 1024:.1f} KB"
     with tempfile.TemporaryDirectory() as t:

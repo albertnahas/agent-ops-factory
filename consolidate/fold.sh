@@ -15,24 +15,24 @@ pick=$(python3 "$F/fold.py" --json) || exit 1
 due=$(jq -c '.due // empty' <<<"$pick"); reports=$(jq -r .reports <<<"$pick"); mkdir -p "$reports"
 [ -n "$due" ] || exec "$OPS/bin/ops-check" -l "$LOOP" -- echo "fold: nothing grew since its last fold"
 file=$(jq -r .file <<<"$due"); merge=$(jq -r .merge <<<"$due"); report="$reports/$day.md"
-top=$(git -C "$(dirname "$file")" rev-parse --show-toplevel) || exit 1; rel=${file#"$top"/}
+real="$(cd "$(dirname "$file")" && pwd -P)/$(basename "$file")"  # git gives the toplevel with symlinks resolved
+top=$(git -C "$(dirname "$real")" rev-parse --show-toplevel) || exit 1; rel=${real#"$top"/}
 git -C "$top" fetch -q origin || exit 1
 main=$(git -C "$top" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main); base=$(git -C "$top" rev-parse "$main")
-T=$(mktemp -d); wt="$T/wt"; branch="fold/$day-$(basename "$rel" .md | tr 'A-Z_' 'a-z-')"
-trap 'git -C "$top" worktree remove --force "$wt" 2>/dev/null; git -C "$top" branch -D "$branch" 2>/dev/null; rm -rf "$T"' EXIT
+T=$(mktemp -d); wt="$T/wt"; branch="fold/$day-$(tr '/A-Z_' '-a-z-' <<<"${rel%.md}")"; trap 'rm -rf "$T"' EXIT
 git -C "$top" worktree add -q -b "$branch" "$wt" "$base" || exit 1
-work="$wt/$rel"; cp "$work" "$T/before.md"
+trap 'git -C "$top" worktree remove --force "$wt"; git -C "$top" branch -D "$branch"; rm -rf "$T"' EXIT  # only once it made them
+work="$wt/$rel"; cp "$work" "$T/before.md"; rm -f "$report"  # a stale report must not pass for this run's
 (cd "$wt" && "$OPS/bin/claude-run" -p "Run the fold pass in $F/CONSOLIDATE.md (section \"Fold pass\") on $work. Its archive is $(basename "$rel" .md).archive.md beside it. The file as it was is $T/before.md. Write the run's report to $report. Today is $day." \
   --max-turns 80 --max-budget-usd "${FOLD_BUDGET:-5}" --permission-mode dontAsk --add-dir "$reports" --add-dir "$F" \
   --tools Read Write Edit Glob Grep Task --allowedTools Read Write Edit Glob Grep Task)
 "$OPS/bin/ops-check" -l "$LOOP" -- python3 "$CHECK" "$work" "$base" "$report" || exit 1
-python3 "$F/fold.py" --record "$file" "$(wc -c <"$work" | tr -d ' ')"
-save "fold $day $(basename "$rel")" "$report" "$(jq -r .state <<<"$pick")"
-git -C "$wt" diff --quiet && exit 0  # nothing folded: the report says why
+done_() { python3 "$F/fold.py" --record "$file" "$(wc -c <"$work" | tr -d ' ')" && save "fold $day $(basename "$rel")" "$report" "$(jq -r .state <<<"$pick")"; }
+[ -z "$(git -C "$wt" status --porcelain)" ] && { done_; exit; }  # nothing folded: the report says why
 archive="$(dirname "$rel")/$(basename "$rel" .md).archive.md"; archive=${archive#./}
 git -C "$wt" add -- "$rel" "$archive" && git -C "$wt" commit -qm "Fold $(basename "$rel"): patches into principles ($day)" && git -C "$wt" push -q -u origin "$branch" || exit 1
 url=$(cd "$wt" && gh pr create --head "$branch" --title "Fold $(basename "$rel") ($day)" --body-file "$report") || exit 1
-echo "$url"
+echo "$url"; done_  # recorded only once the PR exists, so a failed push or PR is picked again next run
 [ "$merge" = true ] && grade=$(grep -m1 -E '^\W*Reviewer: A\b' "$report") || exit 0
 gh pr comment "$url" --body "**Grade: A** from the fold run's fresh-context reviewer: ${grade#*Reviewer: }" && gh pr merge "$url" --squash
 exit 0; }

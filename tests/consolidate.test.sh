@@ -86,4 +86,21 @@ git -C "$R" checkout -q -- RULES.md; rm "$R/RULES.archive.md"; printf 'RULES.md\
 expect "fold: an unchanged file passes only with Nothing folded: and why" "fold check $R/RULES.md $BASE $REP && printf 'RULES.md\n' > $REP && ! fold check $R/RULES.md $BASE $REP"
 printf '\n- one more rule\n' >> "$R/RULES.md"; printf 'RULES.md\nReviewer: ok\n' > "$REP"
 expect "fold: a file that grew fails" "{ fold check $R/RULES.md $BASE $REP || true; } | grep -q 'grew'"
+git -C "$R" checkout -q -- RULES.md; printf 'old\n' > "$R/RULES.archive.md"; git -C "$R" add RULES.archive.md; git -C "$R" commit -qm arch; BASE2=$(git -C "$R" rev-parse HEAD)
+printf 'new\n' > "$R/RULES.archive.md"; printf 'RULES.md\nNothing folded: none.\n' > "$REP"
+expect "fold: an unchanged file with a changed archive fails" "{ fold check $R/RULES.md $BASE2 $REP || true; } | grep -q 'archive.md changed'"
+git -C "$R" checkout -q -- RULES.archive.md
+
+# The runner, with claude-run, ops-check and gh stubbed: a symlinked path and a subfolder file, an existing branch left alone
+B="$T/origin.git"; git init -q --bare "$B"; W="$T/real/work"; mkdir -p "$W/docs" "$T/real"; git -C "$W" init -q -b main; git -C "$W" config user.email t@t; git -C "$W" config user.name t
+printf -- '- a rule\n' > "$W/docs/LOOP.md"; git -C "$W" add -A; git -C "$W" commit -qm base; git -C "$W" remote add origin "$B"; git -C "$W" push -q origin main; git -C "$W" remote set-head origin main
+ln -s "$T/real" "$T/link"; mkdir -p "$T/ops/bin"
+printf '#!/bin/bash\nr=$(sed -E "s/.*report to ([^ ]+)\\. .*/\\1/" <<<"$2"); printf "LOOP.md\\nNothing folded: one rule.\\n" > "$r"\n' > "$T/ops/bin/claude-run"
+printf '#!/bin/bash\n[ "$1" = -l ] && shift 2; shift; "$@"\n' > "$T/ops/bin/ops-check"; chmod +x "$T/ops/bin/"*
+echo "{\"home\": \"$T/ops\", \"fold\": {\"files\": [\"$T/link/work/docs/LOOP.md\"]}}" > "$O/fleet.json"
+printf 'import os, sys\nos.execvp(sys.executable, [sys.executable, "%s/consolidate/fold.py", "check", *sys.argv[1:]])\n' "$PWD" > "$T/ops/check.py"
+run() { AGENT_OPS_DIR="$T/ops" FLEET_CONFIG="$O/fleet.json" FOLD_CHECK="$T/ops/check.py" FOLD_SAVE=true bash consolidate/fold.sh >/dev/null 2>&1; }
+expect "fold.sh: a symlinked subfolder file with nothing to fold passes and is recorded" "run && jq -e 'keys[0] | endswith(\"/link/work/docs/LOOP.md\")' $T/ops/fold.json"
+git -C "$W" branch -q "fold/$D-docs-loop"; rm "$T/ops/fold.json"
+expect "fold.sh: an existing branch fails the run and is left alone" "! run && git -C $W rev-parse -q --verify fold/$D-docs-loop"
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
