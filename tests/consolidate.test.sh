@@ -57,4 +57,33 @@ printf '# Done\ndate | kind | item | outcome\n2026-12-01 | meaning | ~/.meaning-
 echo "{\"home\": \"$O\", \"memory\": [\"$H/MEMORY.md\"], \"waiting\": {\"queue\": {\"path\": \"$O/QUEUE.md\"}}, \"meaning\": {\"min\": 3}}" > "$O/fleet.json"
 meaning 2026-12-02T10:00
 expect "meaning: a folder under home is shown with ~ and matched from a ~ done line" "jq -e '.folders[0].path == \"~/.meaning-test.$$\" and .folders[0].reviewed == \"2026-12-01\"' $O/said"
+
+# Fold pass: the file grown most since its last fold is due; its check judges the fold against git, not the run's copy
+R="$T/repo"; mkdir -p "$R"; git -C "$R" init -q; git -C "$R" config user.email t@t; git -C "$R" config user.name t
+printf '# Rules\n\n<!-- mission -->\nKeep it up.\n<!-- /mission -->\n\n| Loop | Job |\n|---|---|\n| a | b |\n\n- After the 1 Dec outage, retry the deploy once.\n- After the 3 Dec outage, retry the build once.\n- After the 5 Dec outage, retry the upload once.\n' > "$R/RULES.md"
+printf 'x\n' > "$R/OTHER.md"; git -C "$R" add -A; git -C "$R" commit -qm base; BASE=$(git -C "$R" rev-parse HEAD)
+echo "{\"home\": \"$O\", \"fold\": {\"files\": [\"$R/RULES.md\", \"$R/OTHER.md\", \"$R/GONE.md\"]}}" > "$O/fleet.json"
+fold() { FLEET_NOW="${NOW:-2026-12-13T10:00}" FLEET_CONFIG="$O/fleet.json" python3 consolidate/fold.py "$@"; }
+fold --json > "$O/said"
+expect "fold: the file grown most is due, a missing file never" "jq -e '.due.path | endswith(\"/RULES.md\")' $O/said"
+fold --record "$R/RULES.md" "$(wc -c < "$R/RULES.md")"; fold --json > "$O/said"
+expect "fold: a file folded within 7 days rests, so the next one grown is due" "jq -e '.due.path | endswith(\"/OTHER.md\")' $O/said"
+fold --record "$R/OTHER.md" 2; NOW=2026-12-25T10:00 fold --json > "$O/said"
+expect "fold: a file that hasn't grown since its fold isn't due" "jq -e '.due == null' $O/said"
+D=$(date +%F); REP="$O/report.md"; NOW=${D}T10:00
+printf -- "- Retry a failed deploy, build or upload step once before reporting it (folded $D).\n" > "$O/principle"
+printf '# Rules\n\n<!-- mission -->\nKeep it up.\n<!-- /mission -->\n\n| Loop | Job |\n|---|---|\n| a | b |\n\n' > "$R/RULES.md"; cat "$O/principle" >> "$R/RULES.md"
+printf 'Folded patches: [RULES.archive.md](RULES.archive.md)\n' >> "$R/RULES.md"
+printf "# Archive\n\n## Folded $D into \"retry once\"\n\nThree incident patches of one rule.\n\n- After the 1 Dec outage, retry the deploy once.\n- After the 3 Dec outage, retry the build once.\n- After the 5 Dec outage, retry the upload once.\n" > "$R/RULES.archive.md"
+printf 'RULES.md: 3 patches into one principle.\nReviewer: no behaviour lost.\n' > "$REP"
+expect "fold: patches moved to the archive under one principle, smaller file, reviewer line, passes" "fold check $R/RULES.md $BASE $REP | grep -q '^good: '"
+grep -v Reviewer "$REP" > "$O/r2"; expect "fold: no reviewer line fails" "! fold check $R/RULES.md $BASE $O/r2"
+cp "$R/RULES.md" "$O/keep"; sed -i.bak 's/| a | b |/| a | c |/' "$R/RULES.md"
+expect "fold: a changed table line fails" "{ fold check $R/RULES.md $BASE $REP || true; } | grep -q 'table lines changed'"; cp "$O/keep" "$R/RULES.md"
+sed -i.bak '/retry the upload/d' "$R/RULES.archive.md"
+expect "fold: a patch dropped instead of moved fails" "! fold check $R/RULES.md $BASE $REP"
+git -C "$R" checkout -q -- RULES.md; rm "$R/RULES.archive.md"; printf 'RULES.md\nNothing folded: each rule stands alone.\n' > "$REP"
+expect "fold: an unchanged file passes only with Nothing folded: and why" "fold check $R/RULES.md $BASE $REP && printf 'RULES.md\n' > $REP && ! fold check $R/RULES.md $BASE $REP"
+printf '\n- one more rule\n' >> "$R/RULES.md"; printf 'RULES.md\nReviewer: ok\n' > "$REP"
+expect "fold: a file that grew fails" "{ fold check $R/RULES.md $BASE $REP || true; } | grep -q 'grew'"
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
