@@ -78,6 +78,8 @@ printf "# Archive\n\n## Folded $D into \"retry once\"\n\nThree incident patches 
 printf 'RULES.md: 3 patches into one principle.\nReviewer: no behaviour lost.\n' > "$REP"
 expect "fold: patches moved to the archive under one principle, smaller file, reviewer line, passes" "fold check $R/RULES.md $BASE $REP | grep -q '^good: '"
 grep -v Reviewer "$REP" > "$O/r2"; expect "fold: no reviewer line fails" "! fold check $R/RULES.md $BASE $O/r2"
+sed -i.bak "s/^## Folded $D/## Moved $D/" "$R/RULES.archive.md"; expect "fold: no Folded heading for today fails" "{ fold check $R/RULES.md $BASE $REP || true; } | grep -q 'no .## Folded'"
+sed -i.bak "s/^## Moved $D/## Folded $D/" "$R/RULES.archive.md"
 cp "$R/RULES.md" "$O/keep"; sed -i.bak 's/| a | b |/| a | c |/' "$R/RULES.md"
 expect "fold: a changed table line fails" "{ fold check $R/RULES.md $BASE $REP || true; } | grep -q 'table lines changed'"; cp "$O/keep" "$R/RULES.md"
 sed -i.bak '/retry the upload/d' "$R/RULES.archive.md"
