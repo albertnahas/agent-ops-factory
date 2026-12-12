@@ -169,7 +169,8 @@ cp "$D/reg" "$D/REGISTRY.md"
 mkdir -p "$D/checks"
 printf 'print("posted")\nprint("good: 07 higher 5\\r  ")\n' > "$D/checks/probe.py"
 printf 'import sys\nprint("good: " + open(__file__[:-3] + ".total").read().strip() + " total 50")\nsys.exit(1)\n' > "$D/checks/counted.py"
-printf '| probe | Shop | cloud | routine:probe | daily | | | you | |\n| counted | Shop | cloud | routine:counted | daily | | | you | |\n' >> "$D/REGISTRY.md"
+printf 'print("good: 42.5%% higher 40")\n' > "$D/checks/share.py"
+printf '| probe | Shop | cloud | routine:probe | daily | | | you | |\n| share | Shop | cloud | routine:share | daily | | | you | |\n| counted | Shop | cloud | routine:counted | daily | | | you | |\n' >> "$D/REGISTRY.md"
 b() { echo "$2" > "$D/checks/counted.total"; FLEET_NOW=$1 python3 fleet/fleet.py >/dev/null; }
 row() { jq -c --arg l "$1" '.rows[] | select(.loop == $l) | [.kpi, .kpi_value, .kpi_bar, .kpi_attempts, .kpi_since]' "$D/fleet/loops.json"; }
 G() { jq -c --arg l "$1" 'select(.loop == $l) | [.date, .check, .total, .value]' "$D/goods.jsonl"; }
@@ -177,6 +178,7 @@ cp "$D/imp.before" "$D/improvements.jsonl" && b 2026-11-22T10:00:00 0
 expect "Improver off: a Good with a bar is met or below, with no attempts" "[ \"\$(row off)\" = '[\"below\",1,2,null,\"2026-11-01\"]' ]"
 expect "Improver on: below counts the improver's attempts, as kpi.jsonl does" "[ \"\$(row down)\" = '[\"below\",50,62,2,\"2026-11-15\"]' ] && [ \"\$(row up)\" = '[\"met\",0.9,0.8,null,null]' ]"
 expect "a check the builder runs counts its good: line, as ops-check reads it" "[ \"\$(row probe)\" = '[\"met\",7,5,null,null]' ]"
+expect "a share's good: line, % after its value, logs unit %, and a plain one none" "[ \"\$(jq -c 'select(.loop == \"share\" or .loop == \"probe\") | [.loop, .value, .unit]' $D/goods.jsonl | tr -d '\n')\" = '[\"probe\",7,null][\"share\",42.5,\"%\"]' ]"
 rm "$D/goods.jsonl"
 b 2026-11-10T08:00:00 100; b 2026-11-10T20:00:00 130
 expect "the builder logs one Good a loop a day, however often it builds" "[ \"\$(G counted)\" = '[\"2026-11-10T08:00:00\",\"fail\",100,null]' ] && [ \"\$(row counted)\" = '[\"no KPI\",null,null,null,null]' ]"
