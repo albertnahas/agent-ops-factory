@@ -2,7 +2,7 @@
 
 Loops write every day, and some of what they write is read again on every run: a loop's charter, an agent's memory index. Left alone those only grow. Runs get slower and dearer, and a memory index past the length its tool loads is cut off without a word. Consolidation moves what is past its daily use into an archive file the original links to. It never deletes. A decision or an event that mattered is either still where the run reads it, or one link away.
 
-It isn't a loop of its own. `fleet/fleet.py` measures each file against its budget, with no model, and writes `<out>/weight.json`. Whatever loop does your spare work (a chief of staff or queue loop) gets the files that are over, and follows this page for each one, one PR or one folder at a time. Or run it by hand.
+Size and meaning aren't loops of their own; the [fold pass](#fold-pass) is. `fleet/fleet.py` measures each file against its budget, with no model, and writes `<out>/weight.json`. Whatever loop does your spare work (a chief of staff or queue loop) gets the files that are over, and follows this page for each one, one PR or one folder at a time. Or run it by hand.
 
 ## Budgets
 
@@ -55,6 +55,7 @@ The pass, for that one folder:
    - **duplicated**: two memories that say the same, or one that an instruction file loaded every session (`~/.claude/CLAUDE.md` and what it includes) already says. A memory that adds anything the other lacks, even one how-to line, isn't a duplicate: its index line stays.
    - **easy to re-derive**: what the repo, its docs or `git log` already hold, with nothing a person said or decided on top.
    - **too broad**: one memory covering several unrelated rules, so its index line can't say when to read it.
+   - **a pile of patches**: several memories that each record one incident's fix for the same root cause. Merge them into one memory that states the principle, as for duplicates.
    Durable rules and the reasons for them stay. If you can't tell whether a memory is still in use, it stays.
 3. Act, moving and never deleting. When `archive.md` is new, the index's last line links it: `- [Archive](archive.md): older memories, out of the index; read it when a past decision or event matters`.
    - a duplicate or a re-derivable memory: its index line moves word for word to `archive.md`, under `## Moved YYYY-MM-DD, meaning pass` and a line saying why. Merging two: write what one lacks into the other first. Both files stay.
@@ -63,6 +64,22 @@ The pass, for that one folder:
 4. Prove it: `check.py` on the index and on every memory a line moved out of, each against its copy in `.before/` with `archive.md` as the archive (each of them links it), and on `archive.md` against its old copy when it existed. A memory that only gained text, such as the one a duplicate merged into, loses nothing and needs no check; the reviewer reads what it gained.
 5. Have a subagent with fresh context grade it. Give it only this section, the `.before/` path and the folder, nothing of your reasons; it reads every moved or changed line, checks each claim against its source, names any memory that should have changed and didn't, and returns a verdict and findings. An agent can't judge its own memory alone. Fix or answer each finding, then run step 4 again.
 6. Close the queue line with one done-log line: `YYYY-MM-DD | meaning | <folder> | done: <before-copy path>; <each check.py line>; reviewer <verdict>, <findings and what each became>`. With no diff to review, that line is what gets read. A folder whose project is gone gets no moves: its line says `done: orphan, nothing moved`, with why, and asks for the folder in `meaning.skip`.
+
+## Fold pass
+
+Moving keeps a file small only while it holds history. Once every line is a live rule, nothing is left to move, yet the file keeps growing, because each surprise leaves a patch: "after the 3 Dec outage, retry the build once", then the deploy, then the upload. A pile of patches misses the root cause, and nobody can test those constraints together. The fold pass replaces several patches with the one principle they were patching. It prefers one principle over trimmed words.
+
+It is a weekly loop of its own (`consolidate/fold.sh`, scheduled like any loop, its check running `fold.py check`), because it rewrites live rules, which the size and meaning steps never do. `fold.py` picks one file a run from `fold.files` in `fleet.json`: the one grown most since its last fold. The runner gives you a worktree of its repo on a fresh branch, the file as it was, and the path for the run's report.
+
+The pass, for that one file:
+1. Read the whole file. Find the groups: rules that say the same thing (duplicates), rules a later rule replaced, rules that no longer match the code or the files they name (check them), and patches written after one incident that are a case of a more general rule.
+2. For each group, write the one principle in the file, where the rules it replaces stood: general enough that each old patch follows from it, and dated `(folded YYYY-MM-DD)`. A patch that adds something the principle can't give stays.
+3. Move every replaced line, word for word, to `<NAME>.archive.md` beside the file, newest on top, under `## Folded YYYY-MM-DD into "<principle, short>"` and one line saying why. The file links its archive once. Nothing is deleted, so `check.py` still proves nothing was lost.
+4. Leave alone: every `mission` block, the X-class rules of your merge policy and anything else only the founder decides, settings files that are the founder's alone (such as `experiments.json`), table rows (scripts parse them), and dated rules whose read date hasn't come. Don't fold a file while an improver change on it is still being read.
+5. Have a subagent with fresh context grade it. Give it only this section, the file as it was, the file now and the archive, nothing of your reasons. It asks what a loop reading only the new file would now do differently, and whether each principle really covers the patches under it. It returns a grade (A: fold as is; B: fix, with findings) and findings. Fix each finding and grade again until A, or undo the fold that can't reach it.
+6. Write the report: the file, then for each fold the principle, the patches it replaced and why, then the line `Reviewer: <grade>, <findings and what each became>`. When nothing should fold, leave the file unchanged and write `Nothing folded:` with why. Never cut words to pass the check.
+
+The check fails if the report is missing or doesn't name the file, `check.py` finds a lost line, the archive has no `## Folded` heading for today, a table line changed, the file didn't get smaller, or the report has no `Reviewer:` line. It reads the file as it was from git, so the run can't touch what it's judged against. It prints the sizes before and after, so the run needn't measure them. A passing fold becomes a PR, merged by the runner when the reviewer graded A, or by the repo's own PR sweep for a file whose `merge` is false.
 
 ## Proof, before you open the PR or call it done
 

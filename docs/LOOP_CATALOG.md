@@ -28,6 +28,7 @@ A loop is a trigger, one job written down as a charter (`docs/AGENT_LOOP.md`), a
 | **Chief of staff** | one-off work has no owning loop: the kit's opt-in built-in, `new-loop --chief` | daily | due queue items done, follow-ups added as new lines | the queue parses and nothing due is left untouched | you, through owner-you lines | $1 to 3 a run |
 | **Fleet dashboard** | you can't name every loop from memory | twice a day (model-free build) | `fleet/dashboard.html`, optionally the claude.ai dashboard | the sync receipt matches the data | you | free; sync cents |
 | **Radar** | you want to hear about jobs, events, papers or competitors | weekly | a digest with links | the digest was sent and has entries | you | $0.5 to 2 a run |
+| **Fold pass** | a playbook or charter grows a rule per surprise | weekly | one rule file's patches folded into the principles they patch, the patches moved word for word to its archive, a dated report, a PR | `consolidate/fold.py check`: nothing lost, the file smaller, a fresh reviewer's grade | its reviewer, which grades it; the repo's PR sweep where it has one | $2 to 5 a run |
 
 ## Rules that came from running these
 
