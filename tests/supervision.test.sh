@@ -111,6 +111,8 @@ expect "below its Floor since after its review is due, and a gap from the next d
 expect "a later review must read through that run" "! S $D/2026-12-02.md && grep -q 'ads: read through 2026-11-18, but it ran on 2026-11-29' $D/said"
 sed 's/read through 2026-11-18/read through 2026-11-29/' "$D/2026-12-02.md" > "$D/rev/2026-12-02.md"
 expect "a review after it went below clears it" "U $D/rev && ! grep -q 'ads' $D/due"
+mkdir -p "$D/sameday" && cp "$D/rev/2026-12-02.md" "$D/sameday/2026-11-29.md"
+expect "a Floor breach dated the day of the review is still due" "U $D/sameday && grep -q 'ads: below its Floor since 2026-11-29' $D/due"
 printf '# 2026-12-01\n\n## Escalations\n\n1. ad budget question, first raised 2026-10-03\n\n## Orders requests\n\n- end E2 early: its stop rule fired\n' > "$D/docs/reports/posts/2026-12-01.md"
 expect "an Orders request after its last review is due" "U $D/2026-11-23.md && grep -q 'posts: 1 Orders request(s) in its 2026-12-01 report' $D/due"
 expect "one the supervisor reviewed after isn't, nor are escalations carried forward" "U $D/rev && ! grep -q 'posts' $D/due"

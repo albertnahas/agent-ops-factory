@@ -7,8 +7,8 @@ due for a review, and why. A loop is due when
     supervisor's edit moves or removes it;
   - it has no Next check at all, once reviewed;
   - since its last review, its Good fell below its Floor, its newest report asked for an Orders change (a fired stop rule is
-    one), or the improver's newest report sent its supervisor a note about it. A report dated the day of the review counts as
-    unread, since a child that runs after its supervisor lands it after that review; a supervisor that did read it sees it
+    one), or the improver's newest report sent its supervisor a note about it. A breach or report dated the day of the review
+    counts as unread, since a child that runs after its supervisor lands it after that review; a supervisor that did read it sees it
     once more the next day.
 A Target met at a due Next check says so, for the supervisor to decide its raise there.
 The newest report is the supervisor's latest dated YYYY-MM-DD.md: give the file, or its folder. It carries one line for every
@@ -64,7 +64,7 @@ def owed(supervisor, path):
             why.append((nxt, f"next check {nxt}"))
             if met(g, by.get(loop, [])): why.append((nxt, f"Target met ({g['target']}): decide its raise"))
         k = kpi(loop, by.get(loop, []), [], today.isoformat(), False, g["floor"], g["target"])
-        if k["kpi"] == "below" and (not reviewed or iso(k["since"]) > reviewed):
+        if k["kpi"] == "below" and (not reviewed or iso(k["since"]) >= reviewed):
             why.append((iso(k["since"]), f"below its Floor since {k['since']} ({k['value']} against {k['bar']})"))
         rep = g["charter_file"] and newest_report(g["charter_file"], g["text"])
         at = rep and iso(DAY.search(rep.name).group(0))
