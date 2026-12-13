@@ -122,6 +122,8 @@ printf '# 2026-12-01\n\n## Orders requests\n\n- None this run.\n' > "$D/docs/rep
 expect "an Orders requests list that says none asks nothing" "U $D/2026-11-23.md && ! grep -q 'ads: .*Orders request' $D/due"
 printf '# Improver 2026-12-03\n\n## Notes sent\n\n- ads: listings never pay off, a strategy call\n- fixes-two: unlike posts, it never ships\n' > "$D/docs/imp/2026-12-03.md"
 expect "an improver note about a loop after its last review is due" "U $D/rev && [ \"\$(cat $D/due)\" = 'ads: an improver note in its 2026-12-03 report' ]"
+mkdir -p "$D/impsame" && cp "$D/rev/2026-12-02.md" "$D/impsame/2026-12-03.md"
+expect "an improver note dated the day of the review is still due" "U $D/impsame && grep -q 'ads: an improver note in its 2026-12-03 report' $D/due"
 expect "due.py lists a loop with no line as never reviewed" "U $D/b-2026-11-23.md && grep -q 'fixes: never reviewed' $D/due"
 
 [ "$fail" -eq 0 ] && echo "all passed" || { echo "some failed"; exit 1; }
