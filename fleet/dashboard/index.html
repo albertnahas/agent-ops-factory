@@ -78,6 +78,7 @@
 #review-list > .fx-more-link { margin: 6px 14px 14px; }
 .fx-review > li { padding: 12px 14px; display: grid; gap: 6px; }
 .fx-review > li + li { border-top: 1px solid var(--color-border-line); }
+.fx-review .whos { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .fx-review .who { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; justify-self: start; }
 .fx-review .who:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 4px; }
 .fx-review .gist { margin: 0; padding-left: 18px; color: var(--color-fg); line-height: 1.45; }
@@ -1167,7 +1168,10 @@ const KIND_TONE = {order: 'c0', change: 'c0', rule: 'c1', report: 'c2', escalati
 const kindDot = (k) => { const d = dot(KIND_TONE[k] === 'warn' ? 'warn' : null, KIND[k] || k);
   if (/^c\d$/.test(KIND_TONE[k] || 'c5')) d.style.background = 'var(--fx-' + (KIND_TONE[k] || 'c5') + ')'; return d; };
 const names = (cell) => cell ? String(cell).split(', ').filter(Boolean) : [];
-const talkOf = (loop) => { const t = dash.data('talk'); return t.status === 'ok' ? [...notesNow(), ...t.data].filter((e) => e.loop === loop || e.from === loop || names(e.to).includes(loop)) : []; };
+/* the talk a feed shows: of a loop's reports, its newest only; Review reads the rest */
+const feedTalk = (rows) => { const last = new Map(); rows.forEach((e) => { if (e.kind === 'report' && !(last.get(e.loop) >= e.at)) last.set(e.loop, e.at); });
+  return rows.filter((e) => e.kind !== 'report' || e.at === last.get(e.loop)); };
+const talkOf = (loop) => { const t = dash.data('talk'); return t.status === 'ok' ? feedTalk([...notesNow(), ...t.data]).filter((e) => e.loop === loop || e.from === loop || names(e.to).includes(loop)) : []; };
 /* in talk, you is always the person, even beside a loop named you */
 const rowOf = (loop) => { const l = dash.data('loops'); return l.status === 'ok' && loop !== 'you' ? l.data.find((x) => x.loop === loop && registered(x)) : null; };
 /* a name in talk: a loop opens its drawer, you stays you, a sender nothing records is left out */
@@ -1693,12 +1697,17 @@ const itemHit = (r) => hit(r.title, r.item, r.scope, r.tag, r.source);
 const find = document.getElementById('find');
 find.before(icon('search', 15));
 find.addEventListener('input', () => { FX.q = find.value.trim().toLowerCase(); ['needs', 'loop-list'].forEach((d) => dash.draw(d)); });
-find.addEventListener('keydown', (e) => { if (e.key === 'Escape' && find.value) { e.stopPropagation(); find.value = ''; find.dispatchEvent(new Event('input')); } });
+find.addEventListener('keydown', (e) => { if (e.key === 'Escape' && find.value && !e.isComposing) { e.stopPropagation(); find.value = ''; find.dispatchEvent(new Event('input')); } });
+/* Cmd+K on a Mac (Ctrl+K there is a text field's own), Ctrl+K elsewhere, by the key's place so any layout works */
+const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform);
+find.nextElementSibling.textContent = MAC ? '⌘K' : 'Ctrl K';
+find.setAttribute('aria-keyshortcuts', (MAC ? 'Meta+K' : 'Control+K') + ' /');
 document.addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
   const field = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
-  const asked = ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') || (e.key === '/' && !field && !e.metaKey && !e.ctrlKey && !e.altKey);
+  const asked = (e.code === 'KeyK' && (MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey) || (e.key === '/' && !field && !e.metaKey && !e.ctrlKey && !e.altKey);
   if (!asked || FX.stack.length) return; /* a drawer is open: it keeps the keyboard */
-  e.preventDefault(); go('today'); find.focus(); find.select();
+  e.preventDefault(); if (CV.big) expand(false); go('today'); find.focus(); find.select();
 });
 const toNeeds = () => { go('today'); const n = document.getElementById('needs'); n.scrollIntoView({block: 'start'}); n.focus({preventScroll: true}); };
 const about = document.getElementById('about-btn');
@@ -1861,47 +1870,56 @@ dash.draw('loop-list', (box) => {
 /* Review: the reports of the last 7 days, newest first, each read here from its gist and cleared with Looks good. What you
    cleared is kept in this browser only, until its report is 14 days old */
 const REVIEWED = 'fleet.reviewed', REVIEW_DAYS = 7;
-const reviewKey = (e) => e.loop + '|' + e.at;
-const reviewed = () => { try { const v = JSON.parse(localStorage.getItem(REVIEWED)); return Array.isArray(v) ? new Set(v) : new Set(); } catch (e) { return new Set(); } };
+/* a report is its file: loops that share a report folder share one item, named by them all */
+const reviewKey = (e) => (e.link || e.loop) + '|' + e.at;
+FX.reviewed = new Set(); /* this page's own copy, for a browser that keeps nothing */
+const reviewed = () => { try { const v = JSON.parse(localStorage.getItem(REVIEWED)); return new Set([...FX.reviewed, ...(Array.isArray(v) ? v : [])]); } catch (e) { return new Set(FX.reviewed); } };
 const toReview = () => {
-  const t = dash.data('talk'), since = localDay(new Date(Date.now() - (REVIEW_DAYS - 1) * 864e5));
-  return t.status !== 'ok' ? null : scoped(t.data).filter((e) => e.kind === 'report' && e.loop && e.at >= since)
-    .sort((a, b) => b.at.localeCompare(a.at) || shortName(a.loop).localeCompare(shortName(b.loop)));
+  const t = dash.data('talk'), since = localDay(new Date(Date.now() - (REVIEW_DAYS - 1) * 864e5)), items = new Map();
+  if (t.status !== 'ok') return null;
+  scoped(t.data).filter((e) => e.kind === 'report' && e.loop && e.at >= since).forEach((e) => {
+    const k = reviewKey(e), it = items.get(k); if (it) it.loops.push(e.loop); else items.set(k, {...e, loops: [e.loop], key: k});
+  });
+  return [...items.values()].sort((a, b) => b.at.localeCompare(a.at) || shortName(a.loop).localeCompare(shortName(b.loop)));
 };
-const setReviewed = (e, on, focus) => {
-  const cut = localDay(new Date(Date.now() - 14 * 864e5)), v = [...reviewed()].filter((k) => k.slice(-10) >= cut && k !== reviewKey(e));
-  try { localStorage.setItem(REVIEWED, JSON.stringify(on ? [...v, reviewKey(e)] : v)); } catch (x) { /* not remembered */ }
+/* clears or restores one; focus goes to the item now in its place (the next to read, or the one put back) */
+const setReviewed = (e, on, next) => {
+  const cut = localDay(new Date(Date.now() - 14 * 864e5)), keep = (k) => k.slice(-10) >= cut && k !== e.key;
+  FX.reviewed = new Set([...FX.reviewed].filter(keep)); if (on) FX.reviewed.add(e.key);
+  try { const v = JSON.parse(localStorage.getItem(REVIEWED)); localStorage.setItem(REVIEWED, JSON.stringify([...(Array.isArray(v) ? v : []).filter(keep), ...(on ? [e.key] : [])])); } catch (x) { /* kept on this page only */ }
   ['review', 'review-count'].forEach((d) => dash.draw(d));
-  const at = document.querySelectorAll('#review-list [data-review]');
-  (at[Math.min(focus, at.length - 1)] || document.getElementById('review-head')).focus();
+  const ok = [...document.querySelectorAll('#review-list [data-review="ok"]')];
+  ((on ? ok[Math.min(next, ok.length - 1)] : ok.find((b) => b.dataset.key === e.key)) || document.getElementById('review-head')).focus();
 };
-const dayName = (d) => d === localDay() ? 'Today' : d === localDay(new Date(Date.now() - 864e5)) ? 'Yesterday'
+/* a report dated after the reader's own today (a builder in a time zone ahead) reads as today */
+const dayName = (d) => d >= localDay() ? 'Today' : d === localDay(new Date(Date.now() - 864e5)) ? 'Yesterday'
   : new Date(d + 'T12:00').toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'short'});
-dash.draw('review-count', (e) => { const rows = toReview(), done = reviewed(); const n = rows ? rows.filter((r) => !done.has(reviewKey(r))).length : 0; e.textContent = n ? String(n) : ''; });
+dash.draw('review-count', (e) => { const rows = toReview(), done = reviewed(); const n = rows ? rows.filter((r) => !done.has(r.key)).length : 0; e.textContent = n ? String(n) : ''; });
 dash.draw('review', (box) => {
   box.replaceChildren();
   const rows = toReview();
   if (!rows) return failed(box, 'reports', dash.data('talk').status);
-  const done = reviewed(), open = rows.filter((e) => !done.has(reviewKey(e))), read = rows.filter((e) => done.has(reviewKey(e)));
+  const done = reviewed(), open = rows.filter((e) => !done.has(e.key)), read = rows.filter((e) => done.has(e.key));
   const loops = new Map((dash.data('loops').data || []).map((r) => [r.loop, r]));
   const h = el('h2', 'fx-sec', 'Reports to read'); h.id = 'review-head'; h.tabIndex = -1;
   box.append(h, el('p', 'fx-muted', open.length ? open.length + (open.length === 1 ? ' report' : ' reports') + ' from the last 7 days. Read each here and clear it with Looks good.'
     : rows.length ? 'All caught up: every report from the last 7 days is read.' : 'No loop wrote a report in the last 7 days.'));
-  const list = (es, isRead) => groupBy(es, (e) => e.at).forEach((day, d) => {
+  const list = (es, isRead) => groupBy(es, (e) => e.at > localDay() ? localDay() : e.at).forEach((day, d) => {
     box.append(el('h3', 'fx-group', dayName(d)));
     const ul = el('ul', 'fx-list fx-review');
     day.forEach((e) => {
-      const r = loops.get(e.loop) || {loop: e.loop}, li = el('li'), who = el('button', 'who'), acts = el('div', 'acts'), b = el('button', 'fx-btn');
-      who.type = 'button'; who.append(face(r, 22), el('bdi', '', shortName(e.loop))); who.onclick = () => openSheet({kind: 'loop', id: e.loop}, who);
+      const li = el('li'), whos = el('div', 'whos'), acts = el('div', 'acts'), b = el('button', 'fx-btn');
+      e.loops.forEach((id) => { const who = el('button', 'who'); who.type = 'button'; who.append(face(loops.get(id) || {loop: id}, 22), el('bdi', '', shortName(id)));
+        who.onclick = () => openSheet({kind: 'loop', id}, who); whos.append(who); });
       const gist = String(e.detail || '').split('\n').filter(Boolean);
       const g = gist.length ? el('ul', 'gist') : el('p', 'fx-muted', 'This report has no TL;DR to show here.');
       gist.forEach((t) => g.append(el('li', '', t)));
-      b.type = 'button'; b.dataset.review = isRead ? 'undo' : 'ok';
-      b.textContent = isRead ? 'Mark unread' : 'Looks good'; b.setAttribute('aria-label', b.textContent + ', ' + shortName(e.loop) + ', ' + dayName(d));
-      b.onclick = () => setReviewed(e, !isRead, [...box.querySelectorAll('[data-review]')].indexOf(b));
+      b.type = 'button'; b.dataset.review = isRead ? 'undo' : 'ok'; b.dataset.key = e.key;
+      b.textContent = isRead ? 'Mark unread' : 'Looks good'; b.setAttribute('aria-label', b.textContent + ', ' + e.loops.map(shortName).join(' and ') + ', ' + dayName(d));
+      b.onclick = () => setReviewed(e, !isRead, [...box.querySelectorAll('[data-review="ok"]')].indexOf(b));
       const open = extLink(e.link, 'report', 'Open report'); if (open) open.append(el('span', '', 'Open report'));
       acts.append(b); if (open) acts.append(open);
-      li.append(who, g, acts); ul.append(li);
+      li.append(whos, g, acts); ul.append(li);
     });
     box.append(ul);
   });
@@ -2573,7 +2591,7 @@ dash.draw('feed', (box) => {
   const t = dash.data('talk'); box.replaceChildren();
   if (t.status !== 'ok') return failed(box, 'feed', t.status);
   feedNote(box);
-  const seen = new Set(), said = scoped([...notesNow(), ...t.data]).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); });
+  const seen = new Set(), said = scoped(feedTalk([...notesNow(), ...t.data])).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); });
   if (!said.length) { box.append(el('div', 'fx-empty', 'Nothing said in this window.')); return; }
   box.append(feedFilters(said));
   const rows = said.filter((e) => !FX.feedOff.has(feedType(e.kind)));
@@ -2692,7 +2710,7 @@ const needsBody = (box) => {
   }
   if (w.status !== 'ok') return;
   const mine = waitingNow().filter(itemHit);
-  if (mine.length) box.append(el('h3', 'fx-sec', mine.length + ' waiting on you' + (FX.q ? ' match' : '')));
+  if (mine.length) box.append(el('h3', 'fx-sec', FX.q ? mine.length + ' waiting on you ' + (mine.length === 1 ? 'matches' : 'match') : mine.length + ' waiting on you'));
   else if (FX.q) box.append(el('p', 'fx-muted', 'Nothing waiting on you matches.'));
   pendingBox(box, scoped(w.data));
   if (!mine.length) return;

@@ -1213,6 +1213,21 @@ def tables_in(md):
         cur = []
     return out
 
+@functools.cache
+def gist(path):
+    """A report's gist, up to 3 lines: the top-level items of its TL;DR or Summary section, or that section's first
+    paragraph, or a bold **TL;DR:** line, else the file's first top-level items or paragraph. Front matter, rules and
+    checkboxes left out."""
+    md = re.sub(r"\A---\n.*?\n---\n", "", read(path), flags=re.S)
+    def lines_of(text):
+        items = [m.group(1) for m in re.finditer(r"^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(\S.*)$", text, re.M) if not re.fullmatch(r"[-*_ ]+", m.group(0))]
+        para = next((" ".join(p.split()) for p in re.split(r"\n\s*\n", text) if p.strip() and not re.match(r"\s*(?:#|[-*+]\s|\d+[.)]\s|[-*_ ]{3,}$|<!--)", p)), None)
+        return [plain(t, DETAIL) for t in items or ([para] if para else [])][:3]
+    for sec in re.split(r"^(?=#{1,4} )", md, flags=re.M):
+        if re.match(r"#{1,4} [\d. ]*(?:tl;? ?dr|summary)\b", sec, re.I) and (g := lines_of(sec.split("\n", 1)[-1])): return tuple(g)
+    bold = re.search(r"^\*\*(?:tl;? ?dr|summary):?\*\*:?\s*(\S.*)$", md, re.I | re.M)
+    return (plain(bold.group(1), DETAIL),) if bold else tuple(lines_of(re.sub(r"^#{1,6} .*$", "", md, flags=re.M)))
+
 def items_under(md, heading):
     """The bullets and numbered items under every heading that matches, numbering before the heading's words allowed."""
     found = []
@@ -1273,7 +1288,7 @@ def talk(rows, now):
     loops = {r["loop"]: r for r in rows if r.get("orders_file") or r.get("report_file") or r.get("charter")}
     alias = {r["job"]: r["loop"] for r in rows if r.get("job")}
     scope = lambda *names: next((loops[n]["scope"] for n in names if n in loops), "General")
-    said, folders = [], set()
+    said, week = [], (now - dt.timedelta(days=6)).date().isoformat()
     full = lambda src, text: (t := plain(src, DETAIL)) != text and t or None
     add = lambda src=None, **e: said.append({k: e.get(k) for k in TALK} | {"scope": scope(e.get("loop"), e.get("from"), e.get("to")),
                                                                          "detail": e.get("detail") or full(src or e["text"], e["text"]), "src": src or e["text"]})
@@ -1295,14 +1310,11 @@ def talk(rows, now):
             for t, subject, url in commits(r["charter_file"], since):
                 add(kind="rule", at=t, to=loop, loop=loop, text=plain(subject), src=subject, link=url)
         f = r.get("report_file")
-        # every dated report in the window, its gist (the first 3 items of its TL;DR or summary, else of the file) to read
-        # on the page without opening it, once for loops that share a report folder; the latest one's escalations and requests too
-        for n in [n for n in dated(f.parent) if re.fullmatch(r"\d{4}-\d\d-\d\d\.md", n) and n[:10] >= since] if f and f.parent not in folders else []:
-            md = read(f.parent / n)
-            gist = (items_under(md, r"tl;? ?dr|summary") or [plain(m, DETAIL) for m in re.findall(r"^\s*(?:[-*]|\d+[.)])\s+(\S.*)$", md, re.M)])[:3]
-            add(kind="report", at=n[:10], loop=loop, to=r.get("read_by"), text=f"{n[:10]} report", detail="\n".join(gist) or None,
+        # each dated report of the last 7 days for Review, with its gist to read on the page without opening it; loops that
+        # share a folder each keep theirs (the page shows one), the files read once. The latest's escalations and requests too
+        for n in [n for n in dated(f.parent) if re.fullmatch(r"\d{4}-\d\d-\d\d\.md", n) and n[:10] >= max(since, week)] if f else []:
+            add(kind="report", at=n[:10], loop=loop, to=r.get("read_by"), text=f"{n[:10]} report", detail="\n".join(gist(f.parent / n)) or None,
                 link=where(f.parent / n), **{"from": loop})
-        if f: folders.add(f.parent)
         if f and DAY.search(f.name) and DAY.search(f.name).group(0) >= since:
             day, md = DAY.search(f.name).group(0), read(f)
             for t in items_under(md, "escalat"):
