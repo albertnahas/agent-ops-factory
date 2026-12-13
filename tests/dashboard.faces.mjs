@@ -20,6 +20,13 @@ for (const [name, motion] of [['moving', 'no-preference'], ['still', 'reduce']])
   page.on('pageerror', (e) => out.errors.push(name + ': ' + e)); page.on('console', (m) => { if (m.type() === 'error') out.errors.push(name + ': ' + m.text()); });
   await page.goto('file://' + process.argv[2]); await page.waitForFunction(() => dash.data('loops').status === 'ok'); await frames(page);
   o.poses = await poses(page);
+  /* every kit in every mood stays on its 16x16 grid, and only a healthy loop's comeback counts as a win */
+  o.fits = await page.evaluate(() => { const host = document.querySelector('.fx-pane:not([hidden])'), out = [];
+    for (const avatar of Object.keys(KIT)) for (const f of ['ok', 'run', 'fail', 'pause', 'win']) {
+      const s = face({loop: 'fit', project: 'P'}, 64, {avatar, look: 7}, f); host.append(s);
+      const b = s.querySelector('.body').getBBox(); if (b.x < 0 || b.y < 0 || b.x + b.width > 16 || b.y + b.height > 16) out.push(avatar + ' ' + f); s.remove(); }
+    return out; });
+  o.wins = await page.evaluate(() => ['healthy', 'chronic', 'stale', 'missing'].map((status) => mood({loop: 'w', status, history: 'ppfp'})));
   if (name === 'moving') {
     Object.assign(o, await page.evaluate(() => {
       const rows = [...document.querySelectorAll('#loop-groups .fx-row[data-loop]')], faces = rows.map((b) => b.querySelector('.fx-face'));

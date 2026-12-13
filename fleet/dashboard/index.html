@@ -151,7 +151,7 @@
 .fx-foot:hover { color: var(--color-fg); background: var(--fx-tint); }
 .fx-foot:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
 
-.fx-face { flex: none; vertical-align: -6px; margin-right: 6px; image-rendering: pixelated; }
+.fx-face { flex: none; vertical-align: -6px; margin-right: 6px; image-rendering: pixelated; overflow: visible; }
 .fx-face.fail .body { filter: grayscale(1); opacity: .75; }
 .fx-face.pause { color: var(--color-fg-muted); } .fx-face.pause .body { opacity: .6; }
 h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
@@ -548,7 +548,7 @@ textarea.fx-input { resize: vertical; }
   .fx-prog.over i { width: 35%; opacity: 1; animation: fx-slide 1.8s ease-in-out infinite alternate; }
   @keyframes fx-shine { 50% { border-left-color: color-mix(in srgb, var(--color-ok) 35%, transparent); background: color-mix(in srgb, var(--color-ok) 13%, var(--fx-card)); } }
   @keyframes fx-pulse-ok { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ok) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
-  @keyframes fx-bob { 50% { transform: translateY(-2px); } }
+  @keyframes fx-bob { 50% { transform: translateY(-1px); } }
   @keyframes fx-blink { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(.15); } }
   @keyframes fx-fill { to { width: 95%; } }
   @keyframes fx-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
@@ -884,20 +884,21 @@ const wakeBusy = () => {
 };
 dash.onData(wakeBusy);
 /* a look, 1 to 999, varies a face: its skin, the colour of its gear, its eyes, mouth, cheeks and a mark on its body. A loop
-   with no saved look gets one from its name, so no two faces in a project are the same */
+   with no saved look gets one from its name, so faces in a project rarely match */
 const SKIN = ['#f6e7cf', '#f1c9a5', '#d9a47a', '#a86f4c', '#6e4630'];
 const LOOK_EYES = [[], [[5, 6], [5, 9]], [[4, 5], [4, 6], [4, 9], [4, 10]]];  /* dots; tall; dots under brows */
 const LOOK_MOUTH = [[], [[7, 6], [7, 9]], [[8, 6], [8, 9]]];                  /* a dash; a smile; a wide one */
 const MARK = [[], [[13, 4], [13, 5], [13, 6], [13, 7], [13, 8], [13, 9], [13, 10], [13, 11]], [[11, 9], [11, 10]]];  /* none; a stripe; a badge */
 /* how a loop is doing, acted out: working its prop, down with a red flag, asleep with the prop put away, or just won (its
-   newest check passed after a fail) with the prop held high; else fine, blinking and now and then looking about */
-const MOODS = {run: 'Working', fail: 'Down', pause: 'Asleep', win: 'Just won', ok: 'All good'};
-const mood = (r) => busyAt(r) ? 'run' : TONE[r.status] === 'bad' ? 'fail' : r.status === 'paused' ? 'pause' : /fp$/.test(r.history || '') ? 'win' : 'ok';
-const MOOD_FACE = {  /* [eye-row pixels that blink, the rest], over a face cleared of its eyes and mouth */
-  run: [[], [[6, 7], [6, 10], [8, 8]]],
-  fail: [[], [[5, 5], [5, 7], [6, 6], [7, 5], [7, 7], [5, 8], [5, 10], [6, 9], [7, 8], [7, 10]]],
-  pause: [[], [[6, 5], [6, 6], [6, 9], [6, 10], [8, 7], [8, 8]]],
-  win: [[], [[6, 5], [5, 6], [6, 7], [6, 8], [5, 9], [6, 10], [8, 6], [8, 9], [9, 7], [9, 8]]],
+   newest check passed after a fail, while healthy) with the prop held up behind it; else fine, blinking and now and then
+   looking about */
+const MOODS = {run: 'Working', fail: 'Down', pause: 'Asleep', win: 'Just won'};  /* fine says its status */
+const mood = (r) => busyAt(r) ? 'run' : TONE[r.status] === 'bad' ? 'fail' : r.status === 'paused' ? 'pause' : TONE[r.status] === 'ok' && /fp$/.test(r.history || '') ? 'win' : 'ok';
+const MOOD_FACE = {  /* eyes and mouth, drawn on skin only, over a face cleared of its own */
+  run: [[6, 7], [6, 10], [8, 8]],
+  fail: [[5, 5], [5, 7], [6, 6], [7, 5], [7, 7], [5, 8], [5, 10], [6, 9], [7, 8], [7, 10]],
+  pause: [[6, 5], [6, 6], [6, 9], [6, 10], [8, 7], [8, 8]],
+  win: [[6, 5], [5, 6], [6, 7], [6, 8], [5, 9], [6, 10], [8, 6], [8, 9], [9, 7], [9, 8]],
 };
 const px = (pts) => pts.map(([y, x]) => 'M' + x + ' ' + y + 'h1v1h-1z').join('');
 const face = (r, size = 22, k = looks().get(r.loop) || r, feel = mood(r)) => {
@@ -913,7 +914,7 @@ const face = (r, size = 22, k = looks().get(r.loop) || r, feel = mood(r)) => {
   stamp(...GEAR[gear]);
   if (MOOD_FACE[feel]) {  /* the mood takes over the face: eyes and mouth cleared to skin, then drawn as it feels */
     for (let y = 4; y < 10; y++) for (let x = 5; x < 11; x++) if ('EMQ'.includes(grid[y][x])) grid[y][x] = 'F';
-    set(MOOD_FACE[feel][1], 'M');
+    set(MOOD_FACE[feel].filter(([y, x]) => grid[y][x] === 'F'), 'M');
   }
   const ink = {...FACE_INK, F: SKIN[m % SKIN.length], S: c[n % c.length], s: c[n % c.length], H: hat, h: hat, M: FACE_INK.E, Q: '#ef8f9f'};
   const draw = (g, blink) => { const paths = {};
@@ -922,19 +923,21 @@ const face = (r, size = 22, k = looks().get(r.loop) || r, feel = mood(r)) => {
       if (at === 'eye') paths[ink.F] = (paths[ink.F] || '') + d; }));  /* skin under an eye, so a shut one shows a lid */
     return Object.entries(paths).map(([fill, d]) => fill === 'shade' ? '<path d="' + d + '" fill="#000" opacity=".28"/>'
       : fill === 'eye' ? '<g class="glance"><path class="eye" d="' + d + '" fill="' + FACE_INK.E + '"/></g>' : '<path d="' + d + '" fill="' + fill + '"/>').join(''); };
-  const p = PROP[prop], h = p.length, w = Math.max(...p.map((l) => l.length)), at = [16 - h, 16 - w];
-  const hold = {fail: 'rotate(80 ' + w / 2 + ' ' + h / 2 + ')', win: 'translate(0 ' + -at[0] + ')'}[feel] || '';
-  const propG = feel === 'pause' ? '' : '<g transform="translate(' + at[1] + ' ' + at[0] + ')"><g transform="' + hold + '"><g class="prop">' + draw(p.map((l) => [...l]), false) + '</g></g></g>';
+  /* the prop: in hand; dropped on its side when down; held up behind the head after a win; put away when asleep */
+  const cells = PROP[prop].map((l) => [...l]), lines = feel === 'fail' ? cells.reduce((a, l) => l.length > a.length ? l : a).map((_, x) => cells.map((l) => l[x] || '.').reverse()) : cells;
+  const h = lines.length, w = Math.max(...lines.map((l) => l.length));
+  const propG = feel === 'pause' ? '' : '<g transform="translate(' + (16 - w) + ' ' + (feel === 'win' ? 0 : 16 - h) + ')"><g class="prop">' + draw(lines, false) + '</g></g>';
   const extra = {
     fail: '<g class="flag"><rect x="13" y="0" width="3" height="6" fill="' + FACE_INK.R + '"/><path d="' + px([[1, 14], [2, 14], [4, 14]]) + '" fill="#fff"/></g>',
-    pause: '<path class="zz" fill="currentColor" d="' + px([[0, 13], [0, 14], [0, 15], [1, 14], [2, 13], [2, 14], [2, 15]]) + '"/>',
+    pause: '<path class="zz" fill="currentColor" d="' + px([[0, 12], [0, 13], [0, 14], [0, 15], [1, 14], [2, 13], [3, 12], [3, 13], [3, 14], [3, 15]]) + '"/>',
     win: '<path class="tw" fill="' + FACE_INK.A + '" d="' + px([[3, 1], [4, 0], [4, 1], [4, 2], [5, 1]]) + '"/><path class="tw late" fill="' + FACE_INK.A + '" d="' + px([[7, 14], [9, 12]]) + '"/>',
   }[feel] || '';
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   [['viewBox', '0 0 16 16'], ['width', size], ['height', size], ['shape-rendering', 'crispEdges'], ['aria-hidden', 'true'], ['class', 'fx-face ' + feel]].forEach(([a, v]) => svg.setAttribute(a, v));
   if (feel === 'run') svg.classList.add('busy');
   svg.style.setProperty('--fx-d', -(pick(r.loop) % 90) / 10 + 's');  /* each face keeps its own time, so a list doesn't blink as one */
-  svg.innerHTML = '<g class="body">' + draw(grid, feel === 'ok' || feel === 'win') + propG + '</g>' + extra;
+  const body = draw(grid, feel === 'ok' || feel === 'win');
+  svg.innerHTML = '<g class="body">' + (feel === 'win' ? propG + body : body + propG) + '</g>' + extra;
   return svg;
 };
 /* a loop's title: its face and its name */
@@ -2829,7 +2832,7 @@ dash.draw('sheet', (box) => {
   if (page.face) h.prepend(face(page.face, 26));
   /* the loop's face, big enough to see who it is and how it feels */
   const hero = page.face && el('div', 'fx-hero');
-  if (hero) { const f = mood(page.face); hero.append(face(page.face, 112), el('span', 'fx-mood', MOODS[f])); hero.dataset.mood = f; }
+  if (hero) { const f = mood(page.face); hero.append(face(page.face, 112), el('span', 'fx-mood', MOODS[f] || LABEL[page.face.status])); hero.dataset.mood = f; }
   if (page.handle) { const id = el('abbr', 'fx-id', page.handle.toUpperCase()); if (page.stands) id.title = page.stands; h.append(id); }
   title.append(h); if (page.stands) title.append(el('small', 'fx-stands', page.stands)); if (page.sub) title.append(el('small', '', page.sub));
   head.append(title, x);
