@@ -14,7 +14,7 @@ const loaded = () => page.waitForFunction(() => dash.data('loops').status === 'o
 await page.goto(url + '#project=Blog'); await loaded();
 out.opened = await at();
 await page.click('#tab-factory'); await settle();
-out.lines = await page.evaluate(() => ({seg: document.querySelector('.fx-seg').hidden, help: document.getElementById('layer-help').textContent}));
+out.lines = await page.evaluate(() => ({seg: document.querySelector('.fx-lines').hidden, help: document.getElementById('layer-help').textContent}));
 out.drawer = await page.evaluate(() => { FX.stack = [{kind: 'loop', id: 'fix'}]; dash.draw('sheet');
   return [...document.querySelectorAll('.fx-sheet .fx-rels li')].map((li) => [...li.querySelectorAll('.fx-ri')].map((b) => b.getAttribute('aria-label').split(':')[0]).join('+') + ' ' + li.lastChild.textContent); });
 await page.keyboard.press('Escape'); await settle();

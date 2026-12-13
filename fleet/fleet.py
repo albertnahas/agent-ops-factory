@@ -509,7 +509,7 @@ def ledger(now):
     runs.sort(key=lambda r: r["date"])
     by = {}
     for r in runs: by.setdefault(r["loop"], []).append(r)
-    since = (now - dt.timedelta(days=WINDOW)).isoformat()
+    since, day = (now - dt.timedelta(days=WINDOW)).isoformat(), (now - dt.timedelta(days=1)).isoformat()
     first = min(r["date"] for r in runs)[:10]
     out = {}
     for loop, rs in by.items():
@@ -529,6 +529,11 @@ def ledger(now):
         last7 = [r["check"] for r in checks[-7:]]
         history = "".join("p" if r["check"] == "pass" else "f" for r in checks[-10:]) if checks else \
                   "".join("f" if failed(r) else "p" for r in claude[-10:])
+        # the last day's runs for the Timeline, `start|p or f|secs`: a check's outcome on the run line just before it
+        runs_day = [(r, max((c for c in claude if c["date"] <= r["date"]), key=lambda c: c["date"], default=None) if checks else r)
+                    for r in (checks or claude) if r["date"] >= day]
+        runs_day = " ".join(f"{(c or r)['date'][:16]}|{('p' if r['check'] == 'pass' else 'f') if checks else ('f' if failed(r) else 'p')}|"
+                            f"{round(finite((c or {}).get('secs')) or 0)}" for r, c in runs_day)
         out[loop] = {
             "last": max(r["date"] for r in rs), "last_ok": last_ok, "detail": clip(detail),
             "secs": finite(claude[-1].get("secs")) if claude else None,
@@ -537,7 +542,7 @@ def ledger(now):
             "fails7": f"{last7.count('fail')} of last {len(last7)}",
             "cost": round(sum(r["cost"] for r in win_claude), 2),
             "spike": spike(claude),
-            "has_checks": bool(checks), "history": history,
+            "has_checks": bool(checks), "history": history, "runs_day": runs_day or None,
             "gap": gap, "steady": len(gaps) >= 3 and max(gaps) <= 1.5 * gap,  # an outage in the window isn't a rhythm
         }
     return out, first, by
@@ -1031,7 +1036,7 @@ def build():
             l = led[loop]
             row.update(last_run=l["last"][:16], result="pass" if l["last_ok"] else "fail", detail=l["detail"], took=l["secs"],
                        pass_rate=round(l["passes"] / l["total"], 3) if l["total"] else None,
-                       checks=f"{l['passes']} of {l['total']}", cost=l["cost"], history=l["history"])
+                       checks=f"{l['passes']} of {l['total']}", cost=l["cost"], history=l["history"], runs_day=l["runs_day"])
             if l["spike"]: row.update(spike_cost=l["spike"][0], usual_cost=l["spike"][1])
             if l["chronic"]: row["detail"] = f"{l['fails7']} checks failed. " + row["detail"]
         elif check:  # loops that don't log (cloud routines): the builder runs their plain check
@@ -1141,7 +1146,7 @@ def build():
     said = talk(rows, now)
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
-            "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "read_by", "supervisor", "supervisor_issue",
+            "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "runs_day", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "branch", "handle", "stands", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at",
             "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", "win", "win_at", "win_weight", "win_link", *KPI.values()]

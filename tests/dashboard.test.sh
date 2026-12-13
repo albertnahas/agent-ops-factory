@@ -258,6 +258,13 @@ expect "link: All projects on the Factory clears the link, and an old #feeds sti
 
 # the cost window, on the demo fleet: its figures, its lists for 7 and 30 days, a loop from it and back, at phone width
 bash tests/fleet-demo.sh "$AGENT_OPS_DIR/demo" >/dev/null && perl -e 'alarm 60; exec @ARGV' node tests/dashboard.cost.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/cost.json"
+# the Factory's three views: Graph, List and Timeline, at desktop and phone width
+perl -e 'alarm 60; exec @ARGV' node tests/dashboard.views.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/views.json"
+v() { jq -e "$1" "$AGENT_OPS_DIR/views.json" >/dev/null; }
+expect "views: the Factory opens on the Graph with its lines; on a phone, on the List, with no Graph to pick" "v '.desk.first.views == [\"Graph:true\", \"List:false\", \"Timeline:false\"] and .desk.first.graph and .desk.first.lines and .phone.first.views == [\"List:true\", \"Timeline:false\"] and .phone.first.routes > 0'"
+expect "views: the Timeline has a lane for every loop, each named with what it shows, a now line and a key; no lines to pick" "v '[.desk, .phone][] | .timeline.lanes == .loops and .timeline.named and .timeline.now and .timeline.key == [\"Passed\", \"Failed\", \"Next run\", \"Due, not run\"] and (.timeline.lines | not) and .timeline.sideways == 0'"
+expect "views: a lane opens its loop's drawer, Escape gives focus back to the lane, and the view survives a reload" "v '[.desk, .phone][] | .opened != null and .focus and .kept'"
+expect "views: the List shows the routes on desktop too, with no lines to pick and help on how it groups, and nothing threw" "v '.desk.list.routes > 0 and (.desk.list.graph | not) and (.desk.list.lines | not) and (.desk.list.help | startswith(\"Read by: \")) and .desk.timeline.help == null and .errors == []'"
 c() { jq -e "$1" "$AGENT_OPS_DIR/cost.json" >/dev/null; }
 expect "cost: the glance shows this week's cost, and the window opens on it with last week and 30 days" "c '(.pill | test(\"^This week\\\\\$[0-9]+Claude cost\$\")) and .week.title == \"Cost\" and (.week.vs | test(\"last week, (up|down) [0-9]+% · \\\\\$[0-9]+ in the last 30 days\$\"))'"
 expect "cost: a bar a day for 30 days, the last 7 in colour" "c '.week.bars == 30 and .week.now == 7'"
