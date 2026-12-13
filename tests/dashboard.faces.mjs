@@ -26,6 +26,19 @@ for (const [name, motion] of [['moving', 'no-preference'], ['still', 'reduce']])
       const s = face({loop: 'fit', project: 'P'}, 64, {avatar, look: 7}, f); host.append(s);
       const b = s.querySelector('.body').getBBox(); if (b.x < 0 || b.y < 0 || b.x + b.width > 16 || b.y + b.height > 16) out.push(avatar + ' ' + f); s.remove(); }
     return out; });
+  /* within a project no two loops share a shirt while there are shirts to spare, nor a shirt and gear colour after */
+  o.clash = await page.evaluate(() => { const by = new Map(), saved = looks(), len = dash.colors.length;
+    dash.data('loops').data.forEach((r) => { const p = r.project || ''; by.set(p, [...(by.get(p) || []), shirtOf(saved.get(r.loop)?.look || shirtsOf().get(r.loop), len)]); });
+    return [...by].filter(([, v]) => new Set(v.map(([a, b]) => v.length > len ? a + ' ' + b : a)).size < v.length).map(([p]) => p); });
+  /* a 70-loop project of one kit: the first 8 wear 8 shirts, the first 56 their own shirt and hat, all 70 their own face;
+     and Shuffle on a demo loop lands on a look whose shirt no other loop of its project wears */
+  o.big = await page.evaluate(() => { const w = wardrobe(8), ms = [];
+    for (let i = 0; i < 70; i++) { const r = {loop: 'w' + i, project: 'P'}, m = w.next(r, 'writer', 1 + pick(r.loop) % 999); ms.push(m); w.wear(r, 'writer', m); }
+    const pair = (m) => shirtOf(m, 8).join(' ');
+    return {shirts: new Set(ms.slice(0, 8).map((m) => shirtOf(m, 8)[0])).size, pairs: new Set(ms.slice(0, 56).map(pair)).size, faces: new Set(ms).size}; });
+  o.shuffle = await page.evaluate(() => { const rows = dash.data('loops').data, r = rows.find((x) => rows.filter((y) => y.project === x.project).length > 2), len = dash.colors.length;
+    const worn = new Set(rows.filter((x) => x.project === r.project && x.loop !== r.loop).map((x) => shirtOf(looks().get(x.loop)?.look || shirtsOf().get(x.loop), len)[0]));
+    return Array.from({length: 20}, () => { const m = dress(r.loop).next(r, 'writer', 1 + Math.floor(Math.random() * 999)); return worn.has(shirtOf(m, len)[0]); }).every((x) => !x); });
   o.wins = await page.evaluate(() => ['healthy', 'chronic', 'stale', 'missing'].map((status) => mood({loop: 'w', status, history: 'ppfp'})));
   if (name === 'moving') {
     Object.assign(o, await page.evaluate(() => {
