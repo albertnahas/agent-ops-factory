@@ -618,7 +618,7 @@ textarea.fx-input { resize: vertical; }
     <p class="fx-muted fx-lhelp" id="layer-help" data-draw="layer-help" data-source="loops">—</p>
     <p class="fx-muted" id="factory-note" hidden><span data-draw="fleet-size" data-source="loops">—</span> loops are too many to draw at once. Pick a project:</p>
     <div class="fx-card fx-plain" id="factory-card">
-      <div class="fx-canvas" id="factory-canvas" tabindex="0" aria-label="Factory graph: scroll to move around, pinch or hold Ctrl and scroll to zoom">
+      <div class="fx-canvas" id="factory-canvas" tabindex="-1">
         <div class="fx-stage">
           <div class="fx-flayers" aria-hidden="true"><span>Loops</span><span>Read by</span><span>To you</span></div>
           <div class="fx-factory" id="factory-graph" data-draw="factory" data-source="loops"></div>
@@ -1945,7 +1945,12 @@ document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => { b.onclick = (
 showLayer();
 document.querySelectorAll('.fx-ltog[data-view]').forEach((b) => { b.onclick = () => { FX.view = b.dataset.view; saveView(); showLayer(); ['layer-help', 'factory'].forEach((d) => dash.draw(d)); }; });
 /* the Timeline's now moves on: a redraw a minute while it shows */
-setInterval(() => { if (FX.pane === 'factory' && viewNow() === 'timeline') dash.draw('factory'); }, 60e3);
+setInterval(() => {
+  if (FX.pane !== 'factory' || viewNow() !== 'timeline' || FX.stack.length) return; /* an open drawer returns to the lane it came from */
+  const f = document.activeElement && document.activeElement.closest('.fx-tl-row');
+  dash.draw('factory');
+  if (f) document.querySelectorAll('.fx-tl-row').forEach((b) => { if (b.dataset.loop === f.dataset.loop) b.focus({preventScroll: true}); });
+}, 60e3);
 const setProblems = (on) => {
   FX.problems = on; saveView();
   document.querySelectorAll('.fx-ltog[data-problems]').forEach((b) => b.setAttribute('aria-pressed', String(on)));
@@ -2048,8 +2053,8 @@ addEventListener('scroll', () => peek(), {passive: true});
    checker in the graph's order */
 PHONE.addEventListener('change', () => { showLayer(); ['layer-help', 'factory'].forEach((d) => dash.draw(d)); });
 /* the Timeline: when the loops run. A lane a loop from 18 hours ago to 6 ahead: each run of the last day a mark as long
-   as it took, green passed and red failed; a run going now; the runs ahead dotted; a loop due and not run, a red line at
-   its due. Above, the runs an hour, so a pile-up shows; the busiest hour in amber */
+   as it took, green passed and red failed; a run going now; the runs ahead dotted; a silent loop, a red line at its due
+   (at the left edge when that was longer ago). Above, the runs a clock hour, so a pile-up shows; the busiest in amber */
 const TL_BACK = 18, TL_AHEAD = 6, TL_SPAN = (TL_BACK + TL_AHEAD) * 36e5;
 const hhmm = (t) => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
 const timeline = (box, all) => {
@@ -2059,25 +2064,34 @@ const timeline = (box, all) => {
   const runs = (r) => String(r.runs_day || '').split(' ').filter(Boolean).map((s) => { const [at, ok, secs] = s.split('|'); return {t: Date.parse(at), ok: ok === 'p', secs: +secs || 0}; })
     .filter((u) => u.t >= from && u.t <= now);
   const ahead = (r) => [r.next_due, ...String(r.next_runs || '').split(' ')].filter((t) => /^\d{4}-/.test(t || '')).map(Date.parse).filter((t) => t > now && t < from + TL_SPAN);
-  const due = (r) => r.next_due && /^\d{4}-/.test(r.next_due) && Date.parse(r.next_due) < now && Date.parse(r.next_due) > from ? Date.parse(r.next_due) : null;
+  /* the builder says a loop is silent when its due passed with no run; the page's own clock can be hours past its build */
+  const due = (r) => r.status === 'silent' && /^\d{4}-/.test(r.next_due || '') ? Math.max(Date.parse(r.next_due), from) : null;
   const tl = el('div', 'fx-tl'), axis = el('div', 'fx-tl-axis'), marks = el('div'), grid = el('div', 'fx-tl-grid');
   axis.append(el('i'), marks);
-  const first = Math.ceil(from / 36e5 / 3) * 3 * 36e5;  /* a line every 3 hours, on the hour */
-  for (let t = first; t < from + TL_SPAN; t += 3 * 36e5) { const lab = el('span', (t - first) / 36e5 % 6 ? 'odd' : '', hhmm(t)), b = el('b'); lab.style.left = b.style.left = x(t); if (Math.abs(t - now) > 36e5) marks.append(lab); grid.append(b); }
+  /* the viewer's clock hours: the first whole hour in the window, then a line every 3 hours on the hour, labelled every 6 on a phone */
+  const base = new Date(from); base.setMinutes(0, 0, 0);
+  const first = new Date(base); while (first < from || first.getHours() % 3) first.setHours(first.getHours() + 1);
+  for (const t = new Date(first); t < from + TL_SPAN; t.setHours(t.getHours() + 3)) {
+    const lab = el('span', t.getHours() % 6 ? 'odd' : '', hhmm(t)), b = el('b'); lab.style.left = b.style.left = x(+t);
+    if (Math.abs(t - now) > 36e5) marks.append(lab); grid.append(b);
+  }
   const nowLine = el('b', 'now'); nowLine.style.left = x(now); grid.append(nowLine);
   /* runs an hour, done and ahead */
-  const hours = [...Array(TL_BACK + TL_AHEAD)].map(() => [0, 0]);
-  rows.forEach((r) => { runs(r).forEach((u) => hours[Math.floor((u.t - from) / 36e5)][0]++); ahead(r).forEach((t) => hours[Math.floor((t - from) / 36e5)][1]++); });
-  const most = Math.max(1, ...hours.map(([a, b]) => a + b)), load = el('div', 'fx-tl-load'), bars = el('div');
+  /* runs a clock hour, done and ahead: a bar from each hour's start, cut at the window's edges */
+  const hours = [...Array(TL_BACK + TL_AHEAD + 1)].map(() => [0, 0]), hour = (t) => Math.floor((t - base) / 36e5);
+  rows.forEach((r) => { runs(r).forEach((u) => hours[hour(u.t)][0]++); ahead(r).forEach((t) => hours[hour(t)][1]++); });
+  const most = Math.max(...hours.map(([a, b]) => a + b)), load = el('div', 'fx-tl-load'), bars = el('div');
   hours.forEach(([done, next], h) => {
     const n = done + next; if (!n) return;
-    const i = el('i', (h >= TL_BACK ? 'ahead' : '') + (n === most && most > 1 ? ' peak' : ''));
-    Object.assign(i.style, {left: 'calc(' + x(from + h * 36e5) + ' + 1px)', width: 'calc(' + (100 / hours.length).toFixed(3) + '% - 2px)', height: (100 * n / most).toFixed(0) + '%'});
-    i.title = hhmm(from + h * 36e5) + ': ' + n + (n === 1 ? ' run' : ' runs') + (next ? (done ? ', ' + next + ' ahead' : ' ahead') : '');
+    const t = +base + h * 36e5, l = Math.max(t, from), r = Math.min(t + 36e5, from + TL_SPAN);
+    const i = el('i', (t + 36e5 > now && !done ? 'ahead' : '') + (n === most && most > 1 ? ' peak' : ''));
+    Object.assign(i.style, {left: 'calc(' + x(l) + ' + 1px)', width: 'calc(' + (100 * (r - l) / TL_SPAN).toFixed(3) + '% - 2px)', height: (100 * n / most).toFixed(0) + '%'});
+    i.title = hhmm(t) + ': ' + n + (n === 1 ? ' run' : ' runs') + (next ? (done ? ', ' + next + ' ahead' : ' ahead') : '');
     bars.append(i);
   });
   load.append(el('small', '', 'Runs an hour'), bars);
-  bars.setAttribute('role', 'img'); bars.setAttribute('aria-label', 'Runs an hour, the most ' + most + ' at ' + hhmm(from + hours.findIndex(([a, b]) => a + b === most) * 36e5));
+  bars.setAttribute('role', 'img');
+  bars.setAttribute('aria-label', most ? 'Runs an hour, the most ' + most + ' at ' + hhmm(+base + hours.findIndex(([a, b]) => a + b === most) * 36e5) : 'No runs in this window');
   tl.append(axis, load);
   const order = [...URGENT, ...GAPS, 'healthy', 'ran', 'paused'], soonest = (r) => ahead(r)[0] ?? Infinity;
   [...groupBy(rows, (r) => r.project || 'General')].sort(([a], [b]) => a.localeCompare(b)).forEach(([project, rs]) => {
@@ -2270,6 +2284,7 @@ dash.draw('factory', (box) => {
 /* the canvas: a view of the graph, panned and zoomed. Only listeners and what they set; the graph itself is the drawing */
 /* auto: the view is fitted, and stays fitted as the graph lays itself out again, until it's moved */
 const CV = {s: 1, x: 0, y: 0, auto: false, before: null, big: false, drag: null, moved: false, touch: new Map()};
+const CANVAS_LABEL = 'Factory graph: scroll to move around, pinch or hold Ctrl and scroll to zoom';
 const canvas = document.getElementById('factory-canvas'), stage = canvas.querySelector('.fx-stage'), graph = document.getElementById('factory-graph');
 const cvOn = () => canvas.classList.contains('on');
 const view = () => {
@@ -2312,7 +2327,8 @@ addEventListener('scroll', () => { if (CV.big) place(); }, {capture: true, passi
 new ResizeObserver(() => {
   if (!canvas.clientWidth) return; /* its tab is hidden: the view waits as it was */
   const on = !PHONE.matches && !!graph.querySelector('.fx-fcols');
-  if (on !== cvOn()) { canvas.classList.toggle('on', on); Object.assign(CV, {s: 1, x: 0, y: 0, auto: false}); if (!on && CV.big) expand(false); }
+  if (on !== cvOn()) { canvas.classList.toggle('on', on); canvas.tabIndex = on ? 0 : -1;
+    if (on) canvas.setAttribute('aria-label', CANVAS_LABEL); else canvas.removeAttribute('aria-label'); Object.assign(CV, {s: 1, x: 0, y: 0, auto: false}); if (!on && CV.big) expand(false); }
   if (CV.auto) fit(); else view();
 }).observe(graph);
 canvas.addEventListener('wheel', (e) => {

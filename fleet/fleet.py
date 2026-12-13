@@ -5,7 +5,7 @@ other and you), <out>/dashboard.html (all three, drawn) and <out>/running.js (wh
 Sources: the registry file, launchd plists, your crontab, the run ledger, <out>/cloud.json (Claude routines and
 desktop tasks, written by the claude.ai sync in fleet/SYNC.md), and optionally a queue file, GitHub PRs and decision memos.
 fleet/README.md says how each status is decided."""
-import datetime as dt, fcntl, functools, glob, hashlib, json, math, os, plistlib, re, shlex, shutil, statistics, subprocess, sys, time, urllib.parse
+import bisect, datetime as dt, fcntl, functools, glob, hashlib, json, math, os, plistlib, re, shlex, shutil, statistics, subprocess, sys, time, urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -529,11 +529,19 @@ def ledger(now):
         last7 = [r["check"] for r in checks[-7:]]
         history = "".join("p" if r["check"] == "pass" else "f" for r in checks[-10:]) if checks else \
                   "".join("f" if failed(r) else "p" for r in claude[-10:])
-        # the last day's runs for the Timeline, `start|p or f|secs`: a check's outcome on the run line just before it
-        runs_day = [(r, max((c for c in claude if c["date"] <= r["date"]), key=lambda c: c["date"], default=None) if checks else r)
-                    for r in (checks or claude) if r["date"] >= day]
-        runs_day = " ".join(f"{(c or r)['date'][:16]}|{('p' if r['check'] == 'pass' else 'f') if checks else ('f' if failed(r) else 'p')}|"
-                            f"{round(finite((c or {}).get('secs')) or 0)}" for r, c in runs_day)
+        # the last day's runs for the Timeline, `start|p or f|secs`, the start with its offset. claude-run logs a run as it
+        # ends, so it started its secs before; its result is the last check before the next run, else its own exit. With
+        # no run lines, each check is the run.
+        at = [k["date"] for k in checks]
+        def mark(r, until):
+            k = bisect.bisect_left(at, until) - 1
+            ok = checks[k]["check"] == "pass" if k >= 0 and at[k] >= r["date"] and "check" not in r else \
+                 r["check"] == "pass" if "check" in r else not failed(r)
+            secs = round(finite(r.get("secs")) or 0)
+            start = (dt.datetime.fromisoformat(r["date"]) - dt.timedelta(seconds=secs)).astimezone().isoformat(timespec="minutes")
+            return f"{start}|{'p' if ok else 'f'}|{secs}"
+        own = claude or checks
+        runs_day = " ".join(mark(r, until) for r, until in zip(own, [r["date"] for r in own[1:]] + ["~"]) if r["date"] >= day)
         out[loop] = {
             "last": max(r["date"] for r in rs), "last_ok": last_ok, "detail": clip(detail),
             "secs": finite(claude[-1].get("secs")) if claude else None,
