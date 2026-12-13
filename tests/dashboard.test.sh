@@ -330,6 +330,7 @@ expect "lens: All and each project with a codebase; All shows no strip and dims 
 expect "lens: Shop shows its repo, the four numbers as written and Not measured with no incident source" "k '.desktop.views.Shop.repos == [\"shop\"] and .desktop.views.Shop.tiles == [\"Deploys a week: 12.5\", \"Lead time: 24 min\", \"Change failure: 4.2%\", \"Time to restore: Not measured\"]'"
 expect "lens: the factory line and hotspots, the undone one flagged; the pick is in the link and the chip" "k '(.phone.views.Shop.facts | test(\"63% first-pass A of 40 graded.*2 founder PRs open, oldest 9 days.*98% CI passed on main.*1[.]25 loop cost per merged PR.*30% of merges by loops, the rest by sessions.*Sessions branched from fix/ 4\")) and .phone.views.Shop.hot == 2 and .phone.views.Shop.flagged == 1 and .phone.views.Shop.link == \"#factory&project=Shop\" and .phone.views.Shop.pressed == \"Shop\"'"
 expect "lens: loops outside Shop that its chains reach are dimmed, its own stay bright" "k '.desktop.views.Shop.dim > 0 and .desktop.views.Shop.bright > 0 and .phone.views.Shop.dim > 0'"
+expect "lens: a repo's card is folded to its title row, and a click opens it to its numbers" "k 'all(.phone.views.Shop, .desktop.views.Shop; .closed == [{open: false, rows: [\"SUMMARY\"]}] and .opened[0].open and (.opened[0].rows | index(\"DIV\")))'"
 expect "lens: no page errors; nothing wider than the phone" "k '.errors == [] and all(.phone.views[]; .sideways == 0)'"
 
 # the local page between builds: running.js beside it (what fleet.py --running rewrites) is read every 10 s with no reload,

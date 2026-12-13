@@ -560,7 +560,13 @@ textarea.fx-input { resize: vertical; }
 .fx-lens .fx-pill[aria-pressed="true"] { background: var(--color-fg); color: var(--fx-card); border-color: var(--color-fg); }
 .fx-code:empty { display: none; }
 .fx-code { display: grid; gap: var(--cds-gap-sm); }
-.fx-code > header { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 8px; padding: 12px 14px 0; flex-wrap: wrap; border-bottom: 0; }
+.fx-code > summary { list-style: none; display: flex; align-items: baseline; gap: 4px 8px; padding: 12px 14px; flex-wrap: wrap; cursor: pointer; }
+.fx-code[open] > summary { padding-bottom: 0; }
+.fx-code > summary::-webkit-details-marker { display: none; }
+.fx-code > summary small { flex: 1; }
+.fx-code > summary::after { content: '›'; color: var(--color-fg-muted); transition: transform 150ms; }
+.fx-code[open] > summary::after { transform: rotate(90deg); }
+.fx-code > summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
 .fx-code h2 { color: var(--color-fg); font-size: var(--cds-font-size-body); }
 .fx-code h2 a { color: inherit; text-decoration: none; } .fx-code h2 a:hover { text-decoration: underline; }
 .fx-dora { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--color-border-line); border-block: 1px solid var(--color-border-line); }
@@ -1937,12 +1943,15 @@ const spark = (series) => {
   if (last >= 0) { const i = v.length - 1 - last, c = document.createElementNS(svg.namespaceURI, 'circle'); c.setAttribute('cx', i * 10); c.setAttribute('cy', (20 - 18 * v[i] / max).toFixed(1)); c.setAttribute('r', '2'); c.setAttribute('fill', 'currentColor'); svg.append(c); }
   return svg;
 };
+/* a repo's health folds to its title row until opened, and stays as the viewer left it through a redraw */
+const codeOpen = new Set();
 dash.draw('code', (box) => {
   const {project = ''} = dash.params(), rows = codeRows().filter((r) => project && r.scope === project);
   box.replaceChildren();
   rows.filter((r) => r.kind === 'repo').forEach((r) => {
-    const card = el('section', 'fx-card fx-code'), head = el('header'), h = el('h2'), a = el('a', '', r.repo.split('/')[1]);
+    const card = el('details', 'fx-card fx-code'), head = el('summary'), h = el('h2'), a = el('a', '', r.repo.split('/')[1]);
     a.href = 'https://github.com/' + r.repo; a.target = '_blank'; a.rel = 'noopener';
+    card.open = codeOpen.has(r.repo); card.ontoggle = () => codeOpen[card.open ? 'add' : 'delete'](r.repo);
     h.append(a); head.append(h, el('small', '', 'Code health, as of ' + r.as_of + ' · 12 weeks · health, not a goal'));
     const tile = (label, value, sub, series) => { const t = el('div'); t.append(el('small', '', label), el('b', value == null ? 'none' : '', value ?? 'Not measured'), spark(series), el('small', '', sub)); return t; };
     const dora = el('div', 'fx-dora');
