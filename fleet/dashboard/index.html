@@ -30,7 +30,7 @@
 .fx-gl { all: unset; box-sizing: border-box; display: grid; gap: 2px; min-width: 0; padding: 12px 14px; cursor: pointer; box-shadow: -1px 0 0 var(--color-border-line); transition: opacity 120ms; }
 .fx-gl:hover { opacity: .8; }
 .fx-gl:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
-.fx-gl small { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-gl small { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); overflow-wrap: anywhere; }
 .fx-gl b { display: flex; align-items: center; gap: 6px; font-size: var(--cds-font-size-heading); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-gl[data-tone="bad"] b { color: var(--color-bad); }
 .fx-gl[data-tone="warn"] b { color: var(--color-warn); }
@@ -42,6 +42,7 @@
 .fx-list > li.fx-side > .fx-more { grid-column: 1 / -1; }
 .fx-side > .fx-acts { padding-right: 14px; flex-wrap: nowrap; }
 @media (max-width: 639px) { .fx-list > li.fx-side { grid-template-columns: minmax(0, 1fr); } .fx-side > .fx-acts { padding: 0 14px 10px 35px; margin-top: -4px; } }
+.fx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fx-row .st { font-weight: var(--cds-font-weight-medium); }
 .fx-row .st[data-tone="bad"] { color: var(--color-bad); }
 .fx-row .st[data-tone="warn"] { color: var(--color-warn); }
@@ -603,6 +604,8 @@ const NOT_LOOP = ['Service', 'One-off'];
 const URGENT = ['failing', 'silent', 'unregistered', 'chronic', 'stale', 'missing'];
 const GAPS = ['no check', 'no runs yet', 'no record'];
 /* the project picked at the top: every count, list and tab shows its rows only; '' is all of them */
+const metaOf = (label) => { const l = dash.data('loops'); const m = l.status === 'ok' && (l.meta || []).find((x) => x.label === label); return m ? m.value : null; };
+const health = () => metaOf('Mode') === 'health';
 const scoped = (rows, {project} = dash.params()) => rows.filter((r) => !project || r.scope === project);
 /* the graph's two ends aren't names, so a loop called you or nobody stays a loop; a cell that says you means you */
 const YOU = '\0you', NOBODY = '\0nobody', person = (c) => c === 'you' ? YOU : c;
@@ -861,7 +864,7 @@ const linkBtn = (url, label) => {
 };
 const copyBtn = (cmd, label) => {
   const b = el('button', 'fx-btn'); b.type = 'button'; b.title = cmd;
-  const txt = el('span', '', label);
+  const txt = el('span', '', label); txt.setAttribute('aria-live', 'polite');
   b.append(icon('copy', 14), txt);
   b.onclick = () => navigator.clipboard.writeText(cmd)
     .then(() => { txt.textContent = 'Copied'; setTimeout(() => { txt.textContent = label; }, 1500); })
@@ -1045,7 +1048,7 @@ const formBody = (box) => {
 };
 dash.draw('new-loop', (box) => {
   box.replaceChildren();
-  if (!promptOf('new') || !asked('new').length) return;
+  if (health() || !promptOf('new') || !asked('new').length) return;
   const b = el('button', 'fx-btn'); b.type = 'button'; b.append(icon('plus', 14), document.createTextNode('New loop'));
   b.onclick = () => ask('new', null, b); box.append(b);
 });
@@ -1414,10 +1417,10 @@ const waitRow = (r, key) => {
 const side = (li, acts) => { if (!acts.childElementCount) return; li.classList.add('fx-side'); li.insertBefore(acts, li.children[1]); };
 const rowActs = (r, id) => {
   const box = el('div', 'fx-acts'), a = acted().get(r.key);
-  if (a) { if (a.pending) box.append(undoBtn(a.id)); return box; }
-  const ext = el('button', 'fx-btn'), drop = el('button', 'fx-btn'), n = FX.days.get(r.key) || DAYS[0];
-  ext.type = drop.type = 'button'; ext.dataset.extendRow = ''; drop.dataset.dismissRow = r.key;
-  ext.append(icon('calendar', 14), '+' + n + 'd'); ext.setAttribute('aria-label', 'Extend to ' + dayMonth(extendTo(r, n))); ext.onclick = () => write(r, 'extend', n);
+  if (a) { if (a.pending && FX.db) { const u = undoBtn(a.id); u.onclick = () => undo(a.id, '[data-extend-row="' + r.key + '"]'); box.append(u); } return box; }
+  const ext = el('button', 'fx-btn'), drop = el('button', 'fx-btn'), n = DAYS[0];
+  ext.type = drop.type = 'button'; ext.dataset.extendRow = r.key; drop.dataset.dismissRow = r.key;
+  ext.append(icon('calendar', 14), '+' + n + 'd'); ext.setAttribute('aria-label', '+' + n + 'd, extend to ' + dayMonth(extendTo(r, n))); ext.onclick = () => write(r, 'extend', n);
   drop.append(icon('x', 14)); drop.setAttribute('aria-label', 'Dismiss'); drop.title = 'Dismiss';
   drop.onclick = () => { if (r.tag === 'Decision') { FX.confirm = r.key; FX.open.add(id); redraw('[data-confirm]'); } else write(r, 'dismiss'); };
   box.append(ext, drop); return box;
@@ -1433,16 +1436,18 @@ const actWord = (a) => a.action === 'dismiss' ? 'Dismissed' : 'Due ' + dayMonth(
 /* a new name shows at once wherever loops are named, not when the store echoes the write back */
 const renamed = () => ['factory', 'feed', 'loop-list', 'needs', 'status'].forEach((d) => dash.draw(d));
 /* a redraw from a press, focus put back on the control that now stands where the pressed one was */
-const redraw = (focus) => { ['sheet', 'needs', 'status'].forEach((d) => dash.draw(d)); if (focus) document.querySelector(focus)?.focus({preventScroll: true}); };
+const redraw = (focus) => { ['sheet', 'needs', 'status'].forEach((d) => dash.draw(d)); if (focus) focusOn(document.querySelector('.fx-sheet') || document, focus); };
+/* the last of these that shows: a shut row keeps a hidden copy of its controls */
+const focusOn = (root, sel) => [...root.querySelectorAll(sel)].filter((e) => e.checkVisibility()).pop()?.focus({preventScroll: true});
 const write = (r, action, n) => {
   const ref = FX.db.collection(ACTS_AT).doc(), row = {key: r.key, action, at: new Date().toISOString(), ...(action === 'extend' ? {to: extendTo(r, n)} : {})};
   FX.mine.set(ref.id, row); FX.titles.set(r.key, r.title); FX.confirm = null; FX.unsaved = false;
   redraw('[data-undo="' + ref.id + '"]');
   ref.set(row).catch(() => { FX.mine.delete(ref.id); FX.unsaved = true; redraw(); });
 };
-const undo = (id) => {
+const undo = (id, focus) => {
   const was = FX.mine.get(id) || storeRows('actions').find((a) => a.id === id), name = was?.action === 'loop' ? renamed : was?.action === 'note' ? () => dash.draw('feed') : () => {};
-  FX.mine.set(id, null); FX.unsaved = false; name(); redraw();
+  FX.mine.set(id, null); FX.unsaved = false; name(); redraw(focus);
   FX.db.doc(ACTS_AT + '/' + id).delete().catch(() => { if (was) FX.mine.set(id, was); else FX.mine.delete(id); FX.unsaved = true; name(); redraw(); });
 };
 FX.titles = FX.titles || new Map();
@@ -1571,10 +1576,8 @@ const failed = (box, what, status) => { box.append(el(box.tagName === 'UL' ? 'li
 /* the waiting rows with this page's own presses applied, ahead of the store */
 const waitingNow = () => { const w = dash.data('waiting'); return w.status === 'ok' ? live(scoped(w.data), acted()) : null; };
 const countOf = (s) => { const c = dash.data('counts'); const r = c.status === 'ok' && c.data.find((x) => x.status === s); return r ? r.n : null; };
-const metaOf = (label) => { const l = dash.data('loops'); const m = l.status === 'ok' && (l.meta || []).find((x) => x.label === label); return m ? m.value : null; };
 /* with no registry the page shows each job's own health: no factory graph, no registry, no waiting list unless the
    config feeds one. Cost and pass rate show only once a ledger feeds them. */
-const health = () => metaOf('Mode') === 'health';
 const ledger = () => { const l = dash.data('loops'); return l.status === 'ok' && l.data.some((r) => r.cost != null || r.checks); };
 /* the page's link, after the #: the pane it's on and project=<name>, so a refresh or a shared link opens the same view */
 const unhash = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };
@@ -1592,20 +1595,20 @@ const pickProject = (project) => {
   dash.setParams({project}); link(FX.pane, project);
 };
 if (LINK.project) dash.setParams({project: LINK.project});
-const go = (pane) => {
+const show = (pane) => {
   document.querySelectorAll('.fx-pane').forEach((p) => { p.hidden = p.id !== pane; });
   document.querySelectorAll('.fx-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pane === pane)));
   FX.pane = pane; link(pane);
-  /* the runtime draws an opened tab's drawings as their width changes; one that hides while empty has none to change */
-  document.querySelectorAll('#' + pane + ' [data-draw]').forEach((e) => { if (!e.clientWidth) dash.draw(e.dataset.draw); });
 };
+/* the runtime draws an opened tab's drawings as their width changes; one that hides while empty has none to change */
+const go = (pane) => { show(pane); document.querySelectorAll('#' + pane + ' [data-draw]').forEach((e) => { if (getComputedStyle(e).display === 'none') dash.draw(e.dataset.draw); }); };
 const fxRoot = document.querySelector('.fx');
 [0, 1, 2, 3, 4, 5].forEach((i) => fxRoot.style.setProperty('--fx-c' + i, dash.colors[i]));
 document.querySelectorAll('.fx-tab').forEach((t) => t.addEventListener('click', () => go(t.dataset.pane)));
 /* #factory opens the graph, #talk and #feeds open Feeds; anything else, #waiting too, opens Today, where Needs you leads */
 const hash = LINK.pane || '';
-if (['feeds', 'talk'].includes(hash)) go('feeds');
-if (hash === 'factory') go('factory');
+if (['feeds', 'talk'].includes(hash)) show('feeds');
+if (hash === 'factory') show('factory');
 const toNeeds = () => { go('today'); const n = document.getElementById('needs'); n.scrollIntoView({block: 'start'}); n.focus({preventScroll: true}); };
 const about = document.getElementById('about-btn');
 about.onclick = () => { const a = document.getElementById('about'); a.hidden = !a.hidden; about.setAttribute('aria-expanded', String(!a.hidden)); };
@@ -1634,9 +1637,12 @@ dash.draw('recent', (box) => {
     b.onclick = () => pickProject(p === project ? '' : p); return b;
   })));
 });
+const clock = (iso) => { const day = localDay(new Date(iso)), d = dayDiff(day), t = new Date(iso).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+  return (d === 0 ? 'today' : d === 1 ? 'tomorrow' : dayMonth(day)) + ' at ' + t; };
 /* at a glance: how the loops are, what waits on you, the week's cost and who runs next; each opens what it counts */
 dash.draw('status', (box) => {
-  const down = countOf('failing'), attn = countOf('attention'), wait = countOf('waiting'), soon = countOf('soon'), all = countOf('loops');
+  const down = countOf('failing'), attn = countOf('attention'), all = countOf('loops'), mine = waitingNow() || [], by = localDay(new Date(Date.now() + 2 * 864e5));
+  const wait = mine.length, soon = mine.filter((w) => w.due && w.due <= by).length;
   box.replaceChildren();
   if (down == null) return;
   const tile = (label, value, sub, tone, open) => {
@@ -1653,7 +1659,7 @@ dash.draw('status', (box) => {
   const l = dash.data('loops'), loops = l.status === 'ok' ? scoped(l.data).filter((r) => !NOT_LOOP.includes(r.project)) : [];
   const running = loops.filter((r) => busyAt(r)), next = loops.map((r) => [upcoming(r), r]).filter(([t]) => t).sort(([a], [b]) => a.localeCompare(b))[0];
   const r = running[0] || next?.[1];
-  if (r) tile(running.length ? 'Running now' : 'Next up', [shortName(r.loop)], running.length ? (running.length > 1 ? running.length + ' running' : runText(r).replace(/^Running now, /, '')) : rel(next[0]), null, (b) => openSheet({kind: 'loop', id: r.loop}, b));
+  if (r) tile(running.length ? 'Running now' : 'Next up', [shortName(r.loop)], running.length ? (running.length > 1 ? running.length + ' running' : runText(r).replace(/^Running now, /, '')) : clock(next[0]), null, (b) => openSheet({kind: 'loop', id: r.loop}, b));
 });
 dash.draw('health-sum', (e) => {
   const c = dash.data('costs').status === 'ok' ? dash.data('cost') : {status: 'loading'}, l = dash.data('loops');
@@ -2433,7 +2439,7 @@ const needsBody = (box) => {
       b.append(dot(TONE[r.status], LABEL[r.status]), titleCell(loopTitle(r), [...new Set([LABEL[r.status], r.project, reason(r)])].filter(Boolean).join(' · '), null, runtimeMark(r)), icon('right', 14, 'chev'));
       busy(b, r);
       b.onclick = () => openSheet({kind: 'loop', id: r.loop}, b);
-      li.append(b); fix.append(copyBtn(fixPrompt(r), 'Fix')); fix.firstChild.setAttribute('aria-label', 'Copy a prompt that fixes ' + shortName(r.loop)); side(li, fix);
+      li.append(b); fix.append(copyBtn(fixPrompt(r), 'Fix')); fix.firstChild.append(el('span', 'fx-sr', ' ' + shortName(r.loop))); side(li, fix);
       return li;
     });
     box.append(ul);
@@ -2472,7 +2478,13 @@ const needsBody = (box) => {
   });
 };
 
-dash.draw('needs', (box) => { box.replaceChildren(el('h2', '', 'Needs you')); needsBody(box); });
+/* a redraw (a press, the store's echo) puts focus back on the control that now stands where the focused one was */
+const KEEP_FOCUS = ['data-undo', 'data-extend-row', 'data-dismiss-row', 'data-extend', 'data-dismiss', 'data-confirm'];
+dash.draw('needs', (box) => {
+  const f = box.contains(document.activeElement) && document.activeElement, a = f && KEEP_FOCUS.find((k) => f.hasAttribute(k));
+  box.replaceChildren(el('h2', '', 'Needs you')); needsBody(box);
+  if (a) focusOn(box, '[' + a + '="' + CSS.escape(f.getAttribute(a)) + '"]');
+});
 /* the drawer's pages: a loop, any other node in the graph, the cost window and the loop form */
 const anyRow = (id) => { const l = dash.data('loops'); return l.status === 'ok' ? l.data.find((x) => x.loop === id) : null; };
 const SHEETS = {
@@ -2541,7 +2553,7 @@ dash.onData(() => {
     'foot-window': !ledger(), 'foot-registry': health()};
   Object.entries(hide).forEach(([id, off]) => { document.getElementById(id).hidden = off; });
   document.querySelectorAll('.fx-fbar, [data-draw="factory-count"]').forEach((e) => { e.hidden = health(); });
-  if (health() && FX.pane !== 'today') go('today');
+  if (health() && FX.pane !== 'today') show('today');
   /* the graph's own furniture: a big fleet on All projects asks for one, and the legend names only lines it can draw */
   const real = (l || []).filter((r) => !NOT_LOOP.includes(r.project)), big = !dash.params().project && real.length > FACTORY_ALL, g = l && factoryGraph(l);
   document.querySelectorAll('#factory-note').forEach((e) => { e.hidden = !big; });

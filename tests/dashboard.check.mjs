@@ -87,8 +87,12 @@ if (acts.offered) {
   acts.three = await state('Renew the domain');
   await page.click('.fx-pend [data-undo]'); await settle(0);
   /* the row's own buttons, the row shut: +1d extends by a day, a decision's Dismiss opens it to ask */
-  await page.click(rowSel('Send the invoice') + ' > .fx-acts [data-extend-row]'); await settle(1); acts.rowExtend = await state('Send the invoice');
-  await page.click('.fx-pend [data-undo]'); await settle(0);
+  const focusIs = () => page.evaluate(() => { const e = document.activeElement; return e?.closest('#needs li.fx-side > .fx-acts') ? (e.dataset.undo ? 'undo' : e.dataset.extendRow != null ? 'extend' : 'other') : null; });
+  acts.rowExtendAt = await page.evaluate(() => { [...document.querySelectorAll('#needs li')].find((x) => x.querySelector(':scope > .fx-row .t bdi')?.textContent === 'Send the invoice').querySelector('[data-extend-row]').click();
+    return document.querySelectorAll('.fx-gl')[1].querySelector('b').textContent; });
+  acts.rowFocus = await focusIs();
+  await settle(1); acts.rowExtend = await state('Send the invoice');
+  await page.click(rowSel('Send the invoice') + ' > .fx-acts [data-undo]'); acts.rowUndoFocus = await focusIs(); await settle(0);
   await page.click(rowSel('Pick a price') + ' > .fx-acts [data-dismiss-row]'); acts.rowAsk = await state('Pick a price');
   await page.click(rowSel('Pick a price') + ' .fx-wact .fx-btn:not([data-confirm])'); await frames();
   await page.click(rowSel('Pick a price') + ' [data-dismiss]'); acts.asked = await state('Pick a price');

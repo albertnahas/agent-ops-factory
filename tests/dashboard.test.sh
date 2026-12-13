@@ -188,6 +188,9 @@ expect "Feeds: a fleet that said nothing says so" "q clique '.talk.rows == 0'"
 expect "a long name keeps its loop count in view" "q odd '.loops.countsVisible'"
 expect "a route shows 25 loops, then See all opens the rest in place" "q big '.loops.firstCard == 25 and .loops.firstCardAll == 30'"
 expect "Needs you shows 20 to look at"              "q big '.attention == 20'"
+# the loop-health page, no registry: Today alone, every job listed, no New loop, nothing thrown
+P=$(tests/health-demo.sh "$AGENT_OPS_DIR/health") && perl -e 'alarm 30; exec @ARGV' node tests/dashboard.health.mjs "$P" > "$AGENT_OPS_DIR/health.json"
+expect "health: Today alone lists every job, offers no New loop, throws nothing and fits the phone" "jq -e '.title == \"Loop health\" and (.tabs | not) and .today and .loops > 0 and .newLoop == 0 and .sideways == 0 and .errors == []' \"$AGENT_OPS_DIR/health.json\" >/dev/null"
 expect "each loop that needs a look has a Fix that copies a prompt" "q big '.waiting.fix == 20'"
 expect "the glance counts loops and what waits, then the week's cost and who runs next" "q big '.waiting.glance[0:2] == [\"Loops\", \"Waiting on you\"]'"
 expect "a loop opened from Needs you opens its drawer, and Escape closes it" "q big '.back.loop != null and .back.closed'"
@@ -201,7 +204,8 @@ expect "acts: the pending line says how many wait since when" "q acts '.acts.ext
 expect "acts: Undo takes it back at once and deletes the row" "q acts '.acts.undone.due == .acts.opened.due and .acts.undone.pending == null and .acts.undoneSaved.store == []'"
 expect "acts: a picked 3 days extends by 3" "q acts '.acts.three.store[0].to == .acts.want3'"
 expect "acts: a shut row has its own +1d and Dismiss; +1d extends at once and leaves an Undo" \
-  "q acts '(.acts.first.side | length) == 2 and (.acts.first.side[0] | startswith(\"Extend to \")) and .acts.first.side[1] == \"Dismiss\" and .acts.rowExtend.store[0].action == \"extend\" and .acts.rowExtend.side == [\"Undo\"]'"
+  "q acts '(.acts.first.side | length) == 2 and (.acts.first.side[0] | startswith(\"+1d, extend to \")) and .acts.first.side[1] == \"Dismiss\" and .acts.rowExtend.store[0].action == \"extend\" and .acts.rowExtend.side == [\"Undo\"]'"
+expect "acts: after +1d focus is on the row's own Undo, and its Undo puts focus back on +1d; the glance counts at once" "q acts '.acts.rowFocus == \"undo\" and .acts.rowUndoFocus == \"extend\" and .acts.rowExtend.badge == .acts.rowExtendAt'"
 expect "acts: a decision's Dismiss on its row opens it to ask once more" "q acts '.acts.rowAsk.confirm == \"Drops it with no decision taken.\"'"
 expect "acts: a decision's Dismiss asks once more, inline, and keeps it until Drop it" \
   "q acts '.acts.asked.confirm == \"Drops it with no decision taken.\" and (.acts.asked.titles | index(\"Pick a price\")) != null and .acts.askFocus and .acts.dropped.store[0].action == \"dismiss\" and (.acts.dropped.titles | index(\"Pick a price\")) == null'"
