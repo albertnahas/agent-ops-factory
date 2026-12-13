@@ -685,12 +685,16 @@ def qualities():
     return by
 
 GOOD = re.compile(r"good: (-?[0-9]+(?:\.[0-9]+)?) (higher|lower|total)(?: (-?[0-9]+(?:\.[0-9]+)?))?")
-def good(loop, ok, out, now):
+def good(loop, ok, out, now, ran=None):
     """A check the builder runs counts its Good as ops-check does: the last `good: <value> <higher|lower|total> [<bar>]`
     line of its output, a total turned into its gain since the latest total from 7 days or more before. One line a loop a day
-    goes to the goods file, as the build runs more often than the loop."""
-    found = [m for m in (GOOD.fullmatch(l.rstrip()) for l in out.replace("\r", "").split("\n")) if m]
+    goes to the goods file, as the build runs more often than the loop. And, as ops-check carries a run's impact, the impact a
+    passing check says goes there once for the run it checked (ran, when it ended), dated then."""
     rs = checks().get(loop, [])
+    said = ok and ran and check_impact(out)
+    if said and not any(r["at"] == ran and r.get("impact_tier") for r in rs):
+        with open(C["goods"], "a") as f: f.write(json.dumps({"loop": loop, "date": ran.isoformat(), "check": "pass", **said}) + "\n")
+    found = [m for m in (GOOD.fullmatch(l.rstrip()) for l in out.replace("\r", "").split("\n")) if m]
     if not found or any(r["at"].date() == now.date() for r in rs): return
     value, better, bar = found[-1].group(1, 2, 3)
     value, bar = (x and (float(x) if "." in x else int(x)) for x in (value, bar))
@@ -735,12 +739,19 @@ def kpi(loop, rs, opened, today, improver=True, floor=None, target=None):
 
 TIER = {"users": 3, "money": 3, "shipped": 2, "internal": 1, "none": 0}  # what a run changed: people or money, then a change live
 REAL = 2  # shipped and up changed something outside the fleet; internal only made work for it
-SAID = re.compile(r"^impact: (users|money|shipped|internal|none)\b[\s:,\u2014\u2013-]*(\S.*?)\s*$", re.I | re.M)
+SAID = re.compile(r"[ \t*>#`-]*impact:[ \t*`]*(users|money|shipped|internal|none)(?=$|[ \t*:,\u2014\u2013`]|-(?:[ \t]|$))[ \t*:,\u2014\u2013`-]*(.*?)[ \t*`]*", re.I)
 
 def check_impact(out):
-    """The impact a check prints itself, `impact: <tier> - <words>`, as agent-ops-kit's ops-check reads it: the last such line."""
-    m = SAID.findall(out or "")
-    return {"impact_tier": m[-1][0].lower(), "impact": m[-1][1][:200]} if m else {}
+    """The impact a check prints itself, as agent-ops-kit's bin/impact.jq reads it: the last `Impact: <tier> - <words>` line
+    outside code fences, a list dash, heading, bold or backticks around it fine, the tier standing alone (users-facing is no
+    tier), a bare none being nothing changed. {} when there is none."""
+    fenced, last = False, None
+    for l in (out or "").split("\n"):
+        if re.match(r"\s*```", l): fenced = not fenced
+        elif not fenced and (m := SAID.fullmatch(l.rstrip("\r"))): last = m
+    if not last: return {}
+    tier, words = last[1].lower(), last[2] or ("nothing changed outside the fleet" if last[1].lower() == "none" else "")
+    return {"impact_tier": tier, "impact": words[:200]} if words else {}
 
 def impact(rs, now):
     """A loop's impact, in its runs' own words: agent-ops-kit's claude-run asks each run what it changed outside the fleet
@@ -1054,8 +1065,7 @@ def build():
             c = subprocess.run([sys.executable, str(check)], capture_output=True, text=True, errors="replace")
             row["result"] = "pass" if c.returncode == 0 else "fail"
             row["detail"] = clip(c.stdout or c.stderr)
-            if row["last_run"]: row["ran"] = {"at": dt.datetime.fromisoformat(row["last_run"]), "check": row["result"], "detail": c.stdout, **check_impact(c.stdout)}
-            good(loop, c.returncode == 0, c.stdout + "\n" + c.stderr, now)
+            good(loop, c.returncode == 0, c.stdout + "\n" + c.stderr, now, row["last_run"] and dt.datetime.fromisoformat(row["last_run"]))
         elif j and j.get("exit") is not None:  # nothing logged: launchd's last exit and its log file's time
             row.update(result="pass" if j["exit"] == 0 else "fail", last_run=iso(j["log_at"]),
                        detail=f"last run exited {j['exit']}" + ("; launchd restarted it" if j["running"] else "" if j["log_at"]
@@ -1140,7 +1150,7 @@ def build():
     met = {}  # the Targets each loop met, from the ledger fleet/ratchet.py --record appends to, oldest first
     for a in map(json.loads, filter(str.strip, lines(C["achievements"]))): met.setdefault(a["loop"], []).append(a)
     for r in rows:  # its impact, linked to its report of that day
-        i = r["loop"] in ours and impact(sorted(by.get(r["loop"], []) + ([r.pop("ran")] if "ran" in r else []), key=lambda c: c["at"]), now)
+        i = r["loop"] in ours and impact(by.get(r["loop"], []), now)
         if not i: continue
         best, since, missed = i
         day = lambda c: c and c["at"].date().isoformat()

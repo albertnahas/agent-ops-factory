@@ -1907,7 +1907,7 @@ const board = (box, rows, text, at, cls, empty) => {
 dash.draw('wins', (box) => {
   const l = dash.data('loops'); if (l.status !== 'ok') return box.replaceChildren();
   board(box, scoped(l.data).filter((r) => registered(r) && TIERS[r.impact_tier]).sort((a, b) => TIERS[b.impact_tier] - TIERS[a.impact_tier] || String(b.impact_at).localeCompare(String(a.impact_at))),
-    (r) => r.impact, (r) => r.impact_at, '', l.data.some((r) => r.impact_known) ? 'No loop changed anything outside the fleet this week.' : 'Not reported yet. Each loop says what it delivered from its next run.');
+    (r) => r.impact, (r) => r.impact_at, '', scoped(l.data).some((r) => r.impact_known) ? 'No loop changed anything outside the fleet this week.' : 'Not reported yet. Each loop says what it delivered from its next run.');
 });
 /* furthest behind: the loops in the lens that report their impact but changed nothing outside the fleet in 7 days, the longest
    without first (never before ever), then the furthest below its Floor; each says what it missed, in its run's words */

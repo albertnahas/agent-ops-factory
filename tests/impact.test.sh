@@ -39,9 +39,13 @@ for loop, lines in loops.items():
 reg.append("| routine | Shop | cloud | routine:routine | daily | `docs/routine.md` | `checks/routine.py` | you |")
 open(f"{d}/docs/routine.md", "w").write("# routine\n")
 open(f"{d}/checks/routine.py", "w").write('print("published 2 posts")\nprint("impact: users - 2 posts went out to 1,200 followers")\n')
+reg.append("| broke | Shop | cloud | routine:broke | daily | `docs/broke.md` | `checks/broke.py` | you |")
+open(f"{d}/docs/broke.md", "w").write("# broke\n")
+open(f"{d}/checks/broke.py", "w").write('print("impact: none - the feed was down")\nraise SystemExit(1)\n')
 import os; os.makedirs(f"{d}/fleet", exist_ok=True)
 open(f"{d}/fleet/cloud.json", "w").write(json.dumps({"at": "2026-11-26T09:00:00", "routines": [{"name": "routine", "enabled": True, "cron": "0 6 * * *",
-    "next_run_at": "2026-11-27T06:00:00", "last_status": "succeeded", "last_finished_at": "2026-11-26T06:10:00"}]}))
+    "next_run_at": "2026-11-27T06:00:00", "last_status": "succeeded", "last_finished_at": "2026-11-26T06:10:00"},
+    {"name": "broke", "enabled": True, "cron": "0 6 * * *", "next_run_at": "2026-11-27T06:00:00", "last_status": "succeeded", "last_finished_at": "2026-11-26T06:10:00"}]}))
 open(f"{d}/REGISTRY.md", "w").write("\n".join(reg) + "\n")
 open(f"{d}/runs.jsonl", "w").write("\n".join(runs) + "\n")
 open(f"{d}/docs/reports/2026-11-24.md", "w").write("# 24 Nov\n")
@@ -49,7 +53,7 @@ PY
 git -C "$D" init -q -b main && git -C "$D" add docs && git -C "$D" -c user.name=t -c user.email=t@t commit -qm docs
 git -C "$D" remote add origin https://github.com/demo/shop.git && git -C "$D" update-ref refs/remotes/origin/main HEAD && git -C "$D" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 
-python3 fleet/fleet.py >/dev/null
+python3 fleet/fleet.py >/dev/null && python3 fleet/fleet.py >/dev/null  # built twice: a run's impact is kept once
 row() { jq -c --arg l "$1" ".rows[] | select(.loop == \$l) | $2" "$D/fleet/loops.json"; }
 is() { [ "$(row "$1" "$2")" = "$3" ] || { echo "      $1: $(row "$1" "$2")"; false; }; }
 best='[.impact_at, .impact_tier, .impact]'
@@ -62,5 +66,18 @@ expect "nothing older than 7 days is the week's best, but it dates the last deli
 expect "a run that said nothing is unknown, not none" "is quiet '[.impact_known, .impact, .missed]' '[null,null,null]'"
 expect "the impact links the loop's report of that day" "is linked '.impact_link' '\"https://github.com/demo/shop/blob/main/docs/reports/2026-11-24.md\"'"
 expect "a cloud routine's check, which the builder runs, says its impact itself" "is routine '$best' '[\"2026-11-26\",\"users\",\"2 posts went out to 1,200 followers\"]'"
-expect "a check that says its impact itself is read as ops-check reads it: the last line, its tier and words" "python3 -c 'import sys; sys.path.insert(0, \"fleet\"); from fleet import check_impact as said; print(said(\"published\\nimpact: shipped - x\\n**no**\\nImpact: Users \u2014 2 posts out to 1,200 followers\"), said(\"impact: none\"), said(\"done\"))' | grep -qxF \"{'impact_tier': 'users', 'impact': '2 posts out to 1,200 followers'} {} {}\""
+cases() { python3 - <<'PY'
+import sys; sys.path.insert(0, "fleet"); from fleet import check_impact as c
+for out in ["published\nimpact: shipped - x\n**no**\nImpact: Users \u2014 2 posts out to 1,200 followers", "impact: none", "- **Impact:** money - 3 sales",
+            "impact: users-facing page", "impact: shipped\nnext line", "Impact: users - real\n```\nImpact: money - example\n```", "done"]: print(c(out))
+PY
+}
+expect "a cloud routine's impact is kept once per run, so it lasts past the day; a failing check keeps none" "[ \$(grep -c '\"loop\": \"routine\".*impact_tier' $D/goods.jsonl) = 1 ] && ! grep -q '\"loop\": \"broke\".*impact' $D/goods.jsonl && is broke '.impact_known' 'null'"
+expect "a check's own line is read as agent-ops-kit's impact.jq reads it: the last one outside a code fence, shapes around it, the tier alone, a bare none" '[ "$(cases)" = "{'"'"'impact_tier'"'"': '"'"'users'"'"', '"'"'impact'"'"': '"'"'2 posts out to 1,200 followers'"'"'}
+{'"'"'impact_tier'"'"': '"'"'none'"'"', '"'"'impact'"'"': '"'"'nothing changed outside the fleet'"'"'}
+{'"'"'impact_tier'"'"': '"'"'money'"'"', '"'"'impact'"'"': '"'"'3 sales'"'"'}
+{}
+{}
+{'"'"'impact_tier'"'"': '"'"'users'"'"', '"'"'impact'"'"': '"'"'real'"'"'}
+{}" ] || { cases | sed "s/^/      /"; false; }'
 exit $fail
