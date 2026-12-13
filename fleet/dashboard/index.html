@@ -836,7 +836,7 @@ const dot = (tone, label) => { const d = el('span', 'fx-dot'); d.dataset.tone = 
    drawer, as an acronym with what it stands for. A rename waiting for the sync shows at once (looks) */
 const strip = (loop) => String(loop).replace(/^(?:[\w-]+\.)+(?=[^.]+$)/, '');
 const shortName = (loop) => looks().get(loop)?.name || strip(loop);
-/* a loop's face: a 16x16 sprite of its Avatar kit (else its Role's, else one its name picks) in its project's colour, grey
+/* a loop's face: a 16x16 sprite of its Avatar kit (else its Role's, else one its name picks), in its look's colours, grey
    while it fails. Kits are gear on the head and a prop in hand; fleet.py's KITS lists the same names. Letters are colours:
    S body, H gear (s and h their shade), K outline, F skin, E eyes, and the fixed ones in FACE_INK. */
 const FACE_BASE = ['', '', '', '.....KKKKKK', '....KFFFFFFK', '....KFFFFFFK', '....KFEFFEFK', '....KFFFFFFK', '....KFFEEFFK', '.....KKKKKK',
@@ -883,8 +883,8 @@ const wakeBusy = () => {
   if (at.length) busyWake = setTimeout(() => { ['loop-list', 'factory', 'status', 'sheet', 'needs'].forEach((d) => dash.draw(d)); wakeBusy(); }, Math.min(...at) - now + 500);
 };
 dash.onData(wakeBusy);
-/* a look, 1 to 999, varies a face: its skin, the colour of its gear, its eyes, mouth, cheeks and a mark on its body. A loop
-   with no saved look gets one from its name, so faces in a project rarely match */
+/* a look, 1 to 999, varies a face: its skin, the colours of its shirt and gear, its eyes, mouth, cheeks and a mark on its
+   body. A loop with no saved look gets one from its name, moved on until its colours are its own in its project (shirtsOf) */
 const SKIN = ['#f6e7cf', '#f1c9a5', '#d9a47a', '#a86f4c', '#6e4630'];
 const LOOK_EYES = [[], [[5, 6], [5, 9]], [[4, 5], [4, 6], [4, 9], [4, 10]]];  /* dots; tall; dots under brows */
 const LOOK_MOUTH = [[], [[7, 6], [7, 9]], [[8, 6], [8, 9]]];                  /* a dash; a smile; a wide one */
@@ -900,14 +900,40 @@ const MOOD_FACE = {  /* eyes and mouth, drawn on skin only, over a face cleared 
   pause: [[6, 5], [6, 6], [6, 9], [6, 10], [8, 7], [8, 8]],
   win: [[6, 5], [5, 6], [6, 7], [6, 8], [5, 9], [6, 10], [8, 6], [8, 9], [9, 7], [9, 8]],
 };
+/* a loop's kit: its Avatar's, else its Role's, else one its name picks */
+const kitOf = (r, k = r) => { const kits = Object.keys(KIT); return Object.hasOwn(KIT, k.avatar ?? '') && k.avatar || (Object.hasOwn(KIT, r.role ?? '') && r.role) || kits[pick(r.loop) % kits.length]; };
+/* a look's shirt and gear colours, as indexes into the chart colours; the gear is never the shirt's */
+const shirtOf = (m, len) => { const s = Math.floor(m / 35) % len; return [s, (s + 1 + Math.floor(m / SKIN.length) % (len - 1)) % len]; };
+/* the look of every loop with none saved. Saved looks keep theirs; then, in name order, each other loop takes its name's
+   look moved on to the next whose shirt no loop of its project wears yet, or once all are worn, whose shirt and gear
+   together none does, and never one a loop of the same kit already wears. So no two faces match, and a new loop moves at
+   most the ones it would match */
+let shirts = {};
+const shirtsOf = () => {
+  const l = dash.data('loops'), rows = l.status === 'ok' ? l.data : [], saved = looks(), len = dash.colors.length;
+  const key = rows.map((r) => r.loop + ' ' + saved.get(r.loop)?.look).join();
+  if (shirts.rows === rows && shirts.key === key) return shirts.map;
+  const map = new Map(), worn = new Map(), faces = new Set(), lookIn = (r) => Number.isInteger(saved.get(r.loop)?.look) ? saved.get(r.loop).look : null;
+  const wear = (r, m) => { const w = worn.get(r.project || '') || worn.set(r.project || '', new Set()).get(r.project || ''), [a, b] = shirtOf(m, len); w.add(a); w.add(a + ' ' + b); faces.add(kitOf(r, saved.get(r.loop)) + ' ' + m); };
+  rows.filter(lookIn).forEach((r) => wear(r, lookIn(r)));
+  rows.filter((r) => !lookIn(r)).sort((a, b) => String(a.loop).localeCompare(String(b.loop))).forEach((r) => {
+    const w = worn.get(r.project || '') || new Set(), all = [...Array(len).keys()].every((i) => w.has(i));
+    let m = 1 + pick(r.loop) % 999;
+    const kit = kitOf(r, saved.get(r.loop)) + ' ';
+    for (let i = 0; i < 999; i++, m = m % 999 + 1) { const [a, b] = shirtOf(m, len); if ((all ? !w.has(a + ' ' + b) : !w.has(a)) && !faces.has(kit + m)) break; }
+    map.set(r.loop, m); wear(r, m);
+  });
+  shirts = {rows, key, map};
+  return map;
+};
 const px = (pts) => pts.map(([y, x]) => 'M' + x + ' ' + y + 'h1v1h-1z').join('');
 const face = (r, size = 22, k = looks().get(r.loop) || r, feel = mood(r)) => {
-  const kits = Object.keys(KIT), [gear, prop] = KIT[Object.hasOwn(KIT, k.avatar ?? '') && k.avatar || (Object.hasOwn(KIT, r.role ?? '') && r.role) || kits[pick(r.loop) % kits.length]];
+  const [gear, prop] = KIT[kitOf(r, k)];
   const grid = FACE_BASE.map((l) => [...l.padEnd(16, '.')]);
   const stamp = (y, x, lines) => lines.forEach((l, i) => [...l].forEach((c, j) => { if (c !== '.') grid[y + i][x + j] = c; }));
   const set = (pts, c) => pts.forEach(([y, x]) => { grid[y][x] = c; });
-  const c = dash.colors, n = pick(r.project || r.loop), m = Number.isInteger(k.look) && k.look > 0 ? k.look : 1 + pick(r.loop) % 999;
-  const hat = c[(n + 1 + Math.floor(m / SKIN.length) % (c.length - 1)) % c.length];
+  const c = dash.colors, m = Number.isInteger(k.look) && k.look > 0 ? k.look : shirtsOf().get(r.loop) || 1 + pick(r.loop) % 999;
+  const [shirt, hat] = shirtOf(m, c.length).map((i) => c[i]);
   set(MARK[Math.floor(m / 315) % 3], 'A');
   set(LOOK_EYES[Math.floor(m / 35) % 3], 'M'); set(LOOK_MOUTH[Math.floor(m / 105) % 3], 'M');
   if (m % 2) set([[7, 5], [7, 10]], 'Q');
@@ -916,7 +942,7 @@ const face = (r, size = 22, k = looks().get(r.loop) || r, feel = mood(r)) => {
     for (let y = 4; y < 10; y++) for (let x = 5; x < 11; x++) if ('EMQ'.includes(grid[y][x])) grid[y][x] = 'F';
     set(MOOD_FACE[feel].filter(([y, x]) => grid[y][x] === 'F'), 'M');
   }
-  const ink = {...FACE_INK, F: SKIN[m % SKIN.length], S: c[n % c.length], s: c[n % c.length], H: hat, h: hat, M: FACE_INK.E, Q: '#ef8f9f'};
+  const ink = {...FACE_INK, F: SKIN[m % SKIN.length], S: shirt, s: shirt, H: hat, h: hat, M: FACE_INK.E, Q: '#ef8f9f'};
   const draw = (g, blink) => { const paths = {};
     g.forEach((row, y) => row.forEach((ch, x) => { if (ch === '.') return; const d = 'M' + x + ' ' + y + 'h1v1h-1z', at = blink && ch === 'E' && y === EYES ? 'eye' : ink[ch];
       paths[at] = (paths[at] || '') + d; if (ch === 's' || ch === 'h') paths.shade = (paths.shade || '') + d;

@@ -26,6 +26,10 @@ for (const [name, motion] of [['moving', 'no-preference'], ['still', 'reduce']])
       const s = face({loop: 'fit', project: 'P'}, 64, {avatar, look: 7}, f); host.append(s);
       const b = s.querySelector('.body').getBBox(); if (b.x < 0 || b.y < 0 || b.x + b.width > 16 || b.y + b.height > 16) out.push(avatar + ' ' + f); s.remove(); }
     return out; });
+  /* within a project no two loops share a shirt while there are shirts to spare, nor a shirt and gear colour after */
+  o.clash = await page.evaluate(() => { const by = new Map(), saved = looks(), len = dash.colors.length;
+    dash.data('loops').data.forEach((r) => { const p = r.project || ''; by.set(p, [...(by.get(p) || []), shirtOf(saved.get(r.loop)?.look || shirtsOf().get(r.loop), len)]); });
+    return [...by].filter(([, v]) => new Set(v.map(([a, b]) => v.length > len ? a + ' ' + b : a)).size < v.length).map(([p]) => p); });
   o.wins = await page.evaluate(() => ['healthy', 'chronic', 'stale', 'missing'].map((status) => mood({loop: 'w', status, history: 'ppfp'})));
   if (name === 'moving') {
     Object.assign(o, await page.evaluate(() => {
