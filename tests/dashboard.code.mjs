@@ -11,6 +11,7 @@ for (const [name, viewport] of [['phone', {width: 390, height: 844}], ['desktop'
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('file://' + file); await page.waitForFunction(() => dash.data('code').status === 'ok');
+  await page.click('#tab-factory'); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const chips = await page.locator('.fx-lens .fx-pill').allTextContents(), views = {};
   for (const chip of chips) {
     await page.locator('.fx-lens .fx-pill', {hasText: new RegExp('^' + chip + '$')}).click();

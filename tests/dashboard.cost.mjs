@@ -21,8 +21,8 @@ const read = () => page.evaluate(() => {
     width: document.documentElement.scrollWidth - innerWidth};
 });
 await page.goto('file://' + file); await page.waitForFunction(() => dash.data('costs').status === 'ok'); await settle(pause);
-const out = {pill: await page.textContent('button[aria-label$="open Cost"]')};
-await page.click('button[aria-label$="open Cost"]'); await settle(pause);
+const out = {pill: await page.textContent('.fx-gl[aria-label^="This week"]')};
+await page.click('.fx-gl[aria-label^="This week"]'); await settle(pause);
 out.week = await read();
 const scroll = (top) => page.evaluate(([top, smooth]) => document.querySelector('.fx-sheet').scrollTo({top, behavior: smooth ? 'smooth' : 'auto'}), [top, !!video]);
 await scroll(99999); await settle(pause * 2);

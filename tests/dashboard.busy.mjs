@@ -45,6 +45,7 @@ out.later = await read(page);
 if (video) { await page.locator('.fx-busy').first().click(); await page.waitForTimeout(2500); }
 await ctx.close();
 ({ctx, page} = await open({viewport: {width: 1280, height: 900}}));
+await page.click('#tab-factory'); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 out.desktop = await read(page);
 /* the redraw when a run's trust runs out keeps the graph where the reader left it */
 await page.click('[data-cv="in"]'); const zoom = await page.evaluate(() => CV.s); await page.waitForTimeout(5000);
