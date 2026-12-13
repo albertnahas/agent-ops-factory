@@ -281,11 +281,11 @@ const sheet = async (id) => { await page.evaluate((id) => openSheet({kind: 'loop
     mission: document.querySelector('.fx-sheet .fx-mission')?.textContent ?? null,
     md: ((m, t) => m && {heads: t(m, 'h4'), items: t(m, 'li'), strong: t(m, 'strong'), code: t(m, 'code'), marks: /\*\*|`|#|\n-/.test(m.textContent)})(
       document.querySelector('.fx-sheet [data-kind="mission"]'), (m, s) => [...m.querySelectorAll(s)].map((e) => e.textContent)),
-    win: document.querySelector('.fx-sheet [data-kind="win"] .fx-fact')?.textContent ?? null, winLink: document.querySelector('.fx-sheet [data-kind="win"] a')?.href ?? null,
+    win: document.querySelector('.fx-sheet [data-kind="win"] .fx-fact')?.textContent ?? null, winTone: document.querySelector('.fx-sheet [data-kind="win"]')?.dataset.tone ?? null, winLink: document.querySelector('.fx-sheet [data-kind="win"] a')?.href ?? null,
     bubbles: document.querySelectorAll('.fx-sheet .fx-bubble').length, more: document.querySelector('.fx-sheet [data-more]')?.textContent ?? null}));
   return {...s, ...await page.evaluate(missionShown)}; };
 const drawerOf = await page.evaluate(() => { const rows = dash.data('loops').data.filter(registered), said = (r) => talkOf(r.loop).filter((e) => e.at).length;
-  return {mission: rows.find((r) => r.mission)?.loop, none: rows.find((r) => !r.mission)?.loop, chatty: rows.sort((a, b) => said(b) - said(a))[0]?.loop}; });
+  return {mission: rows.find((r) => r.mission)?.loop, none: rows.find((r) => !r.mission && !r.impact_known)?.loop, missed: rows.find((r) => r.impact_known && !r.impact)?.loop, chatty: rows.sort((a, b) => said(b) - said(a))[0]?.loop}; });
 const chat = {};
 if (drawerOf.mission) {
   chat.mission = await sheet(drawerOf.mission);
@@ -313,6 +313,7 @@ if (literal) {
   await close();
 }
 if (drawerOf.none) { chat.none = await sheet(drawerOf.none); await close(); }
+if (drawerOf.missed) { chat.missed = await sheet(drawerOf.missed); await close(); }
 if (drawerOf.chatty) {
   chat.talk = await sheet(drawerOf.chatty);
   chat.talk.newest = await page.evaluate(() => document.querySelector('.fx-sheet .fx-chat > li:last-child p')?.textContent ?? null);
@@ -336,8 +337,9 @@ if (scope && other) await page.selectOption('#scope', other);
 ms.scope = await timed(() => page.selectOption('#scope', scope));
 /* on Today, for the scope: the loops doing best in Fleet health, and in Needs you those below their Floor, each its name and its line */
 await page.click('#tab-today'); await frames();
-const board = await page.evaluate(() => ({wins: [...document.querySelectorAll('[data-draw="wins"] button')].map((b) => [b.querySelector('small').textContent, b.querySelector('span').textContent]),
-  behind: [...document.querySelectorAll('#needs [data-behind] .fx-row')].map((b) => [b.querySelector('bdi').textContent, b.querySelector('.t small').textContent])}));
+const board = await page.evaluate(() => { const card = (b) => [b.querySelector('small').textContent, b.querySelector('span').textContent];
+  return {wins: [...document.querySelectorAll('[data-draw="wins"] button')].map(card), far: [...document.querySelectorAll('[data-draw="behind"] button')].map(card),
+  behind: [...document.querySelectorAll('#needs [data-behind] .fx-row')].map((b) => [b.querySelector('bdi').textContent, b.querySelector('.t small').textContent])}; });
 await page.click('#tab-factory'); await frames();
 /* the recent chips: both picks, in name order, the one showing pressed; tapping it goes back to All, tapping it again returns */
 const recentChips = () => page.$$eval('.fx-recent button', (bs) => bs.map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')));
