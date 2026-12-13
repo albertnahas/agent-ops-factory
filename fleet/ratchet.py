@@ -3,24 +3,28 @@
 Goods the dashboard reads (fleet/README.md, "Raising the bar").
   Target met: its Orders' Next check is today or past and its latest Good meets the Target. The supervisor decides the raise
   there, so no number is proposed.
-  Floor raise: on the safe side of its Floor in each of the last 4 weeks, one value a week: the latest valued reading of that
+  Floor raise: on the safe side of its Floor in each of the last 4 weeks, one value a week: the worst valued reading of that
   ISO week (a running total's value is already its 7-day gain). Proposed: the worst of those 4, never looser. The weeks end
-  with this week, or last week while this one has no value yet; a week with no value means no candidate.
+  with this week, or last week while this one has no value yet; a week with no value means no candidate, and neither does a
+  Floor that is a share (`%` right after its number) over a Good that isn't, or the other way round. The loop's parent
+  decides it: its Parent, or the chief for a loop whose Parent is blank or you, the chief's own included.
 Prints one line a candidate, or with --json {"date", "candidates": [...]}. With --record it also appends each Target
 candidate to the achievements ledger (config key `achievements`), once per loop and Target, so a met goal outlives the Target
-line raised over it, and the JSON lists those it added under "recorded"."""
+line raised over it, and the JSON lists those it added under "recorded". It also keeps the level-change ledger (config key
+`levels`): each loop's Floor and Target as last seen, and a row for each change since, with the commit that made it, which
+the JSON lists under "changed". A loop seen the first time is only noted, so nothing is announced then."""
 import datetime as dt, json, math, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fleet import C, LEVEL, ahead, checks, clock, goal, level, lines, memo_checkouts, num, tables, where
+from fleet import C, LEVEL, ahead, checks, clock, git, goal, level, lines, links, memo_checkouts, num, on_github, tables, where
 
 WEEKS = 4  # the Floor's, the founder's number
 
-def weekly(rs, now, n):
-    """[(ISO week, value)] for the n weeks ending with this week (last week while this one has no value), or None."""
-    latest = {}
-    for r in rs:  # oldest first, so each week keeps its latest value
-        if num(r.get("value")): latest[tuple(r["at"].isocalendar())[:2]] = r["value"]
+def weekly(rs, now, n, better):
+    """[(ISO week, its worst value)] for the n weeks ending with this week (last week while this one has no value), or None."""
+    latest, worst = {}, min if better == "higher" else max
+    for r in rs:
+        if num(r.get("value")): w = tuple(r["at"].isocalendar())[:2]; latest[w] = worst(latest.get(w, r["value"]), r["value"])
     end = now if tuple(now.isocalendar())[:2] in latest else now - dt.timedelta(weeks=1)
     weeks = [tuple((end - dt.timedelta(weeks=i)).isocalendar())[:2] for i in reversed(range(n))]
     return [("%d-W%02d" % w, latest[w]) for w in weeks] if all(w in latest for w in weeks) else None
@@ -49,14 +53,26 @@ def target(reg, g, rs, now):
             "better": level(g["target"])[1], "current": level(g["target"])[0], "value": last["value"], "as_of": last["at"].date().isoformat(),
             "checkpoint": nxt.isoformat(), "text": g["target"], "from": g["target_line"]}
 
-def floor(reg, g, rs, now):
+def parents():
+    """Loop -> the loop that decides its Floor raise: its Parent, else the chief (also for the chief itself), else you."""
+    ls = links(*tables())[0]
+    chief = next((l for l, x in ls.items() if x["role"] == "chief"), "you")
+    return {l: x["supervisor"] if x["supervisor"] not in (None, "you") else chief for l, x in ls.items()}
+
+def share(text):
+    """Whether a Floor's level is a share: `%` right after its number."""
+    m = LEVEL.search(text)
+    return text[m.end(2):m.end(2) + 1] == "%"
+
+def floor(reg, g, rs, now, parent):
     lv, line = level(g["floor"]), g["floor_line"]
-    weeks = lv and weekly(rs, now, WEEKS)
+    valued = [r for r in rs if num(r.get("value"))]
+    weeks = lv and valued and share(g["floor"]) == (valued[-1].get("unit") == "%") and weekly(rs, now, WEEKS, lv[1])
     if not weeks or any(ahead(lv[0], v, lv[1]) for _, v in weeks): return None
     values = [v for _, v in weeks]
     proposed = nice(min(values) if lv[1] == "higher" else max(values), lv[1])
     if not ahead(proposed, lv[0], lv[1]): return None
-    c = {"loop": reg["Loop"], "project": reg.get("Project", ""), "kind": "floor", "owner": "founder", "file": where(g["charter_file"]),
+    c = {"loop": reg["Loop"], "project": reg.get("Project", ""), "kind": "floor", "owner": "parent", "parent": parent, "file": where(g["charter_file"]),
          "better": lv[1], "current": lv[0], "proposed": proposed, "text": g["floor"],
          "weeks": [{"week": w, "value": v} for w, v in weeks], "from": line, "to": change(line, proposed)}
     aim = level(g["target"])
@@ -64,12 +80,45 @@ def floor(reg, g, rs, now):
     return c
 
 def candidates():
-    now, by, roots = clock(), checks(), memo_checkouts()
-    out = []
+    """The day's candidates, and each loop's goal and parent for record()."""
+    now, by, roots, up = clock(), checks(), memo_checkouts(), parents()
+    out, goals = [], []
     for reg in tables()[0]:
-        g = goal(reg, roots)
-        out += filter(None, (f(reg, g, by.get(reg["Loop"], []), now) for f in (target, floor)))
-    return {"date": now.date().isoformat(), "candidates": out}
+        loop, g = reg["Loop"], goal(reg, roots)
+        rs = by.get(loop, [])
+        out += filter(None, (target(reg, g, rs, now), floor(reg, g, rs, now, up[loop])))
+        goals.append((loop, g, up[loop]))
+    return {"date": now.date().isoformat(), "candidates": out}, goals
+
+def said(text):
+    """A Floor or Target's level as written, `at least 40%`, or the whole text when it has none."""
+    m = LEVEL.search(text)
+    return text[m.start():m.end(2) + share(text)] if m else text
+
+def commit(path):
+    """(subject, link) of the newest commit to a file: on its repo's default branch when it's on GitHub, else its checkout's HEAD."""
+    g = on_github(path)
+    sha, _, subject = git(path.parent, "log", "-1", "--format=%H%x09%s", *([g[1], "--", f":(top){g[2]}"] if g else ["--", path.name])).partition("\t")
+    return subject or None, g and sha and f"https://github.com/{g[0]}/commit/{sha}"
+
+def levels(date, goals):
+    """Appends a row for each Floor and Target changed since the ledger last saw it, and a seed row for one it never saw; returns the changes."""
+    last = {(r["loop"], r["kind"]): r["new"] for r in map(json.loads, filter(str.strip, lines(C["levels"])))}
+    rows, changed = [], []
+    for loop, g, parent in goals:
+        for kind, f in (("floor", g["charter_file"]), ("target", g["orders_file"])):
+            new, old = g[kind], last.get((loop, kind))
+            if not new or new == old: continue
+            row = {"date": date, "loop": loop, "kind": kind, "new": new}
+            if old:
+                reason, link = commit(f)
+                row = {"date": date, "loop": loop, "about": loop, "from": parent, "to": "you", "kind": kind, "old": old, "new": new,
+                       "subject": f"{kind.title()} {said(old)} -> {said(new)}" + (f": {reason}" if reason else ""), "link": link}
+                changed.append(row)
+            rows.append(row)
+    if rows:
+        with open(C["levels"], "a") as out: out.write("".join(json.dumps(r) + "\n" for r in rows))
+    return changed
 
 def record(r):
     """Appends each Target candidate not yet in the achievements ledger as {date, loop, project, target, value, checkpoint, file}; returns them."""
@@ -83,11 +132,11 @@ def record(r):
     return new
 
 if __name__ == "__main__":
-    r = candidates()
-    if "--record" in sys.argv: r["recorded"] = record(r)
+    r, goals = candidates()
+    if "--record" in sys.argv: r["recorded"], r["changed"] = record(r), levels(r["date"], goals)
     if "--json" in sys.argv: print(json.dumps(r)); sys.exit()
     for c in r["candidates"]:
         if c["kind"] == "target": print(f"Target met {c['loop']} (supervisor): {c['value']} against {c['current']} at its {c['checkpoint']} checkpoint in {c['file']}: `{c['from']}`")
-        else: print(f"Floor raise {c['loop']} (founder): {c['current']} -> {c['proposed']} from weeks " + ", ".join(str(w["value"]) for w in c["weeks"])
+        else: print(f"Floor raise {c['loop']} (parent {c['parent']}): {c['current']} -> {c['proposed']} from weeks " + ", ".join(str(w["value"]) for w in c["weeks"])
                     + f" in {c['file']}: `{c['from']}` -> `{c['to']}`" + (f" ({c['note']})" if "note" in c else ""))
     if not r["candidates"]: print("no ratchet candidates")
