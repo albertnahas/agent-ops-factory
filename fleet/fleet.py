@@ -1262,7 +1262,7 @@ def with_prs(said):
 
 def talk(rows, now):
     """What loops tell each other, read where they already write it: each loop's Orders (its standing orders, and the
-    Changes lines its supervisor adds), commits to its charter on its default branch (its rules changing), the Escalations and Orders requests of its latest report, and the logs and files
+    Changes lines its supervisor adds), commits to its charter on its default branch (its rules changing), each dated report in the window with its gist, the Escalations and Orders requests of its latest report, and the logs and files
     `talk` in fleet.json names: JSON-lines logs of sent messages ({date, subject, and from or loop, to}) and files whose
     commits are the news (a queue). A sender named by its job label is shown as its loop; one nothing names stays unknown. One line each, newest first,
     within `talk.days` (14); standing orders carry no date and come last. Its detail is what that line leaves out, to read on a
@@ -1273,7 +1273,7 @@ def talk(rows, now):
     loops = {r["loop"]: r for r in rows if r.get("orders_file") or r.get("report_file") or r.get("charter")}
     alias = {r["job"]: r["loop"] for r in rows if r.get("job")}
     scope = lambda *names: next((loops[n]["scope"] for n in names if n in loops), "General")
-    said = []
+    said, folders = [], set()
     full = lambda src, text: (t := plain(src, DETAIL)) != text and t or None
     add = lambda src=None, **e: said.append({k: e.get(k) for k in TALK} | {"scope": scope(e.get("loop"), e.get("from"), e.get("to")),
                                                                          "detail": e.get("detail") or full(src or e["text"], e["text"]), "src": src or e["text"]})
@@ -1295,9 +1295,16 @@ def talk(rows, now):
             for t, subject, url in commits(r["charter_file"], since):
                 add(kind="rule", at=t, to=loop, loop=loop, text=plain(subject), src=subject, link=url)
         f = r.get("report_file")
+        # every dated report in the window, its gist (the first 3 items of its TL;DR or summary, else of the file) to read
+        # on the page without opening it, once for loops that share a report folder; the latest one's escalations and requests too
+        for n in [n for n in dated(f.parent) if re.fullmatch(r"\d{4}-\d\d-\d\d\.md", n) and n[:10] >= since] if f and f.parent not in folders else []:
+            md = read(f.parent / n)
+            gist = (items_under(md, r"tl;? ?dr|summary") or [plain(m, DETAIL) for m in re.findall(r"^\s*(?:[-*]|\d+[.)])\s+(\S.*)$", md, re.M)])[:3]
+            add(kind="report", at=n[:10], loop=loop, to=r.get("read_by"), text=f"{n[:10]} report", detail="\n".join(gist) or None,
+                link=where(f.parent / n), **{"from": loop})
+        if f: folders.add(f.parent)
         if f and DAY.search(f.name) and DAY.search(f.name).group(0) >= since:
             day, md = DAY.search(f.name).group(0), read(f)
-            add(kind="report", at=day, loop=loop, to=r.get("read_by"), text=f"{day} report", link=r["report"], **{"from": loop})
             for t in items_under(md, "escalat"):
                 add(kind="escalation", at=day, loop=loop, to=r.get("escalates_to") or "you", text=plain(t), src=t, link=r["report"], **{"from": loop})
             for t in items_under(md, "orders? requests?"):
