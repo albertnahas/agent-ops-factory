@@ -128,7 +128,7 @@ A grade judges a PR when it merges; the revert rate reads whether the grade held
 
 ### Code health
 
-The other numbers say whether the loops run well; code health says whether they leave each codebase better. Pick a project in the chips above the Factory graph and its loops stay bright, the loops their chains reach dim, and a card a repo shows above them: the four DORA numbers, each with a 12-week line, the files changed most, and how the factory works on that repo.
+The other numbers say whether the loops run well; code health says whether they leave each codebase better. Pick a project in the chips above the Factory graph and its loops stay bright, the loops their chains reach dim, and a card a repo shows above them, folded to its title row until opened: the four DORA numbers, each with a 12-week line, the files changed most, and how the factory works on that repo.
 
 These are health, never goals. No Good, Floor or Target reads them and the improver never aims at them (`improver/IMPROVER.md`): an agent factory can lift deploy frequency for free by cutting PRs smaller, so a number chased here stops saying anything.
 
