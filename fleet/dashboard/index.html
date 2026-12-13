@@ -41,6 +41,7 @@
 .fx-list > li.fx-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .fx-list > li.fx-side > .fx-more { grid-column: 1 / -1; }
 .fx-side > .fx-acts { padding-right: 14px; flex-wrap: nowrap; }
+@media (max-width: 639px) { .fx-list > li.fx-side { grid-template-columns: minmax(0, 1fr); } .fx-side > .fx-acts { padding: 0 14px 10px 35px; margin-top: -4px; } }
 .fx-row .st { font-weight: var(--cds-font-weight-medium); }
 .fx-row .st[data-tone="bad"] { color: var(--color-bad); }
 .fx-row .st[data-tone="warn"] { color: var(--color-warn); }
