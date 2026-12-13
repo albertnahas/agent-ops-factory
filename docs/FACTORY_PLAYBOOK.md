@@ -165,7 +165,7 @@ After the two header lines, it's one line per item with seven fields, so the das
 - It does the items that are due and owned by the chief of staff.
 - It turns each follow-up it finds into a new dated line.
 - It moves each finished item to a done log as a single line, and that log is where you count the "three in 30 days".
-- It keeps the queue under 30 open items.
+- It keeps the queue within its cap, `queue_cap` in `chief.json` beside the queue (50 by default). Over it, it closes the oldest lines agents filed, never one you wrote or own: those are asks waiting on you.
 - A queue line names work. It grants no permission. The chief of staff never does an X-class action from the queue. It sets the owner to you and writes down exactly what you need to do.
 
 The kit ships this chief of staff as an opt-in built-in loop ([templates/builtins/](https://github.com/albertnahas/agent-ops-kit/tree/main/templates/builtins)). `new-loop --chief` installs it and `new-loop --retire chief` removes it, handing its loops back to you. Every chief's runner, the built-in or a loop you give Role `chief`, runs the heartbeat first, so the chief reads a fresh `ALERTS.md` whatever time either is scheduled. The heartbeat still alerts you directly, so a broken chief can't hide a failure.
