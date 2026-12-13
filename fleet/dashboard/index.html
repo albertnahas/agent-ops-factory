@@ -1565,8 +1565,8 @@ const IMPACT_NONE = 'Not reported yet. It says what it delivered from its next r
 const missedText = (r) => r.missed ? 'Missed: ' + r.missed
   : r.impact_since ? 'Nothing delivered outside the fleet since ' + dayMonth(String(r.impact_since)) : 'Nothing delivered outside the fleet yet';
 const loopWin = (r) => {
-  const box = section('win', 'Latest impact', r.impact ? 'ok' : null), a = linkBtn(r.impact_link, 'Open report');
-  box.append(fact('trophy', r.impact ? r.impact + ' · ' + dayMonth(String(r.impact_at)) : r.impact_known ? missedText(r) + (r.missed ? ' · ' + dayMonth(String(r.missed_at)) : '') : IMPACT_NONE));
+  const short = !r.impact && r.impact_known, box = section('win', 'Latest impact', r.impact ? 'ok' : short ? 'warn' : null), a = linkBtn(r.impact_link, 'Open report');
+  box.append(fact(short ? 'alert' : 'trophy', r.impact ? r.impact + ' · ' + dayMonth(String(r.impact_at)) : r.impact_known ? missedText(r) + (r.missed ? ' · ' + dayMonth(String(r.missed_at)) : '') : IMPACT_NONE));
   if (a) { const acts = el('div', 'fx-acts'); acts.append(a); box.append(acts); }
   return box;
 };
