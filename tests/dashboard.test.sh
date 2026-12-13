@@ -258,6 +258,13 @@ expect "link: All projects on the Factory clears the link, and an old #feeds sti
 
 # the cost window, on the demo fleet: its figures, its lists for 7 and 30 days, a loop from it and back, at phone width
 bash tests/fleet-demo.sh "$AGENT_OPS_DIR/demo" >/dev/null && perl -e 'alarm 60; exec @ARGV' node tests/dashboard.cost.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/cost.json"
+# living faces: each mood's pose and motion, the variety, the big face in the drawer, still poses with reduced motion
+perl -e 'alarm 60; exec @ARGV' node tests/dashboard.faces.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/faces.json"
+fc() { jq -e "$1" "$AGENT_OPS_DIR/faces.json" >/dev/null; }
+expect "faces: fine blinks, glances and fidgets; working bobs and works its prop; down greys out under a waving red flag; asleep puts the prop away under drifting Zs; just won hops with sparkles" "fc '.moving.poses | [.ok.eye, .ok.glance, .ok.work] == [\"fx-blink\", \"fx-glance\", \"fx-fidget\"] and [.run.body, .run.work] == [\"fx-bob\", \"fx-work\"] and .fail.flag and .fail.wave == \"fx-wave\" and .fail.grey == \"grayscale(1)\" and (.pause.prop | not) and .pause.drift == \"fx-drift\" and .win.hop == \"fx-hop\" and .win.sparks == 2'"
+expect "faces: with reduced motion nothing moves and every pose holds" "fc '[.still.poses[] | .eye, .glance, .body, .work, .wave, .drift, .hop] | map(select(. != null)) | all(. == \"none\")' && fc '.still.poses.fail.flag and .still.poses.pause.zz and .still.poses.win.sparks == 2'"
+expect "faces: no two loops look alike, each keeps its own time, and a failing loop's face is down" "fc '.moving.distinct == .moving.rows and .moving.times > (.moving.rows / 2) and .moving.failing and .moving.sideways == 0'"
+expect "faces: a loop's drawer opens on its face, big, with its mood in a word; nothing threw" "fc '.moving.hero == {first: true, size: \"112\", mood: \"Down\", sideways: 0} and .errors == []'"
 # search on Today and the Review tab, at desktop and phone width
 perl -e 'alarm 60; exec @ARGV' node tests/dashboard.review.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/review.json"
 rv() { jq -e "$1" "$AGENT_OPS_DIR/review.json" >/dev/null; }
@@ -294,10 +301,10 @@ expect "cost: says once what the cost is and isn't; no page errors; nothing wide
 # stops once the builder's trust in the run runs out, at phone width, on the desktop graph and with reduced motion
 perl -e 'alarm 90; exec @ARGV' node tests/dashboard.busy.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/busy.json"
 b() { jq -e "$1" "$AGENT_OPS_DIR/busy.json" >/dev/null; }
-expect "busy: two running loops shine green like a failing one does red, and work, on the phone; the one whose trust ran out before the page opened doesn't" "b '.phone.busy == [\"blog-writer\", \"shop-daily-ops\"] and .phone.faces == 2 and [.phone.glow, .phone.bob, .phone.blink] == [\"fx-shine\", \"fx-bob\", \"fx-blink\"]'"
+expect "busy: two running loops shine green like a failing one does red, and their faces bob and work their prop, on the phone; the one whose trust ran out before the page opened doesn't" "b '.phone.busy == [\"blog-writer\", \"shop-daily-ops\"] and .phone.faces == 2 and [.phone.glow, .phone.bob, .phone.work] == [\"fx-shine\", \"fx-bob\", \"fx-work\"]'"
 expect "busy: a bar fills toward the usual length, and slides once a run is past it; the tooltip says since when and how long it usually takes" "b '.phone.bars == [\"fx-prog\", \"fx-prog over\"] and (.phone.title | test(\"^Running now, since [0-9]{2}:[0-9]{2}, usually about [0-9]+ min\$\"))'"
 expect "busy: a run stops glowing by itself once its trust runs out, with no new data, and no row changes size" "b '.later.busy == [\"shop-daily-ops\"] and .later.faces == 1 and .later.size == .phone.size'"
-expect "busy: the desktop graph's chips pulse green as failing ones pulse red, and its zoom survives the redraw; reduced motion keeps the green marks and bar, with nothing moving" "b '(.desktop.busy | length == 2) and .desktop.pulse == \"fx-pulse-ok\" and .desktop.kept == {busy: [\"shop-daily-ops\"], zoom: true}' && b '.still.busy == .phone.busy and [.still.glow, .still.bob, .still.blink] == [\"none\", \"none\", \"none\"]'"
+expect "busy: the desktop graph's chips pulse green as failing ones pulse red, and its zoom survives the redraw; reduced motion keeps the green marks and bar, with nothing moving" "b '(.desktop.busy | length == 2) and .desktop.pulse == \"fx-pulse-ok\" and .desktop.kept == {busy: [\"shop-daily-ops\"], zoom: true}' && b '.still.busy == .phone.busy and [.still.glow, .still.bob, .still.work] == [\"none\", \"none\", \"none\"]'"
 expect "busy: no page errors; nothing wider than the phone" "b '.errors == [] and .phone.width == 0 and .still.width == 0'"
 
 # the project lens, on the demo with made-up code health for Shop: a chip a project with a codebase, its strip above its
