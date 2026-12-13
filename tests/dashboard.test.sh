@@ -258,6 +258,19 @@ expect "link: All projects on the Factory clears the link, and an old #feeds sti
 
 # the cost window, on the demo fleet: its figures, its lists for 7 and 30 days, a loop from it and back, at phone width
 bash tests/fleet-demo.sh "$AGENT_OPS_DIR/demo" >/dev/null && perl -e 'alarm 60; exec @ARGV' node tests/dashboard.cost.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/cost.json"
+# search on Today and the Review tab, at desktop and phone width
+perl -e 'alarm 60; exec @ARGV' node tests/dashboard.review.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/review.json"
+rv() { jq -e "$1" "$AGENT_OPS_DIR/review.json" >/dev/null; }
+expect "search: Cmd or Ctrl+K from another tab opens Today with the search focused" "rv '[.desk, .phone][] | .key.pane == \"today\" and .key.focused == \"find\"'"
+expect "search: a query keeps only the loops and Needs you rows it matches; the glance stays whole" "rv '[.desk, .phone][] | .growth.loops == [\"shop-growth\"] and .growth.attn == [\"shop-growth\"] and .growth.glance == .all.glance'"
+expect "search: with no match each list says so" "rv '.desk.none.empty == [\"No loop that needs a look matches.\", \"Nothing waiting on you matches.\", \"No loop matches “zzzz”.\"]'"
+expect "search: Escape clears it and every loop comes back; with a drawer open, / leaves the keyboard to the drawer" "rv '[.desk, .phone][] | .cleared.q == \"\" and (.cleared.loops | length) == (.all.loops | length) and .drawer.sheet and .drawer.focused != \"find\"'"
+expect "review: the last 7 days of reports, newest first by day, each with its 3-line gist, counted on the tab" "rv '[.desk, .phone][] | .first.badge == \"12\" and .first.rows == 12 and .first.days[0:2] == [\"Today\", \"Yesterday\"] and (.first.days | length) == 6 and .first.gist and (.first.label | startswith(\"Looks good, \")) and .first.sideways == 0'"
+expect "review: Looks good clears one, counts it out and moves focus to the next; a reload keeps it and the link opens Review" "rv '[.desk, .phone][] | .one.badge == \"11\" and .one.rows == 11 and .one.focus == \"ok\" and .one.more == \"Show 1 read\" and .kept.badge == \"11\" and .hash == \"#review\"'"
+expect "review: a report two loops share is one item naming both; Mark unread puts focus on the one put back; Feeds keeps a loop's newest report only" "rv '[.desk, .phone][] | .first.shared > 0 and .undone.focusKey == .undone.want and .feeds'"
+expect "review: blocked storage still clears for the page's life, and a reader behind the builder's time zone sees today's reports as Today" "rv '.odd.first.days[0] == \"Today\" and (.odd.first.days | map(select(. == \"Today\")) | length) == 1 and .odd.one.badge == ((.odd.first.badge | tonumber) - 1 | tostring)'"
+expect "search: Cmd+K from the expanded graph closes it and focuses the search" "rv '.desk.big.pane == \"today\" and .desk.big.focused == \"find\" and (.desk.big.inert | not)'"
+expect "review: the read ones show on request, and Mark unread puts one back; nothing threw" "rv '[.desk, .phone][] | .shown.read == 1 and .undone.badge == \"12\" and .undone.read == 0' && rv '.errors == []'"
 # the Factory's three views: Graph, List and Timeline, at desktop and phone width
 perl -e 'alarm 60; exec @ARGV' node tests/dashboard.views.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/views.json"
 v() { jq -e "$1" "$AGENT_OPS_DIR/views.json" >/dev/null; }

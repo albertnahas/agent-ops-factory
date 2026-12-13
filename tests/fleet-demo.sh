@@ -26,7 +26,10 @@ for c in OPS:ops SOCIAL:social; do
   printf '# Shop %s loop\n\nRead [orders/%s.md](./orders/%s.md) right after this file.\n\n## Report\n\n`reports/%s/YYYY-MM-DD.md`\n' \
     "${c#*:}" "${c#*:}" "${c#*:}" "${c#*:}" > "$AGENT_OPS_DIR/charters/SHOP_${c%:*}.md"
   printf '# Orders\n' > "$AGENT_OPS_DIR/charters/orders/${c#*:}.md"
-  for d in 2 1 0; do printf '# Report\n' > "$AGENT_OPS_DIR/charters/reports/${c#*:}/$(day "$d" 6 | cut -c1-10).md"; done
+  for d in 5 4 3 2 1 0; do  # a report a day, its TL;DR what the Review tab shows
+    printf '# Report\n\n## TL;DR\n\n- %s orders shipped, refunds: %s.\n- The checkout test %s.\n- Nothing waits on you.\n\n## Numbers\n\n- orders %s\n' \
+      $((30 + d * 3)) $((d % 3)) "$([ $((d % 4)) = 1 ] && echo 'failed once, then passed' || echo passed)" $((30 + d * 3)) > "$AGENT_OPS_DIR/charters/reports/${c#*:}/$(day "$d" 6 | cut -c1-10).md"
+  done
 done
 # The ops charter keeps a Floor in its Mission and its Orders raise the bar, so one loop shows its Floor and Target and the rest "Good: not set".
 printf '\n## Mission\n\n<!-- mission -->\nShoppers get their orders.\n\n- **Floor:** at least 30 orders a week\n- **Source:** the orders table\n<!-- /mission -->\n' >> "$AGENT_OPS_DIR/charters/SHOP_OPS.md"
