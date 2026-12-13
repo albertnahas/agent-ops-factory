@@ -904,27 +904,41 @@ const MOOD_FACE = {  /* eyes and mouth, drawn on skin only, over a face cleared 
 const kitOf = (r, k = r) => { const kits = Object.keys(KIT); return Object.hasOwn(KIT, k.avatar ?? '') && k.avatar || (Object.hasOwn(KIT, r.role ?? '') && r.role) || kits[pick(r.loop) % kits.length]; };
 /* a look's shirt and gear colours, as indexes into the chart colours; the gear is never the shirt's */
 const shirtOf = (m, len) => { const s = Math.floor(m / 35) % len; return [s, (s + 1 + Math.floor(m / SKIN.length) % (len - 1)) % len]; };
-/* the look of every loop with none saved. Saved looks keep theirs; then, in name order, each other loop takes its name's
-   look moved on to the next whose shirt no loop of its project wears yet, or once all are worn, whose shirt and gear
-   together none does, and never one a loop of the same kit already wears. So no two faces match, and a new loop moves at
-   most the ones it would match */
+/* what a fleet's faces wear: in each project its shirts and its shirt-and-gear pairs, and across the fleet every kit with
+   its look. next(r, kit, m) is the first look from m on that no face of that kit wears, with a shirt r's project doesn't
+   wear yet, or once it wears all of them, a shirt and gear it doesn't, or once it wears all of those, any */
+const wardrobe = (len) => {
+  const by = new Map(), faces = new Set(), of = (r) => by.get(r.project || '') || by.set(r.project || '', {s: new Set(), p: new Set()}).get(r.project || '');
+  return {
+    wear: (r, kit, m) => { const w = of(r), [a, b] = shirtOf(m, len); w.s.add(a); w.p.add(a + ' ' + b); faces.add(kit + ' ' + m); },
+    next: (r, kit, m) => {
+      const w = of(r), shirts = w.s.size < len, pairs = w.p.size < len * (len - 1);
+      for (let i = 0; i < 999; i++, m = m % 999 + 1) { const [a, b] = shirtOf(m, len);
+        if (!faces.has(kit + ' ' + m) && (shirts ? !w.s.has(a) : !pairs || !w.p.has(a + ' ' + b))) return m; }
+      return m;
+    },
+  };
+};
+/* every loop's look: its saved one, else, in name order, its name's look moved on to the wardrobe's next. A loop added or
+   removed can move the looks of loops after it in name order. dress(but) is the wardrobe of every loop but one, for Shuffle */
 let shirts = {};
 const shirtsOf = () => {
   const l = dash.data('loops'), rows = l.status === 'ok' ? l.data : [], saved = looks(), len = dash.colors.length;
-  const key = rows.map((r) => r.loop + ' ' + saved.get(r.loop)?.look).join();
+  const key = rows.map((r) => r.loop + ' ' + saved.get(r.loop)?.look + ' ' + saved.get(r.loop)?.avatar).join();
   if (shirts.rows === rows && shirts.key === key) return shirts.map;
-  const map = new Map(), worn = new Map(), faces = new Set(), lookIn = (r) => Number.isInteger(saved.get(r.loop)?.look) ? saved.get(r.loop).look : null;
-  const wear = (r, m) => { const w = worn.get(r.project || '') || worn.set(r.project || '', new Set()).get(r.project || ''), [a, b] = shirtOf(m, len); w.add(a); w.add(a + ' ' + b); faces.add(kitOf(r, saved.get(r.loop)) + ' ' + m); };
-  rows.filter(lookIn).forEach((r) => wear(r, lookIn(r)));
+  const map = new Map(), w = wardrobe(len), lookIn = (r) => Number.isInteger(saved.get(r.loop)?.look) ? saved.get(r.loop).look : null;
+  rows.filter(lookIn).forEach((r) => { map.set(r.loop, lookIn(r)); w.wear(r, kitOf(r, saved.get(r.loop)), lookIn(r)); });
   rows.filter((r) => !lookIn(r)).sort((a, b) => String(a.loop).localeCompare(String(b.loop))).forEach((r) => {
-    const w = worn.get(r.project || '') || new Set(), all = [...Array(len).keys()].every((i) => w.has(i));
-    let m = 1 + pick(r.loop) % 999;
-    const kit = kitOf(r, saved.get(r.loop)) + ' ';
-    for (let i = 0; i < 999; i++, m = m % 999 + 1) { const [a, b] = shirtOf(m, len); if ((all ? !w.has(a + ' ' + b) : !w.has(a)) && !faces.has(kit + m)) break; }
-    map.set(r.loop, m); wear(r, m);
+    const kit = kitOf(r, saved.get(r.loop)), m = w.next(r, kit, 1 + pick(r.loop) % 999);
+    map.set(r.loop, m); w.wear(r, kit, m);
   });
   shirts = {rows, key, map};
   return map;
+};
+const dress = (but) => {
+  const l = dash.data('loops'), saved = looks(), map = shirtsOf(), w = wardrobe(dash.colors.length);
+  (l.status === 'ok' ? l.data : []).filter((r) => r.loop !== but && map.has(r.loop)).forEach((r) => w.wear(r, kitOf(r, saved.get(r.loop)), map.get(r.loop)));
+  return w;
 };
 const px = (pts) => pts.map(([y, x]) => 'M' + x + ' ' + y + 'h1v1h-1z').join('');
 const face = (r, size = 22, k = looks().get(r.loop) || r, feel = mood(r)) => {
@@ -1655,7 +1669,9 @@ const lookEditor = (r, box) => {
   const kits = Object.keys(KIT), shuffle = el('button', 'fx-btn'), save = el('button', 'fx-btn'), cancel = el('button', 'fx-btn', 'Cancel');
   shuffle.type = save.type = cancel.type = 'button'; shuffle.dataset.shuffle = ''; save.dataset.save = '';
   shuffle.append(icon('shuffle', 14), 'Shuffle'); save.append(icon('check', 14), 'Save');
-  shuffle.onclick = () => { let look; do look = 1 + Math.floor(Math.random() * 999); while (look === e.look); e.avatar = kits[Math.floor(Math.random() * kits.length)]; e.look = look; show(); };
+  /* a random kit and look that no other face wears, with a shirt the project has free while it has one */
+  shuffle.onclick = () => { const w = dress(r.loop); let look; e.avatar = kits[Math.floor(Math.random() * kits.length)];
+    do look = w.next(r, e.avatar, 1 + Math.floor(Math.random() * 999)); while (look === e.look); e.look = look; show(); };
   cancel.onclick = () => { FX.edit = null; redraw('[data-edit-look]'); };
   save.onclick = () => {
     const name = String(e.name || '').trim() === strip(r.loop) ? '' : String(e.name || '').trim(), handle = String(e.handle || '').trim().replace(/^@/, '').toLowerCase();
