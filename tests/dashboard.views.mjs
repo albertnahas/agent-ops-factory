@@ -30,6 +30,11 @@ for (const [name, viewport, timezoneId] of [['desk', {width: 1280, height: 900},
   o.minute = await page.evaluate((l) => document.activeElement.classList.contains('fx-tl-row') && document.activeElement.dataset.loop === l, lane);
   await page.reload(); await page.waitForFunction(() => dash.data('loops').status === 'ok'); await page.click('#tab-factory'); await frames(page);
   o.kept = (await look(page)).lanes > 0;
+  /* a silent loop due two days ago: its mark pins to the window's edge and names the day it was due */
+  o.late = await page.evaluate(() => { const r = dash.data('loops').data.find((x) => x.loop === 'blog-seo'), d = new Date(Date.now() - 2 * 864e5);
+    Object.assign(r, {status: 'silent', next_due: d.toISOString()}); dash.draw('factory');
+    const i = document.querySelector('.fx-tl-row[data-loop="blog-seo"] i.late');
+    return i && {left: i.style.left, title: i.title, want: 'Due at ' + d.toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) + ', not run yet'}; });
   await page.click('.fx-ltog[data-view="list"]'); await frames(page); o.list = await look(page);
   await ctx.close();
 }

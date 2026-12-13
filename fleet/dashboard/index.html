@@ -2065,7 +2065,7 @@ const timeline = (box, all) => {
     .filter((u) => u.t >= from && u.t <= now);
   const ahead = (r) => [r.next_due, ...String(r.next_runs || '').split(' ')].filter((t) => /^\d{4}-/.test(t || '')).map(Date.parse).filter((t) => t > now && t < from + TL_SPAN);
   /* the builder says a loop is silent when its due passed with no run; the page's own clock can be hours past its build */
-  const due = (r) => r.status === 'silent' && /^\d{4}-/.test(r.next_due || '') ? Math.max(Date.parse(r.next_due), from) : null;
+  const due = (r) => r.status === 'silent' && /^\d{4}-/.test(r.next_due || '') ? Date.parse(r.next_due) : null;
   const tl = el('div', 'fx-tl'), axis = el('div', 'fx-tl-axis'), marks = el('div'), grid = el('div', 'fx-tl-grid');
   axis.append(el('i'), marks);
   /* the viewer's clock hours: the first whole hour in the window, then a line every 3 hours on the hour, labelled every 6 on a phone */
@@ -2076,7 +2076,6 @@ const timeline = (box, all) => {
     if (Math.abs(t - now) > 36e5) marks.append(lab); grid.append(b);
   }
   const nowLine = el('b', 'now'); nowLine.style.left = x(now); grid.append(nowLine);
-  /* runs an hour, done and ahead */
   /* runs a clock hour, done and ahead: a bar from each hour's start, cut at the window's edges */
   const hours = [...Array(TL_BACK + TL_AHEAD + 1)].map(() => [0, 0]), hour = (t) => Math.floor((t - base) / 36e5);
   rows.forEach((r) => { runs(r).forEach((u) => hours[hour(u.t)][0]++); ahead(r).forEach((t) => hours[hour(t)][1]++); });
@@ -2103,7 +2102,8 @@ const timeline = (box, all) => {
       runs(r).forEach((u) => { const i = el('i', u.ok ? '' : 'f'); i.style.left = x(u.t); i.style.width = (100 * u.secs * 1000 / TL_SPAN).toFixed(2) + '%';
         i.title = hhmm(u.t) + (u.ok ? ', passed' : ', failed') + (u.secs ? ', took ' + took(u.secs) : ''); lane.append(i); said.push(i.title); });
       if (busyAt(r, now)) { const t = Date.parse(r.running_since), i = el('i', 'live'); i.style.left = x(Math.max(t, from)); i.style.width = x(now - Math.max(t, from) + from); i.title = runText(r); lane.append(i); said.push(runText(r)); }
-      const late = due(r); if (late && !busyAt(r, now)) { const i = el('i', 'late'); i.style.left = x(late); i.title = 'Due at ' + hhmm(late) + ', not run yet'; lane.append(i); said.push(i.title); }
+      const late = due(r); if (late && !busyAt(r, now)) { const i = el('i', 'late'); i.style.left = x(Math.max(late, from));
+        i.title = 'Due at ' + (now - late < 864e5 ? hhmm(late) : new Date(late).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})) + ', not run yet'; lane.append(i); said.push(i.title); }
       ahead(r).forEach((t) => { const i = el('i', 'next'); i.style.left = x(t); i.title = 'Next at ' + hhmm(t); lane.append(i); said.push(i.title); });
       b.setAttribute('aria-label', shortName(r.loop) + ', ' + LABEL[r.status] + (said.length ? '. ' + said.join('. ') : '. No runs in this window'));
       b.append(n, lane); tl.append(b);
