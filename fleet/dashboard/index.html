@@ -583,11 +583,13 @@ textarea.fx-input { resize: vertical; }
 .fx-board { display: grid; gap: var(--cds-gap-sm); }
 .fx-board > div:has(ol:empty) { display: none; }
 .fx-disc .fx-board { padding: 14px; }
-.fx-disc .fx-board:has(ol:empty) { display: none; }
+.fx-disc .fx-board:not(:has(ol:not(:empty))) { display: none; }
 .fx-board h2 { margin: 0 0 6px; font-size: var(--cds-font-size-caption); font-weight: 600; color: var(--color-fg-muted); }
 .fx-wins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cds-gap-sm); margin: 0; padding: 0; list-style: none; }
 .fx-wins button { width: 100%; height: 100%; display: grid; align-content: start; gap: 4px; text-align: left; font: inherit; color: var(--color-fg); padding: 10px 12px; cursor: pointer; transition: opacity 120ms; }
 .fx-wins button:hover { opacity: .85; }
+.fx-wins .fx-empty { grid-column: 1 / -1; padding: 0; }
+.fx-wins .fx-behind small svg { color: var(--color-warn); }
 .fx-wins small { display: flex; align-items: center; gap: 5px; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
 .fx-wins small svg { color: var(--color-ok); flex: none; }
 .fx-wins.behind small svg { color: var(--color-warn); }
@@ -640,7 +642,8 @@ textarea.fx-input { resize: vertical; }
     <div class="fx-card fx-plain" id="loop-groups" data-draw="loop-list" data-source="loops changes talk"></div>
     <div class="fx-card fx-plain fx-disc">
       <details id="health-sec"><summary><span>Fleet health</span><small data-draw="health-sum" data-source="loops changes costs"></small></summary>
-        <div class="fx-board"><div><h2 id="board-best">Doing best</h2><ol class="fx-wins" aria-labelledby="board-best" data-draw="wins" data-source="loops"></ol></div></div>
+        <div class="fx-board"><div><h2 id="board-best">Doing best</h2><ol class="fx-wins" aria-labelledby="board-best" data-draw="wins" data-source="loops"></ol></div>
+          <div><h2 id="board-behind">Furthest behind</h2><ol class="fx-wins" aria-labelledby="board-behind" data-draw="behind" data-source="loops"></ol></div></div>
         <div id="evals" data-draw="evals" data-source="loops changes talk"></div>
         <div id="improver"><h3 class="fx-group"><span>Improver</span><span data-draw="improver-rate" data-source="changes loops">—</span></h3><ul class="fx-list" data-draw="improver-list" data-source="changes loops"></ul></div>
       </details>
@@ -1556,11 +1559,14 @@ const loopGoal = (r) => {
     box.append(fact('trophy', 'Met Target ' + levelOf(rest.join(' | ')) + ' at its checkpoint (Good ' + value + ') · ' + dayMonth(day))); });
   return box;
 };
-/* its latest achievement: the newest thing a passing check says it got done in 30 days, or a Good that moved, or a Target
-   it met (fleet.py's win), with the report or PR that shows it */
+/* what it delivered: the best a run of the last 7 days changed outside the fleet, in the run's words and vouched for by its
+   check (fleet.py's impact), with that day's report; else what it last said it missed, else how long since it delivered */
+const IMPACT_NONE = 'Not reported yet. It says what it delivered from its next run.';
+const missedText = (r) => r.missed ? 'Missed: ' + r.missed
+  : r.impact_since ? 'Nothing delivered outside the fleet since ' + dayMonth(String(r.impact_since)) : 'Nothing delivered outside the fleet yet';
 const loopWin = (r) => {
-  const box = section('win', 'Latest achievement', r.win ? 'ok' : null), a = linkBtn(r.win_link, /\d{4}-\d\d-\d\d\.md$/.test(r.win_link || '') ? 'Open report' : 'Open');
-  box.append(fact('trophy', r.win ? r.win + ' · ' + dayMonth(String(r.win_at)) : 'No Target met and no gain in its Good in the last 30 days.'));
+  const box = section('win', 'Latest impact', r.impact ? 'ok' : null), a = linkBtn(r.impact_link, 'Open report');
+  box.append(fact('trophy', r.impact ? r.impact + ' · ' + dayMonth(String(r.impact_at)) : r.impact_known ? missedText(r) + (r.missed ? ' · ' + dayMonth(String(r.missed_at)) : '') : IMPACT_NONE));
   if (a) { const acts = el('div', 'fx-acts'); acts.append(a); box.append(acts); }
   return box;
 };
@@ -1779,8 +1785,9 @@ const show = (pane) => {
   document.querySelectorAll('.fx-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pane === pane)));
   FX.pane = pane; link(pane);
 };
-/* the runtime draws an opened tab's drawings as their width changes; one that hides while empty has none to change */
-const go = (pane) => { show(pane); document.querySelectorAll('#' + pane + ' [data-draw]').forEach((e) => { if (getComputedStyle(e).display === 'none') dash.draw(e.dataset.draw); }); };
+/* the runtime draws an opened tab's drawings as their width changes; one that doesn't show (hidden while empty, or in a
+   closed section or a box hidden while empty) has none to change */
+const go = (pane) => { show(pane); document.querySelectorAll('#' + pane + ' [data-draw]').forEach((e) => { if (!e.checkVisibility()) dash.draw(e.dataset.draw); }); };
 const fxRoot = document.querySelector('.fx');
 [0, 1, 2, 3, 4, 5].forEach((i) => fxRoot.style.setProperty('--fx-c' + i, dash.colors[i]));
 document.querySelectorAll('.fx-tab').forEach((t) => t.addEventListener('click', () => go(t.dataset.pane)));
@@ -1882,21 +1889,36 @@ dash.draw('lens', (box) => {
     b.onclick = () => pickProject(p); box.append(b);
   });
 });
-/* doing best: each loop's latest achievement in the lens, the 3 that say most (a met Target, then a Good that moved), newest
-   first within each, each opening its loop's drawer */
-dash.draw('wins', (box) => {
-  const l = dash.data('loops'); box.replaceChildren();
-  if (l.status !== 'ok') return;
-  scoped(l.data).filter((r) => registered(r) && r.win).sort((a, b) => (b.win_weight || 0) - (a.win_weight || 0) || String(b.win_at).localeCompare(String(a.win_at))).slice(0, 3).forEach((r) => {
-    const li = el('li'), b = el('button', 'fx-card'), top = el('small');
+/* doing best: the loops in the lens that changed something outside the fleet in 7 days, people or money first, then a change
+   that went live, newest first within each; each card says what it delivered, in its run's words, and opens its drawer */
+const TIERS = {users: 3, money: 3, shipped: 2};
+/* how far below its Floor, for the bar (a bar of 0 counts as 1) */
+const shortfall = (r) => (r.kpi_better === 'lower' ? r.kpi_value - r.kpi_bar : r.kpi_bar - r.kpi_value) / Math.max(Math.abs(r.kpi_bar), 1);
+const board = (box, rows, text, at, cls, empty) => {
+  box.replaceChildren();
+  if (!rows.length) { if (empty) box.append(el('li', 'fx-empty', empty)); return; }
+  rows.slice(0, 3).forEach((r) => {
+    const li = el('li'), b = el('button', 'fx-card' + cls), top = el('small');
     b.type = 'button'; b.onclick = () => openSheet({kind: 'loop', id: r.loop}, b);
-    top.append(icon('trophy', 13), shortName(r.loop) + ' · ' + dayMonth(String(r.win_at)));
-    b.append(top, el('span', '', r.win)); b.title = r.win; li.append(b); box.append(li);
+    top.append(icon(cls ? 'alert' : 'trophy', 13), shortName(r.loop) + (at(r) ? ' · ' + dayMonth(String(at(r))) : ''));
+    b.append(top, el('span', '', text(r))); b.title = text(r); li.append(b); box.append(li);
   });
+};
+dash.draw('wins', (box) => {
+  const l = dash.data('loops'); if (l.status !== 'ok') return box.replaceChildren();
+  board(box, scoped(l.data).filter((r) => registered(r) && TIERS[r.impact_tier]).sort((a, b) => TIERS[b.impact_tier] - TIERS[a.impact_tier] || String(b.impact_at).localeCompare(String(a.impact_at))),
+    (r) => r.impact, (r) => r.impact_at, '', l.data.some((r) => r.impact_known) ? 'No loop changed anything outside the fleet this week.' : 'Not reported yet. Each loop says what it delivered from its next run.');
+});
+/* furthest behind: the loops in the lens that report their impact but changed nothing outside the fleet in 7 days, the longest
+   without first (never before ever), then the furthest below its Floor; each says what it missed, in its run's words */
+dash.draw('behind', (box) => {
+  const l = dash.data('loops'); if (l.status !== 'ok') return box.replaceChildren();
+  const gap = (r) => r.kpi === 'below' && typeof r.kpi_value === 'number' && typeof r.kpi_bar === 'number' ? shortfall(r) : 0;
+  board(box, scoped(l.data).filter((r) => registered(r) && r.impact_known && !r.impact && r.status !== 'paused')
+    .sort((a, b) => String(a.impact_since || '').localeCompare(String(b.impact_since || '')) || gap(b) - gap(a)), missedText, (r) => r.missed_at, ' fx-behind');
 });
 /* below their Floor: the biggest shortfall for the bar first (a bar of 0 counts as 1), then the one below longest; a paused
    loop isn't running, so it isn't behind */
-const shortfall = (r) => (r.kpi_better === 'lower' ? r.kpi_value - r.kpi_bar : r.kpi_bar - r.kpi_value) / Math.max(Math.abs(r.kpi_bar), 1);
 const behindRows = (rows) => scoped(rows).filter((r) => registered(r) && r.kpi === 'below' && r.status !== 'paused' && typeof r.kpi_value === 'number' && typeof r.kpi_bar === 'number')
   .sort((a, b) => shortfall(b) - shortfall(a) || String(a.kpi_since).localeCompare(String(b.kpi_since)));
 const hours = (h) => h == null ? null : h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? +h.toFixed(1) + ' h' : +(h / 24).toFixed(1) + ' d';

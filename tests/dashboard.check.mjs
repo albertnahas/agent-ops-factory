@@ -336,8 +336,9 @@ if (scope && other) await page.selectOption('#scope', other);
 ms.scope = await timed(() => page.selectOption('#scope', scope));
 /* on Today, for the scope: the loops doing best in Fleet health, and in Needs you those below their Floor, each its name and its line */
 await page.click('#tab-today'); await frames();
-const board = await page.evaluate(() => ({wins: [...document.querySelectorAll('[data-draw="wins"] button')].map((b) => [b.querySelector('small').textContent, b.querySelector('span').textContent]),
-  behind: [...document.querySelectorAll('#needs [data-behind] .fx-row')].map((b) => [b.querySelector('bdi').textContent, b.querySelector('.t small').textContent])}));
+const board = await page.evaluate(() => { const card = (b) => [b.querySelector('small').textContent, b.querySelector('span').textContent];
+  return {wins: [...document.querySelectorAll('[data-draw="wins"] button')].map(card), far: [...document.querySelectorAll('[data-draw="behind"] button')].map(card),
+  behind: [...document.querySelectorAll('#needs [data-behind] .fx-row')].map((b) => [b.querySelector('bdi').textContent, b.querySelector('.t small').textContent])}; });
 await page.click('#tab-factory'); await frames();
 /* the recent chips: both picks, in name order, the one showing pressed; tapping it goes back to All, tapping it again returns */
 const recentChips = () => page.$$eval('.fx-recent button', (bs) => bs.map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')));

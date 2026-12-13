@@ -733,25 +733,28 @@ def kpi(loop, rs, opened, today, improver=True, floor=None, target=None):
     attempts = sum(c.get("loop") == loop and str(c.get("date") or "") >= line["since"] for c in opened)
     return {**line, "attempts": attempts, "of": OF, "escalated": attempts >= OF}
 
-def win(rs, met, floor, now):
-    """A loop's latest achievement in WINDOW days, as (day, text, link, weight), and only ever impact, never work done: the newest
-    of each Target it met (the achievements ledger), weight 2, and each passing check whose Good moved the better way, weight 1.
-    A PR opened or a report written moves nothing by itself, so a check's own line is none. On one day a met Target beats a
-    Good that moved. None when nothing in the window counts. rs: its check lines, oldest first."""
-    bar, found, prev = level(floor), [], None
-    for a in met:
-        m, day = LEVEL.search(str(a.get("target"))), iso(str(a.get("date"))[:10])
-        if day: found.append((day, 2, f"Met its Target of {m.group(0) if m else plain(str(a.get('target')), 60)} (Good {a.get('value')})",
-                              a.get("file") if str(a.get("file")).startswith("https://") else None))
-    for r in rs:
-        v, better = r.get("value") if num(r.get("value")) else None, bar[1] if bar else r.get("better")
-        if r.get("check") == "pass" and v is not None and prev is not None and ahead(v, prev, better):
-            found.append((r["at"].date(), 1, f"Good {v}, past its Floor of {bar[0]} (was {prev})" if bar and not ahead(bar[0], v, better) and ahead(bar[0], prev, better)
-                          else f"Good {v}, {'down' if better == 'lower' else 'up'} from {prev}", None))
-        if v is not None: prev = v
-    since = (now - dt.timedelta(days=WINDOW)).date()
-    best = max(((f[0], f[1], i, f) for i, f in enumerate(found) if f[0] >= since), default=None)
-    return best and (best[3][0].isoformat(), best[3][2], best[3][3], best[1])
+TIER = {"users": 3, "money": 3, "shipped": 2, "internal": 1, "none": 0}  # what a run changed: people or money, then a change live
+REAL = 2  # shipped and up changed something outside the fleet; internal only made work for it
+SAID = re.compile(r"^impact: (users|money|shipped|internal|none)\b[\s:,\u2014\u2013-]*(\S.*?)\s*$", re.I | re.M)
+
+def check_impact(out):
+    """The impact a check prints itself, `impact: <tier> - <words>`, as agent-ops-kit's ops-check reads it: the last such line."""
+    m = SAID.findall(out or "")
+    return {"impact_tier": m[-1][0].lower(), "impact": m[-1][1][:200]} if m else {}
+
+def impact(rs, now):
+    """A loop's impact, in its runs' own words: agent-ops-kit's claude-run asks each run what it changed outside the fleet
+    (`impact_tier`, `impact`) and ops-check carries that onto the check line, or a check says it itself. Only a passing check
+    vouches. Returns (best, since, missed): the best of the last 7 days that changed something outside the fleet, highest tier
+    then newest; the newest such ever, so how long it has gone without; and what a run said it missed (tier none) after that.
+    A run that said nothing is unknown, never none. rs: its check lines, oldest first."""
+    said = [r for r in rs if r.get("impact_tier") in TIER and str(r.get("impact") or "").strip()]
+    real = [r for r in said if r.get("check") == "pass" and TIER[r["impact_tier"]] >= REAL]
+    week = now - dt.timedelta(days=7)
+    best = max((r for r in real if r["at"] >= week), key=lambda r: (TIER[r["impact_tier"]], r["at"]), default=None)
+    since = real[-1] if real else None
+    missed = next((r for r in reversed(said) if r["impact_tier"] == "none" and (not since or r["at"] > since["at"])), None)
+    return said and (best, since, missed)
 
 def evals():
     """The replay eval's latest scores (eval/result.json, written by eval/replay.py --json) as `Eval:` meta lines, so
@@ -1051,7 +1054,7 @@ def build():
             c = subprocess.run([sys.executable, str(check)], capture_output=True, text=True, errors="replace")
             row["result"] = "pass" if c.returncode == 0 else "fail"
             row["detail"] = clip(c.stdout or c.stderr)
-            if row["last_run"]: row["ran"] = {"at": dt.datetime.fromisoformat(row["last_run"]), "check": row["result"], "detail": c.stdout}
+            if row["last_run"]: row["ran"] = {"at": dt.datetime.fromisoformat(row["last_run"]), "check": row["result"], "detail": c.stdout, **check_impact(c.stdout)}
             good(loop, c.returncode == 0, c.stdout + "\n" + c.stderr, now)
         elif j and j.get("exit") is not None:  # nothing logged: launchd's last exit and its log file's time
             row.update(result="pass" if j["exit"] == 0 else "fail", last_run=iso(j["log_at"]),
@@ -1136,11 +1139,15 @@ def build():
             r.update({col: k.get(key) for key, col in KPI.items()})
     met = {}  # the Targets each loop met, from the ledger fleet/ratchet.py --record appends to, oldest first
     for a in map(json.loads, filter(str.strip, lines(C["achievements"]))): met.setdefault(a["loop"], []).append(a)
-    for r in rows:  # its latest achievement, linked to its report of that day
-        w = r["loop"] in ours and win(sorted(by.get(r["loop"], []) + ([r.pop("ran")] if "ran" in r else []), key=lambda c: c["at"]), met.get(r["loop"], []), r["floor"], now)
-        if not w: continue
+    for r in rows:  # its impact, linked to its report of that day
+        i = r["loop"] in ours and impact(sorted(by.get(r["loop"], []) + ([r.pop("ran")] if "ran" in r else []), key=lambda c: c["at"]), now)
+        if not i: continue
+        best, since, missed = i
+        day = lambda c: c and c["at"].date().isoformat()
         folder = r.get("reports_dir")
-        r.update(win=w[1], win_at=w[0], win_weight=w[3], win_link=w[2] or (where(folder / f"{w[0]}.md") if folder and f"{w[0]}.md" in dated(folder) else None))
+        r.update(impact=best and best["impact"][:200], impact_tier=best and best["impact_tier"], impact_at=day(best),
+                 impact_link=best and folder and f"{day(best)}.md" in dated(folder) and where(folder / f"{day(best)}.md") or None,
+                 impact_since=day(since), missed=missed and missed["impact"][:200], missed_at=day(missed), impact_known=True)
     qs = qualities()
     for r in rows:  # its latest Quality, when a rubric grades its output
         q = (qs.get(r["loop"]) or [None])[-1]
@@ -1157,7 +1164,7 @@ def build():
             "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "runs_day", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "branch", "handle", "stands", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at",
-            "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", "win", "win_at", "win_weight", "win_link", *KPI.values()]
+            "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", "impact", "impact_tier", "impact_at", "impact_link", "impact_since", "missed", "missed_at", "impact_known", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
     for r in rows:  # and each as a line, newest first, `checkpoint | target | Good`, since cells are scalars
         r["achievements"] = "\n".join(f"{a['checkpoint']} | {a['target']} | {a['value']}" for a in reversed(met.get(r["loop"], []))) or None

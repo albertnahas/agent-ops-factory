@@ -107,6 +107,13 @@ last = [r for r in claude if r["loop"] == "shop-daily-ops"][-1]; last["cost"] = 
 for d in range(29, 10, -1):
     for i, loop in enumerate(("shop-social-morning", "shop-social-evening", "shop-reddit", "blog-writer", "chief", "app-daily-ops")):
         rows.append(priced({"loop": loop, "date": (now - dt.timedelta(days=d, hours=i)).strftime("%Y-%m-%dT05:%M:00"), "subtype": "success"}, d + i))
+# what runs said they changed outside the fleet, as ops-check carries it onto the check line: on each loop's newest passing check
+said = {"shop-support": ("users", "answered 6 customer emails, sorted 2 refunds"), "shop-publish": ("shipped", "gift door trial live for half of visitors"),
+        "shop-daily-ops": ("money", "won back 3 abandoned carts, EUR 87"), "blog-writer": ("users", "sent the pricing guide to 1,200 subscribers"),
+        "app-reviews": ("users", "replied to 4 app store reviews"), "shop-reddit": ("internal", "drafted 3 replies for review"),
+        "shop-social-morning": ("none", "no post went out: the image service was down"), "blog-seo": ("none", "no ranking change: Search Console didn't answer")}
+for c in reversed([x for x in rows if x.get("check") == "pass"]):
+    if c["loop"] in said: c["impact_tier"], c["impact"] = said.pop(c["loop"])
 rows.append({"loop": "adhoc", "date": (now - dt.timedelta(days=2)).strftime("%Y-%m-%dT21:00:00"), "subtype": "success", "cost": 1.85, "models": {"claude-sonnet-5-5": 1.85}})
 open(f, "w").write("".join(json.dumps(r) + "\n" for r in rows))
 P
