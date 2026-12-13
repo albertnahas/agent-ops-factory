@@ -375,7 +375,47 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-disc summary small { margin-left: auto; color: var(--color-fg-muted); font-weight: 400; font-size: var(--cds-font-size-caption); text-align: right; }
 .fx-disc summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
 .fx-disc details > :not(summary) { border-top: 1px solid var(--color-border-line); }
-@media (max-width: 639px) { .fx-seg, .fx-flayers, .fx-lhelp { display: none; } .fx-stage { padding: 0; } }
+@media (max-width: 639px) { .fx-lines, .fx-flayers, .fx-lhelp, .fx-views [data-view="graph"] { display: none; } .fx-stage { padding: 0; } }
+/* the Timeline: a lane a loop over the last 18 hours and the next 6, a run a mark, now a line */
+.fx-tl { --lab: 190px; position: relative; padding: 8px 0 12px; }
+.fx-tl-axis, .fx-tl-load, .fx-tl-row { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; }
+.fx-tl-axis { height: 22px; font-size: 11px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.fx-tl-axis > div, .fx-tl-load > div, .fx-tl-row .lane { display: block; position: relative; height: 100%; margin-right: 14px; }
+.fx-tl-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.fx-tl-load { height: 34px; }
+.fx-tl-load > small { padding-left: 14px; font-size: 11px; color: var(--color-fg-muted); }
+.fx-tl-load i { position: absolute; bottom: 0; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--color-fg) 22%, transparent); }
+.fx-tl-load i.ahead { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-fg) 22%, transparent) 0 2px, transparent 2px 4px); }
+.fx-tl-load i.peak { background: var(--color-warn); }
+.fx-tl .fx-group { padding-top: 12px; }
+.fx-tl-row { all: unset; box-sizing: border-box; display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; width: 100%; height: 34px; cursor: pointer; border-top: 1px solid color-mix(in srgb, var(--color-border-line) 60%, transparent); }
+.fx-tl-row:hover { background: color-mix(in srgb, var(--color-fg) 4%, var(--fx-card)); }
+.fx-tl-row:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.fx-tl-row .n { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 14px; font-size: var(--cds-font-size-caption); }
+.fx-tl-row .n bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-tl-row .lane i { position: absolute; top: 50%; height: 12px; min-width: 4px; margin-top: -6px; border-radius: 3px; background: var(--color-ok); }
+.fx-tl-row .lane i.f { background: var(--color-bad); }
+.fx-tl-row .lane i.next { width: 0; min-width: 0; height: 10px; margin-top: -5px; border-left: 2px dotted var(--color-fg-muted); border-radius: 0; background: none; }
+.fx-tl-row .lane i.live { background: color-mix(in srgb, var(--color-ok) 35%, transparent); border: 1px solid var(--color-ok); animation: fx-shine 1.6s ease-in-out infinite; }
+.fx-tl-row .lane i.late { width: 0; min-width: 0; height: 16px; margin-top: -8px; border-left: 2px solid var(--color-bad); border-radius: 0; background: none; }
+.fx-tl-grid { position: absolute; inset: 0 0 0 var(--lab); margin-right: 14px; pointer-events: none; }
+.fx-tl-grid b { position: absolute; top: 22px; bottom: 0; border-left: 1px solid color-mix(in srgb, var(--color-border-line) 70%, transparent); }
+.fx-tl-grid b.now { top: 0; border-left: 2px solid var(--color-fg); }
+.fx-tl-grid b.now::before { content: 'now'; position: absolute; top: 3px; left: 4px; font-size: 11px; font-weight: 600; }
+.fx-tl-key { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 14px 0; font-size: 11px; color: var(--color-fg-muted); }
+.fx-tl-key span { display: inline-flex; align-items: center; gap: 5px; }
+.fx-tl-key i { display: inline-block; width: 10px; height: 8px; border-radius: 2px; background: var(--color-ok); }
+.fx-tl-key i.f { background: var(--color-bad); } .fx-tl-key i.next { width: 0; border-left: 2px dotted var(--color-fg-muted); border-radius: 0; background: none; }
+.fx-tl-key i.late { width: 0; border-left: 2px solid var(--color-bad); border-radius: 0; background: none; }
+@media (prefers-reduced-motion: reduce) { .fx-tl-row .lane i.live { animation: none; } }
+@media (max-width: 639px) {
+  .fx-tl { --lab: 14px; }
+  .fx-tl-axis span.odd { display: none; }
+  .fx-tl-load > small { visibility: hidden; overflow: hidden; }
+  .fx-tl-row { height: auto; padding: 6px 0 4px; row-gap: 2px; }
+  .fx-tl-row .n { grid-column: 1 / -1; }
+  .fx-tl-row .lane { grid-column: 2; height: 16px; }
+}
 .fx-ltog { all: unset; box-sizing: border-box; flex: 0 0 auto; justify-content: center; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 999px; border: 1px solid var(--color-border-line); cursor: pointer; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); }
 .fx-ltog[aria-pressed="true"] { color: var(--color-fg); background: color-mix(in srgb, var(--color-fg) 8%, var(--fx-card)); border-color: color-mix(in srgb, var(--color-fg) 35%, transparent); }
 .fx-ltog[data-problems][aria-pressed="true"] { color: var(--color-bad); border-color: color-mix(in srgb, var(--color-bad) 50%, transparent); background: color-mix(in srgb, var(--color-bad) 8%, var(--fx-card)); }
@@ -563,7 +603,12 @@ textarea.fx-input { resize: vertical; }
     <div class="fx-code" data-draw="code" data-source="code"></div>
     <div class="fx-fbar">
       <p class="fx-fdoor" data-draw="factory-door" data-source="loops"></p>
-      <div class="fx-seg" role="group" aria-label="Lines">
+      <div class="fx-seg fx-views" role="group" aria-label="View">
+        <button type="button" class="fx-ltog" data-view="graph">Graph</button>
+        <button type="button" class="fx-ltog" data-view="list">List</button>
+        <button type="button" class="fx-ltog" data-view="timeline">Timeline</button>
+      </div>
+      <div class="fx-seg fx-lines" role="group" aria-label="Lines">
         <button type="button" class="fx-ltog" data-layer="esc">Escalates to</button>
         <button type="button" class="fx-ltog" data-layer="check">Read by</button>
         <button type="button" class="fx-ltog" data-layer="sup" data-sups hidden>Steered by</button>
@@ -573,7 +618,7 @@ textarea.fx-input { resize: vertical; }
     <p class="fx-muted fx-lhelp" id="layer-help" data-draw="layer-help" data-source="loops">—</p>
     <p class="fx-muted" id="factory-note" hidden><span data-draw="fleet-size" data-source="loops">—</span> loops are too many to draw at once. Pick a project:</p>
     <div class="fx-card fx-plain" id="factory-card">
-      <div class="fx-canvas" id="factory-canvas" tabindex="0" aria-label="Factory graph: scroll to move around, pinch or hold Ctrl and scroll to zoom">
+      <div class="fx-canvas" id="factory-canvas" tabindex="-1">
         <div class="fx-stage">
           <div class="fx-flayers" aria-hidden="true"><span>Loops</span><span>Read by</span><span>To you</span></div>
           <div class="fx-factory" id="factory-graph" data-draw="factory" data-source="loops"></div>
@@ -1864,15 +1909,18 @@ const fname = (n) => n.kind === 'loop' ? shortName(n.row.loop) : n.kind === 'you
 const fcurve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `M${x1},${y1}C${m},${y1} ${m},${y2} ${x2},${y2}`; };
 /* what the graph shows, remembered per viewer in this browser: one kind of line at a time, and problems only. The
    default is escalations, the one question the page answers first: what can reach you */
-const LAYERS = ['check', 'sup', 'esc'], VIEW = 'fx-factory-view';
+const LAYERS = ['check', 'sup', 'esc'], VIEWS = ['graph', 'list', 'timeline'], VIEW = 'fx-factory-view';
 if (!FX.layer) {
   let v = null; try { v = JSON.parse(localStorage.getItem(VIEW)); } catch (e) { /* storage blocked: the default stands */ }
-  FX.layer = LAYERS.includes(v && v.layer) ? v.layer : 'esc'; FX.problems = !!(v && v.problems);
+  FX.layer = LAYERS.includes(v && v.layer) ? v.layer : 'esc'; FX.problems = !!(v && v.problems); FX.view = VIEWS.includes(v && v.view) ? v.view : 'graph';
 }
 /* a registry with a Parent column is a tree: one link per loop, so one kind of line and no choice of lines */
 const tree = () => (dash.data('loops').data || []).some((r) => r.parent);
 const layerNow = () => tree() ? 'esc' : FX.layer;
-const saveView = () => { try { localStorage.setItem(VIEW, JSON.stringify({layer: FX.layer, problems: FX.problems})); } catch (e) { /* not remembered */ } };
+const saveView = () => { try { localStorage.setItem(VIEW, JSON.stringify({layer: FX.layer, problems: FX.problems, view: FX.view})); } catch (e) { /* not remembered */ } };
+const FACTORY_ALL = 60, PHONE = matchMedia('(max-width: 639px)');
+/* a phone has no room for the graph: its Graph is the List */
+const viewNow = () => PHONE.matches && FX.view === 'graph' ? 'list' : FX.view;
 const LAYER_HELP = {
   check: 'Read by: who reads each loop\'s output after it runs, and passes on what the loop missed.',
   sup: 'Steered by: the supervisor that writes a loop\'s Orders, the file that says what it works on now: its tests, priorities and read dates.',
@@ -1881,12 +1929,28 @@ const LAYER_HELP = {
 };
 /* the choice of lines and its pressed state are set here; its help and the graph's lines are drawn */
 const showLayer = () => {
-  document.querySelectorAll('.fx-seg').forEach((e) => { e.hidden = tree(); });
+  const v = viewNow();
+  /* the choice of lines draws only on the graph; the List goes by who reads each loop, the Timeline by when */
+  document.querySelectorAll('.fx-lines').forEach((e) => { e.hidden = tree() || v !== 'graph'; });
+  document.querySelectorAll('#layer-help').forEach((e) => { e.hidden = v === 'timeline'; });
+  /* the graph's own furniture: a big fleet on All projects asks for one, and the columns' heads */
+  const l = dash.data('loops'), big = l.status === 'ok' && !dash.params().project && l.data.filter((r) => !NOT_LOOP.includes(r.project)).length > FACTORY_ALL && v !== 'timeline';
+  document.querySelectorAll('#factory-note').forEach((e) => { e.hidden = !big; });
+  document.querySelectorAll('.fx-flayers').forEach((e) => { e.hidden = big || v !== 'graph'; });
+  document.querySelectorAll('.fx-ltog[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
   document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layer === FX.layer)));
 };
-dash.draw('layer-help', (e) => { e.textContent = LAYER_HELP[tree() ? 'parent' : FX.layer]; });
+dash.draw('layer-help', (e) => { e.textContent = LAYER_HELP[tree() ? 'parent' : viewNow() === 'list' ? 'check' : FX.layer]; });
 document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => { b.onclick = () => { FX.layer = b.dataset.layer; saveView(); showLayer(); ['layer-help', 'factory'].forEach((d) => dash.draw(d)); }; });
 showLayer();
+document.querySelectorAll('.fx-ltog[data-view]').forEach((b) => { b.onclick = () => { FX.view = b.dataset.view; saveView(); showLayer(); ['layer-help', 'factory'].forEach((d) => dash.draw(d)); }; });
+/* the Timeline's now moves on: a redraw a minute while it shows */
+setInterval(() => {
+  if (FX.pane !== 'factory' || viewNow() !== 'timeline' || FX.stack.length) return; /* an open drawer returns to the lane it came from */
+  const f = document.activeElement && document.activeElement.closest('.fx-tl-row');
+  dash.draw('factory');
+  if (f) document.querySelectorAll('.fx-tl-row').forEach((b) => { if (b.dataset.loop === f.dataset.loop) b.focus({preventScroll: true}); });
+}, 60e3);
 const setProblems = (on) => {
   FX.problems = on; saveView();
   document.querySelectorAll('.fx-ltog[data-problems]').forEach((b) => b.setAttribute('aria-pressed', String(on)));
@@ -1984,12 +2048,71 @@ const peek = (chip, r) => {
   }, 250);
 };
 addEventListener('scroll', () => peek(), {passive: true});
-const FACTORY_ALL = 60;
 /* on a phone the three columns don't fit, so the graph reads as a list by route: each checker with the loops it reads and
    where it hands on, then the loops you read yourself, then the ones nobody reads. Each loop shows once, under its first
    checker in the graph's order */
-const PHONE = matchMedia('(max-width: 639px)');
-PHONE.addEventListener('change', () => dash.draw('factory'));
+PHONE.addEventListener('change', () => { showLayer(); ['layer-help', 'factory'].forEach((d) => dash.draw(d)); });
+/* the Timeline: when the loops run. A lane a loop from 18 hours ago to 6 ahead: each run of the last day a mark as long
+   as it took, green passed and red failed; a run going now; the runs ahead dotted; a silent loop, a red line at its due
+   (at the left edge when that was longer ago). Above, the runs a clock hour, so a pile-up shows; the busiest in amber */
+const TL_BACK = 18, TL_AHEAD = 6, TL_SPAN = (TL_BACK + TL_AHEAD) * 36e5;
+const hhmm = (t) => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+const timeline = (box, all) => {
+  const now = Date.now(), from = now - TL_BACK * 36e5, x = (t) => (100 * (t - from) / TL_SPAN).toFixed(2) + '%';
+  const rows = scoped(all).filter((r) => !NOT_LOOP.includes(r.project) && (!FX.problems || problem(r)));
+  if (!rows.length) { box.append(el('div', 'fx-empty', FX.problems ? 'No loop is failing, silent, unchecked or unread.' : 'No loops yet.')); return; }
+  const runs = (r) => String(r.runs_day || '').split(' ').filter(Boolean).map((s) => { const [at, ok, secs] = s.split('|'); return {t: Date.parse(at), ok: ok === 'p', secs: +secs || 0}; })
+    .filter((u) => u.t >= from && u.t <= now);
+  const ahead = (r) => [r.next_due, ...String(r.next_runs || '').split(' ')].filter((t) => /^\d{4}-/.test(t || '')).map(Date.parse).filter((t) => t > now && t < from + TL_SPAN);
+  /* the builder says a loop is silent when its due passed with no run; the page's own clock can be hours past its build */
+  const due = (r) => r.status === 'silent' && /^\d{4}-/.test(r.next_due || '') ? Date.parse(r.next_due) : null;
+  const tl = el('div', 'fx-tl'), axis = el('div', 'fx-tl-axis'), marks = el('div'), grid = el('div', 'fx-tl-grid');
+  axis.append(el('i'), marks);
+  /* the viewer's clock hours: the first whole hour in the window, then a line every 3 hours on the hour, labelled every 6 on a phone */
+  const base = new Date(from); base.setMinutes(0, 0, 0);
+  const first = new Date(base); while (first < from || first.getHours() % 3) first.setHours(first.getHours() + 1);
+  for (const t = new Date(first); t < from + TL_SPAN; t.setHours(t.getHours() + 3)) {
+    const lab = el('span', t.getHours() % 6 ? 'odd' : '', hhmm(t)), b = el('b'); lab.style.left = b.style.left = x(+t);
+    if (Math.abs(t - now) > 36e5) marks.append(lab); grid.append(b);
+  }
+  const nowLine = el('b', 'now'); nowLine.style.left = x(now); grid.append(nowLine);
+  /* runs a clock hour, done and ahead: a bar from each hour's start, cut at the window's edges */
+  const hours = [...Array(TL_BACK + TL_AHEAD + 1)].map(() => [0, 0]), hour = (t) => Math.floor((t - base) / 36e5);
+  rows.forEach((r) => { runs(r).forEach((u) => hours[hour(u.t)][0]++); ahead(r).forEach((t) => hours[hour(t)][1]++); });
+  const most = Math.max(...hours.map(([a, b]) => a + b)), load = el('div', 'fx-tl-load'), bars = el('div');
+  hours.forEach(([done, next], h) => {
+    const n = done + next; if (!n) return;
+    const t = +base + h * 36e5, l = Math.max(t, from), r = Math.min(t + 36e5, from + TL_SPAN);
+    const i = el('i', (t + 36e5 > now && !done ? 'ahead' : '') + (n === most && most > 1 ? ' peak' : ''));
+    Object.assign(i.style, {left: 'calc(' + x(l) + ' + 1px)', width: 'calc(' + (100 * (r - l) / TL_SPAN).toFixed(3) + '% - 2px)', height: (100 * n / most).toFixed(0) + '%'});
+    i.title = hhmm(t) + ': ' + n + (n === 1 ? ' run' : ' runs') + (next ? (done ? ', ' + next + ' ahead' : ' ahead') : '');
+    bars.append(i);
+  });
+  load.append(el('small', '', 'Runs an hour'), bars);
+  bars.setAttribute('role', 'img');
+  bars.setAttribute('aria-label', most ? 'Runs an hour, the most ' + most + ' at ' + hhmm(+base + hours.findIndex(([a, b]) => a + b === most) * 36e5) : 'No runs in this window');
+  tl.append(axis, load);
+  const order = [...URGENT, ...GAPS, 'healthy', 'ran', 'paused'], soonest = (r) => ahead(r)[0] ?? Infinity;
+  [...groupBy(rows, (r) => r.project || 'General')].sort(([a], [b]) => a.localeCompare(b)).forEach(([project, rs]) => {
+    const head = el('h3', 'fx-group'), name = el('span'); name.append(el('bdi', '', project), el('small', '', String(rs.length))); head.append(name); tl.append(head);
+    rs.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || soonest(a) - soonest(b) || shortName(a.loop).localeCompare(shortName(b.loop))).forEach((r) => {
+      const b = el('button', 'fx-tl-row'), n = el('span', 'n'), lane = el('span', 'lane'), said = [];
+      b.type = 'button'; b.dataset.loop = r.loop; b.onclick = () => openSheet({kind: 'loop', id: r.loop}, b);
+      n.append(dot(TONE[r.status], LABEL[r.status]), face(r, 18), el('bdi', '', shortName(r.loop)));
+      runs(r).forEach((u) => { const i = el('i', u.ok ? '' : 'f'); i.style.left = x(u.t); i.style.width = (100 * u.secs * 1000 / TL_SPAN).toFixed(2) + '%';
+        i.title = hhmm(u.t) + (u.ok ? ', passed' : ', failed') + (u.secs ? ', took ' + took(u.secs) : ''); lane.append(i); said.push(i.title); });
+      if (busyAt(r, now)) { const t = Date.parse(r.running_since), i = el('i', 'live'); i.style.left = x(Math.max(t, from)); i.style.width = x(now - Math.max(t, from) + from); i.title = runText(r); lane.append(i); said.push(runText(r)); }
+      const late = due(r); if (late && !busyAt(r, now)) { const i = el('i', 'late'); i.style.left = x(Math.max(late, from));
+        i.title = 'Due at ' + (now - late < 864e5 ? hhmm(late) : new Date(late).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})) + ', not run yet'; lane.append(i); said.push(i.title); }
+      ahead(r).forEach((t) => { const i = el('i', 'next'); i.style.left = x(t); i.title = 'Next at ' + hhmm(t); lane.append(i); said.push(i.title); });
+      b.setAttribute('aria-label', shortName(r.loop) + ', ' + LABEL[r.status] + (said.length ? '. ' + said.join('. ') : '. No runs in this window'));
+      b.append(n, lane); tl.append(b);
+    });
+  });
+  const key = el('div', 'fx-tl-key');
+  [['', 'Passed'], ['f', 'Failed'], ['next', 'Next run'], ['late', 'Due, not run']].forEach(([c, t]) => { const s = el('span'); s.append(el('i', c), t); key.append(s); });
+  tl.append(grid, key); box.append(tl);
+};
 const routeList = (box, g) => {
   const rank = new Map(g.order.map((n, k) => [n.id, k])), under = new Map();
   g.nodes.forEach((n) => { if (n.kind !== 'loop') return; const to = g.outs(n.id).map((e) => e.to).sort((a, b) => (rank.get(a) ?? 1e9) - (rank.get(b) ?? 1e9))[0] ?? NOBODY;
@@ -2022,6 +2145,7 @@ dash.draw('factory', (box) => {
   LAYERS.forEach((k) => box.classList.toggle('hide-' + k, k !== layerNow()));
   if (!box.clientWidth) return; /* its tab is hidden: the runtime draws it again when the tab opens and the width changes */
   if (l.status !== 'ok') return failed(box, 'loop list', l.status);
+  if (viewNow() === 'timeline') return timeline(box, l.data);
   /* a big fleet on All projects is too many chips for one page: it offers its projects, the most problems first, and a
      picked project draws with every loop its chains reach */
   const real = l.data.filter((r) => !NOT_LOOP.includes(r.project)), big = !dash.params().project && real.length > FACTORY_ALL;
@@ -2035,7 +2159,7 @@ dash.draw('factory', (box) => {
   }
   const g = factoryGraph(l.data, FX.problems);
   if (!g.nodes.size) { box.append(el('div', 'fx-empty', FX.problems ? 'No loop is failing, silent, unchecked or unread.' : 'No loops yet.')); return; }
-  if (PHONE.matches) return routeList(box, g);
+  if (viewNow() === 'list') return routeList(box, g);
   const cols = el('div', 'fx-fcols'), chips = new Map(), frames = new Map();
   const col = {workers: el('div', 'fx-fcol workers'), checkers: el('div', 'fx-fcol checkers'), ends: el('div', 'fx-fcol ends')};
   const chip = (n) => {
@@ -2160,6 +2284,7 @@ dash.draw('factory', (box) => {
 /* the canvas: a view of the graph, panned and zoomed. Only listeners and what they set; the graph itself is the drawing */
 /* auto: the view is fitted, and stays fitted as the graph lays itself out again, until it's moved */
 const CV = {s: 1, x: 0, y: 0, auto: false, before: null, big: false, drag: null, moved: false, touch: new Map()};
+const CANVAS_LABEL = 'Factory graph: scroll to move around, pinch or hold Ctrl and scroll to zoom';
 const canvas = document.getElementById('factory-canvas'), stage = canvas.querySelector('.fx-stage'), graph = document.getElementById('factory-graph');
 const cvOn = () => canvas.classList.contains('on');
 const view = () => {
@@ -2202,7 +2327,8 @@ addEventListener('scroll', () => { if (CV.big) place(); }, {capture: true, passi
 new ResizeObserver(() => {
   if (!canvas.clientWidth) return; /* its tab is hidden: the view waits as it was */
   const on = !PHONE.matches && !!graph.querySelector('.fx-fcols');
-  if (on !== cvOn()) { canvas.classList.toggle('on', on); Object.assign(CV, {s: 1, x: 0, y: 0, auto: false}); if (!on && CV.big) expand(false); }
+  if (on !== cvOn()) { canvas.classList.toggle('on', on); canvas.tabIndex = on ? 0 : -1;
+    if (on) canvas.setAttribute('aria-label', CANVAS_LABEL); else canvas.removeAttribute('aria-label'); Object.assign(CV, {s: 1, x: 0, y: 0, auto: false}); if (!on && CV.big) expand(false); }
   if (CV.auto) fit(); else view();
 }).observe(graph);
 canvas.addEventListener('wheel', (e) => {
@@ -2554,10 +2680,8 @@ dash.onData(() => {
   Object.entries(hide).forEach(([id, off]) => { document.getElementById(id).hidden = off; });
   document.querySelectorAll('.fx-fbar, [data-draw="factory-count"]').forEach((e) => { e.hidden = health(); });
   if (health() && FX.pane !== 'today') show('today');
-  /* the graph's own furniture: a big fleet on All projects asks for one, and the legend names only lines it can draw */
-  const real = (l || []).filter((r) => !NOT_LOOP.includes(r.project)), big = !dash.params().project && real.length > FACTORY_ALL, g = l && factoryGraph(l);
-  document.querySelectorAll('#factory-note').forEach((e) => { e.hidden = !big; });
-  document.querySelectorAll('.fx-flayers').forEach((e) => { e.hidden = big; });
+  /* the legend names only lines the graph can draw */
+  const g = l && factoryGraph(l);
   document.querySelectorAll('[data-sups]').forEach((e) => { e.hidden = !g || !g.sups.length; });
   showLayer();
   document.querySelectorAll('#legend-glass').forEach((e) => { e.hidden = !g || !g.glass.length; });

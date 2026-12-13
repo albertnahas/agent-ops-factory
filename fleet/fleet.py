@@ -5,7 +5,7 @@ other and you), <out>/dashboard.html (all three, drawn) and <out>/running.js (wh
 Sources: the registry file, launchd plists, your crontab, the run ledger, <out>/cloud.json (Claude routines and
 desktop tasks, written by the claude.ai sync in fleet/SYNC.md), and optionally a queue file, GitHub PRs and decision memos.
 fleet/README.md says how each status is decided."""
-import datetime as dt, fcntl, functools, glob, hashlib, json, math, os, plistlib, re, shlex, shutil, statistics, subprocess, sys, time, urllib.parse
+import bisect, datetime as dt, fcntl, functools, glob, hashlib, json, math, os, plistlib, re, shlex, shutil, statistics, subprocess, sys, time, urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -509,7 +509,7 @@ def ledger(now):
     runs.sort(key=lambda r: r["date"])
     by = {}
     for r in runs: by.setdefault(r["loop"], []).append(r)
-    since = (now - dt.timedelta(days=WINDOW)).isoformat()
+    since, day = (now - dt.timedelta(days=WINDOW)).isoformat(), (now - dt.timedelta(days=1)).isoformat()
     first = min(r["date"] for r in runs)[:10]
     out = {}
     for loop, rs in by.items():
@@ -529,6 +529,19 @@ def ledger(now):
         last7 = [r["check"] for r in checks[-7:]]
         history = "".join("p" if r["check"] == "pass" else "f" for r in checks[-10:]) if checks else \
                   "".join("f" if failed(r) else "p" for r in claude[-10:])
+        # the last day's runs for the Timeline, `start|p or f|secs`, the start with its offset. claude-run logs a run as it
+        # ends, so it started its secs before; its result is the last check before the next run, else its own exit. With
+        # no run lines, each check is the run.
+        at = [k["date"] for k in checks]
+        def mark(r, until):
+            k = bisect.bisect_left(at, until) - 1
+            ok = checks[k]["check"] == "pass" if k >= 0 and at[k] >= r["date"] and "check" not in r else \
+                 r["check"] == "pass" if "check" in r else not failed(r)
+            secs = round(finite(r.get("secs")) or 0)
+            start = (dt.datetime.fromisoformat(r["date"]) - dt.timedelta(seconds=secs)).astimezone().isoformat(timespec="minutes")
+            return f"{start}|{'p' if ok else 'f'}|{secs}"
+        own = claude or checks
+        runs_day = " ".join(mark(r, until) for r, until in zip(own, [r["date"] for r in own[1:]] + ["~"]) if r["date"] >= day)
         out[loop] = {
             "last": max(r["date"] for r in rs), "last_ok": last_ok, "detail": clip(detail),
             "secs": finite(claude[-1].get("secs")) if claude else None,
@@ -537,7 +550,7 @@ def ledger(now):
             "fails7": f"{last7.count('fail')} of last {len(last7)}",
             "cost": round(sum(r["cost"] for r in win_claude), 2),
             "spike": spike(claude),
-            "has_checks": bool(checks), "history": history,
+            "has_checks": bool(checks), "history": history, "runs_day": runs_day or None,
             "gap": gap, "steady": len(gaps) >= 3 and max(gaps) <= 1.5 * gap,  # an outage in the window isn't a rhythm
         }
     return out, first, by
@@ -1031,7 +1044,7 @@ def build():
             l = led[loop]
             row.update(last_run=l["last"][:16], result="pass" if l["last_ok"] else "fail", detail=l["detail"], took=l["secs"],
                        pass_rate=round(l["passes"] / l["total"], 3) if l["total"] else None,
-                       checks=f"{l['passes']} of {l['total']}", cost=l["cost"], history=l["history"])
+                       checks=f"{l['passes']} of {l['total']}", cost=l["cost"], history=l["history"], runs_day=l["runs_day"])
             if l["spike"]: row.update(spike_cost=l["spike"][0], usual_cost=l["spike"][1])
             if l["chronic"]: row["detail"] = f"{l['fails7']} checks failed. " + row["detail"]
         elif check:  # loops that don't log (cloud routines): the builder runs their plain check
@@ -1141,7 +1154,7 @@ def build():
     said = talk(rows, now)
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
-            "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "read_by", "supervisor", "supervisor_issue",
+            "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "runs_day", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "branch", "handle", "stands", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at",
             "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", "win", "win_at", "win_weight", "win_link", *KPI.values()]
