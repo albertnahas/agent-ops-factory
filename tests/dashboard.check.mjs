@@ -27,46 +27,46 @@ const every = async () => page.evaluate(() => { const bad = [], rows = dash.data
 const ms = {};
 ms.load = await timed(async () => { await page.goto('file://' + file); await page.waitForFunction(() => dash.data('loops').status === 'ok'); });
 
-/* Needs you, from the status line: what needs a look, capped, then every waiting item, dated or not */
-await page.click('.fx-pill'); await frames();
-const attention = await page.evaluate(() => document.querySelectorAll('.fx-sheet .fx-lrow').length);
+/* Needs you, first on Today: what needs a look, capped, each with a Fix that copies a prompt, then every waiting item,
+   dated or not; the glance's Waiting tile counts them */
+const attention = await page.evaluate(() => document.querySelectorAll('#needs [data-attn] .fx-lrow').length);
 const waiting = await page.evaluate(() => ({
-  badge: +(document.querySelectorAll('.fx-pill')[1]?.querySelector('b')?.textContent || 0),
-  rows: document.querySelectorAll('.fx-sheet .fx-row:not(.fx-lrow)').length,
-  invalid: /Invalid Date|NaN/.test(document.querySelector('.fx-sheet').textContent),
+  badge: +(document.querySelectorAll('.fx-gl')[1]?.querySelector('b')?.textContent || 0),
+  rows: document.querySelectorAll('#needs .fx-row:not(.fx-lrow)').length,
+  invalid: /Invalid Date|NaN/.test(document.querySelector('#needs').textContent),
+  fix: document.querySelectorAll('#needs [data-attn] li.fx-side .fx-btn[title]').length,
+  glance: [...document.querySelectorAll('.fx-gl > small:first-child')].map((e) => e.textContent),
 }));
-/* the drawer is a stack: a loop opened from Needs you goes back to it */
+/* a loop opened from Needs you opens its drawer; Escape closes it */
 const back = {};
 if (attention) {
-  await page.click('.fx-sheet .fx-lrow'); await frames();
+  await page.click('#needs [data-attn] .fx-lrow'); await frames();
   back.loop = await page.textContent('.fx-sheet h2');
-  await page.click('.fx-sheet .fx-back'); await frames();
-  back.title = await page.textContent('.fx-sheet h2');
+  await close();
+  back.closed = !await page.locator('.fx-sheet').count();
 }
-await close();
 
 /* acting on a waiting item, with the test store only: Extend (1 day unless picked) shows the new date at once, before the
    store has it; Undo takes it back; a decision's Dismiss asks once more; a dismissed item goes; what waits says since when;
    a result the queue had changed under says to act again; an applied dismiss stays hidden */
 const acts = {offered: await page.evaluate(() => !!window.FLEET.store)};
 if (acts.offered) {
-  const rowSel = (t) => `.fx-sheet li:has(> .fx-row:has-text("${t}"))`;
+  const rowSel = (t) => `#needs li:has(> .fx-row:has-text("${t}"))`;
   const state = (t) => page.evaluate((t) => {
-    const li = [...document.querySelectorAll('.fx-sheet li')].find((x) => x.querySelector(':scope > .fx-row .t bdi')?.textContent === t), q = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
+    const li = [...document.querySelectorAll('#needs li')].find((x) => x.querySelector(':scope > .fx-row .t bdi')?.textContent === t), q = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent);
     return {due: li?.querySelector('.r')?.textContent ?? null,
       chips: li ? [...li.querySelectorAll('.fx-days .fx-ltog')].map((b) => b.textContent + ':' + b.getAttribute('aria-pressed')) : [],
       label: li?.querySelector('[data-extend]')?.textContent ?? null, confirm: li?.querySelector('p.warn')?.textContent ?? null,
-      titles: q('.fx-sheet .fx-row:not(.fx-lrow) .t bdi'), pending: document.querySelector('.fx-box[data-kind="pending"] > p:not(.warn)')?.textContent ?? null,
-      late: q('.fx-pend li.warn'), store: Object.values(FLEET.store.actions), saved: dash.data('actions').data.length, badge: document.querySelectorAll('.fx-pill')[1]?.querySelector('b')?.textContent ?? null};
+      titles: q('#needs .fx-row:not(.fx-lrow) .t bdi'), side: li ? [...li.querySelectorAll(':scope > .fx-acts .fx-btn')].map((b) => b.getAttribute('aria-label') || b.textContent) : [], pending: document.querySelector('.fx-box[data-kind="pending"] > p:not(.warn)')?.textContent ?? null,
+      late: q('.fx-pend li.warn'), store: Object.values(FLEET.store.actions), saved: dash.data('actions').data.length, badge: document.querySelectorAll('.fx-gl')[1]?.querySelector('b')?.textContent ?? null};
   }, t);
   const day = (n, from) => page.evaluate(([n, from]) => { const t = new Date().toLocaleDateString('en-CA'), d = new Date((from > t ? from : t) + 'T12:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); }, [n, from]);
   /* the stand-in store lands a write 100 ms after it resolves: wait until it holds n rows, however slow the machine */
   const settle = (n) => page.waitForFunction((n) => dash.data('actions').data.length === n, n, {timeout: 10000}).catch(() => {});
-  await page.click('.fx-pill'); await frames();
   if (await page.evaluate(() => FLEET.store.readonly)) {
     /* a viewer who can't write: a pending action shows what was done, with nothing to press */
     await page.click(rowSel('Renew the domain') + ' > .fx-row'); await frames();
-    acts.readonly = await page.evaluate(() => ({controls: document.querySelectorAll('.fx-sheet [data-undo], .fx-sheet [data-extend], .fx-sheet [data-dismiss]').length,
+    acts.readonly = await page.evaluate(() => ({controls: document.querySelectorAll('#needs [data-undo], #needs [data-extend], #needs [data-dismiss], #needs [data-extend-row], #needs [data-dismiss-row]').length,
       pending: document.querySelector('.fx-box[data-kind="pending"] .fx-pend li')?.textContent ?? null}));
   } else {
   acts.first = await state('Renew the domain');
@@ -76,7 +76,7 @@ if (acts.offered) {
   acts.want1 = await day(1, due0); acts.want3 = await day(3, due0);
   /* the press and the look in one step, so the stand-in store can't have landed the row yet */
   acts.extendedAt = await page.evaluate(() => {
-    const row = () => [...document.querySelectorAll('.fx-sheet li')].find((x) => x.querySelector(':scope > .fx-row .t bdi')?.textContent === 'Renew the domain');
+    const row = () => [...document.querySelectorAll('#needs li')].find((x) => x.querySelector(':scope > .fx-row .t bdi')?.textContent === 'Renew the domain');
     row().querySelector('[data-extend]').click();
     return {saved: dash.data('actions').data.length, due: row()?.querySelector('.r')?.textContent ?? null}; });
   acts.extended = await state('Renew the domain');
@@ -86,14 +86,18 @@ if (acts.offered) {
   await page.click(rowSel('Renew the domain') + ' .fx-days [data-days="3"]'); await page.click(rowSel('Renew the domain') + ' [data-extend]'); await settle(1);
   acts.three = await state('Renew the domain');
   await page.click('.fx-pend [data-undo]'); await settle(0);
-  await page.click(rowSel('Pick a price') + ' > .fx-row'); await frames();
+  /* the row's own buttons, the row shut: +1d extends by a day, a decision's Dismiss opens it to ask */
+  await page.click(rowSel('Send the invoice') + ' > .fx-acts [data-extend-row]'); await settle(1); acts.rowExtend = await state('Send the invoice');
+  await page.click('.fx-pend [data-undo]'); await settle(0);
+  await page.click(rowSel('Pick a price') + ' > .fx-acts [data-dismiss-row]'); acts.rowAsk = await state('Pick a price');
+  await page.click(rowSel('Pick a price') + ' .fx-wact .fx-btn:not([data-confirm])'); await frames();
   await page.click(rowSel('Pick a price') + ' [data-dismiss]'); acts.asked = await state('Pick a price');
   acts.askFocus = await page.evaluate(() => !!document.activeElement?.hasAttribute('data-confirm'));
   await page.click(rowSel('Pick a price') + ' [data-confirm]'); await settle(1); acts.dropped = await state('Pick a price');
   await page.click(rowSel('Send the invoice') + ' > .fx-row'); await frames();
   await page.click(rowSel('Send the invoice') + ' [data-dismiss]'); await settle(2); acts.two = await state('Send the invoice');
   const wide = () => page.evaluate(() => Math.max(document.body.scrollWidth - document.body.clientWidth,
-    ...[...document.querySelectorAll('.fx-sheet *')].map((e) => e.getBoundingClientRect().right - innerWidth)));
+    ...[...document.querySelectorAll('#needs *')].map((e) => e.getBoundingClientRect().right - innerWidth)));
   acts.overflow = await wide();
   if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/waiting-actions.png'});
   const size = page.viewportSize(); await page.setViewportSize({width: 1280, height: 900}); await frames();
@@ -110,12 +114,12 @@ if (acts.offered) {
    who can't write gets no editor */
 const look = {};
 if (acts.offered) {
-  await page.locator('#factory-graph .fx-lrow[data-loop="ops-a"]').first().click(); await frames();
+  await page.locator('#loop-groups .fx-row[data-loop="ops-a"]').first().click(); await frames();
   if (await page.evaluate(() => FLEET.store.readonly)) look.readonly = await page.locator('.fx-sheet [data-edit-look]').count();
   else {
     const svg = () => page.evaluate(() => document.querySelector('.fx-look-face svg')?.innerHTML ?? null);
     const named = () => page.evaluate(() => ({h2: document.querySelector('.fx-sheet h2')?.textContent, at: document.querySelector('.fx-sheet h2 .fx-id')?.textContent ?? null,
-      row: document.querySelector('#factory-graph .fx-lrow[data-loop="ops-a"] bdi')?.textContent, store: Object.values(FLEET.store.actions).filter((a) => a.action === 'loop'),
+      row: document.querySelector('#loop-groups .fx-row[data-loop="ops-a"] bdi')?.textContent, store: Object.values(FLEET.store.actions).filter((a) => a.action === 'loop'),
       lines: [...document.querySelectorAll('.fx-sheet [data-kind="look"] p')].map((p) => p.textContent), queue: [...document.querySelectorAll('.fx-pend li')].map((li) => li.textContent)}));
     await page.click('.fx-sheet [data-edit-look]'); await frames();
     if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/rename-editor.png'});
@@ -153,7 +157,7 @@ if (acts.offered) {
     await page.selectOption('#feeds .fx-note select', 'shop1');
     await page.fill('#feeds .fx-note textarea', 'Hold the launch a week'); await page.click('#feeds .fx-note [data-leave]'); await frames();
     const feed = () => page.evaluate(() => ({feed: [...document.querySelectorAll('#feeds .fx-post')].map((li) => [li.querySelector('.h').textContent, li.querySelector('p').textContent, li.querySelector('.r span').textContent].join('|')),
-      store: Object.values(FLEET.store.actions).filter((a) => a.action === 'note'), cleared: document.querySelector('#feeds .fx-note textarea').value === '', queue: [...document.querySelectorAll('.fx-pend li')].map((li) => li.textContent)}));
+      store: Object.values(FLEET.store.actions).filter((a) => a.action === 'note'), cleared: document.querySelector('#feeds .fx-note textarea').value === '', queue: [...document.querySelectorAll('.fx-pend li')].map((li) => li.textContent).filter((t) => t.includes('Hold the launch'))}));
     notes.at = await feed(); await settle(1); notes.saved = await feed();
     notes.saved.store = notes.saved.store.map(({key, action, text}) => ({key, action, text}));
     if (process.env.SHOTS) await page.screenshot({path: process.env.SHOTS + '/note-feed.png'});
@@ -193,7 +197,7 @@ if (form.offered) {
   form.fields = await fields(); form.empty = await built(); await fill(); form.new = await built();
   form.overflow = await page.evaluate(() => document.body.scrollWidth - document.body.clientWidth);
   await close();
-  await page.locator('#factory-graph .fx-lrow').first().click(); await frames();
+  await page.locator('#loop-groups .fx-row[data-loop]').first().click(); await frames();
   await page.click('.fx-sheet .fx-btn:has-text("Change this loop")'); await frames();
   form.loop = await page.inputValue('.fx-sheet [data-q="loop"] .fx-input');
   form.editFields = await fields(); await fill(); form.edit = await built();
@@ -326,8 +330,11 @@ const layer = await page.evaluate(() => ({help: document.getElementById('layer-h
 const other = await page.$$eval('#scope option', (os, s) => os.map((o) => o.value).find((v) => v && v !== s), scope);
 if (scope && other) await page.selectOption('#scope', other);
 ms.scope = await timed(() => page.selectOption('#scope', scope));
-/* the board in the lens: the loops doing best, and those furthest below their Floor, each a top line and its text */
-const board = await page.evaluate(() => Object.fromEntries(['wins', 'behind'].map((k) => [k, [...document.querySelectorAll(`[data-draw="${k}"] button`)].map((b) => [b.querySelector('small').textContent, b.querySelector('span').textContent])])));
+/* on Today, for the scope: the loops doing best in Fleet health, and in Needs you those below their Floor, each its name and its line */
+await page.click('#tab-today'); await frames();
+const board = await page.evaluate(() => ({wins: [...document.querySelectorAll('[data-draw="wins"] button')].map((b) => [b.querySelector('small').textContent, b.querySelector('span').textContent]),
+  behind: [...document.querySelectorAll('#needs [data-behind] .fx-row')].map((b) => [b.querySelector('bdi').textContent, b.querySelector('.t small').textContent])}));
+await page.click('#tab-factory'); await frames();
 /* the recent chips: both picks, in name order, the one showing pressed; tapping it goes back to All, tapping it again returns */
 const recentChips = () => page.$$eval('.fx-recent button', (bs) => bs.map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')));
 const recent = {before: await recentChips()};
@@ -456,7 +463,8 @@ if (opsA) loops.aim = ['Floor safe', 'Its supervisor', 'Good: '].map((t) => opsA
 if (nobody) { loops.offPct = nobody.onePct?.line; loops.offChanges = nobody.changes; }
 if (nobody) { loops.offGood = nobody.p.find((s) => s.startsWith('Good: ')); loops.offOwner = nobody.p.find((s) => s.startsWith('Needs you')); }
 
-/* Fleet health and the Improver, folded under the graph */
+/* Fleet health and the Improver, folded under the loops on Today */
+await page.click('#tab-today'); await frames();
 await page.evaluate(() => document.querySelectorAll('.fx-disc details').forEach((d) => { d.open = true; })); await frames();
 const evals = await page.evaluate(() => ({rows: Object.fromEntries([...document.querySelectorAll('#evals .fx-eval')].map((li) => [li.firstChild.textContent, li.lastChild.textContent])),
   below: document.querySelectorAll('#evals .fx-row').length}));

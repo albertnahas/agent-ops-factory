@@ -113,7 +113,7 @@ for f in clique ladder; do
   expect "$f: no page errors" "q $f '.errors == []'"
 done
 expect "the header's recent chips toggle between the last projects picked; the one showing goes back to All" "q clique '(.recent.before | length) == 2 and (.recent.before | index(\"Shop*\")) != null and .recent.before == (.recent.before | sort_by(rtrimstr(\"*\"))) and .recent.all == \"\" and .recent.back == \"Shop\"'"
-expect "the board shows a project's loops below their Floor, the biggest shortfall for the bar first, with Good, Floor and since when" "q odd '.board.behind == [[\"nobody · since 20 Nov\", \"Good 1, Floor at least 2\"], [\"shop1 · since 15 Nov\", \"Good 50, Floor at least 62%\"]]'"
+expect "Needs you lists a project's loops below their Floor, the biggest shortfall for the bar first, with Good, Floor and since when" "q odd '.board.behind == [[\"nobody\", \"Good 1, Floor at least 2 · since 20 Nov\"], [\"shop1\", \"Good 50, Floor at least 62% · since 15 Nov\"]]'"
 expect "odd rows: no page errors on either tab"      "q odd '.errors == []'"
 expect "odd rows: the phone lists loops by who reads them, no graph, no canvas" "q odd '.loops.sections >= 3 and .loops.rows > 0 and .loops.graph == 0 and (.loops.canvas | not)'"
 expect "a desktop node opens its loop's drawer"     "q odd '.factory.drawer'"
@@ -188,7 +188,9 @@ expect "Feeds: a fleet that said nothing says so" "q clique '.talk.rows == 0'"
 expect "a long name keeps its loop count in view" "q odd '.loops.countsVisible'"
 expect "a route shows 25 loops, then See all opens the rest in place" "q big '.loops.firstCard == 25 and .loops.firstCardAll == 30'"
 expect "Needs you shows 20 to look at"              "q big '.attention == 20'"
-expect "a loop opened from Needs you goes back to it" "q big '.back.loop != null and .back.title != .back.loop'"
+expect "each loop that needs a look has a Fix that copies a prompt" "q big '.waiting.fix == 20'"
+expect "the glance counts loops and what waits, then the week's cost and who runs next" "q big '.waiting.glance[0:2] == [\"Loops\", \"Waiting on you\"]'"
+expect "a loop opened from Needs you opens its drawer, and Escape closes it" "q big '.back.loop != null and .back.closed'"
 expect "a big fleet's Factory on All projects offers its projects, most problems first, and draws the one picked" \
   "q big '.factory.loops == 0 and .factory.note and .factory.picks == [\"Shop · 22 with a problem\", \"Blog · 40 loops\"] and .factory.picked == 30 and .errors == []'"
 expect "acts: an item the page can act on offers 1, 3, 7 and 14 days, 1 picked, beside Extend and Dismiss; a PR offers none" \
@@ -198,6 +200,9 @@ expect "acts: Extend shows the new date at once, before the store has it, and wr
 expect "acts: the pending line says how many wait since when" "q acts '.acts.extended.pending | test(\"^1 action waiting to reach the queue since [0-9]{2}:[0-9]{2}$\")'"
 expect "acts: Undo takes it back at once and deletes the row" "q acts '.acts.undone.due == .acts.opened.due and .acts.undone.pending == null and .acts.undoneSaved.store == []'"
 expect "acts: a picked 3 days extends by 3" "q acts '.acts.three.store[0].to == .acts.want3'"
+expect "acts: a shut row has its own +1d and Dismiss; +1d extends at once and leaves an Undo" \
+  "q acts '(.acts.first.side | length) == 2 and (.acts.first.side[0] | startswith(\"Extend to \")) and .acts.first.side[1] == \"Dismiss\" and .acts.rowExtend.store[0].action == \"extend\" and .acts.rowExtend.side == [\"Undo\"]'"
+expect "acts: a decision's Dismiss on its row opens it to ask once more" "q acts '.acts.rowAsk.confirm == \"Drops it with no decision taken.\"'"
 expect "acts: a decision's Dismiss asks once more, inline, and keeps it until Drop it" \
   "q acts '.acts.asked.confirm == \"Drops it with no decision taken.\" and (.acts.asked.titles | index(\"Pick a price\")) != null and .acts.askFocus and .acts.dropped.store[0].action == \"dismiss\" and (.acts.dropped.titles | index(\"Pick a price\")) == null'"
 expect "acts: a dismissed item goes, the badge counts it out, two wait" \
@@ -250,7 +255,7 @@ expect "link: All projects on the Factory clears the link, and an old #feeds sti
 # the cost window, on the demo fleet: its figures, its lists for 7 and 30 days, a loop from it and back, at phone width
 bash tests/fleet-demo.sh "$AGENT_OPS_DIR/demo" >/dev/null && perl -e 'alarm 60; exec @ARGV' node tests/dashboard.cost.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/cost.json"
 c() { jq -e "$1" "$AGENT_OPS_DIR/cost.json" >/dev/null; }
-expect "cost: the status line shows this week's cost, and the window opens on it with last week and 30 days" "c '(.pill | test(\"^\\\\\$[0-9]+this week\$\")) and .week.title == \"Cost\" and (.week.vs | test(\"last week, (up|down) [0-9]+% · \\\\\$[0-9]+ in the last 30 days\$\"))'"
+expect "cost: the glance shows this week's cost, and the window opens on it with last week and 30 days" "c '(.pill | test(\"^This week\\\\\$[0-9]+Claude cost\$\")) and .week.title == \"Cost\" and (.week.vs | test(\"last week, (up|down) [0-9]+% · \\\\\$[0-9]+ in the last 30 days\$\"))'"
 expect "cost: a bar a day for 30 days, the last 7 in colour" "c '.week.bars == 30 and .week.now == 7'"
 expect "cost: a run over 3x its usual and money on failed runs are flagged" "c '(.week.flags[0] | startswith(\"shop-daily-ops: its last run cost \$4.10, over 3 times its usual\")) and (.week.flags[1] | test(\"went on [0-9]+ failed runs? this week, most in \"))'"
 expect "cost: by loop, project and model, dearest first; the loops add up to the 30 days" "c '(.month.lists | keys) == [\"By Claude model\", \"By loop\", \"By project\"] and (.month.lists[] | map(.[1]) | . == (sort | reverse)) and ((.month.lists[\"By loop\"] | map(.[1]) | add) - (.month.vs | capture(\"(?<n>[0-9,]+) in the last 30\").n | gsub(\",\"; \"\") | tonumber) | fabs < 1)'"
@@ -287,7 +292,7 @@ perl -e 'alarm 60; exec @ARGV' node tests/dashboard.code.mjs "$AGENT_OPS_DIR/dem
 k() { jq -e "$1" "$AGENT_OPS_DIR/code.json" >/dev/null; }
 expect "lens: All and each project with a codebase; All shows no strip and dims nothing" "k '.phone.chips == [\"All\", \"Shop\"] and .phone.views.All.repos == [] and .phone.views.All.dim == 0'"
 expect "lens: Shop shows its repo, the four numbers as written and Not measured with no incident source" "k '.desktop.views.Shop.repos == [\"shop\"] and .desktop.views.Shop.tiles == [\"Deploys a week: 12.5\", \"Lead time: 24 min\", \"Change failure: 4.2%\", \"Time to restore: Not measured\"]'"
-expect "lens: the factory line and hotspots, the undone one flagged; the pick is in the link and the chip" "k '(.phone.views.Shop.facts | test(\"63% first-pass A of 40 graded.*2 founder PRs open, oldest 9 days.*98% CI passed on main.*1[.]25 loop cost per merged PR.*30% of merges by loops, the rest by sessions.*Sessions branched from fix/ 4\")) and .phone.views.Shop.hot == 2 and .phone.views.Shop.flagged == 1 and .phone.views.Shop.link == \"#project=Shop\" and .phone.views.Shop.pressed == \"Shop\"'"
+expect "lens: the factory line and hotspots, the undone one flagged; the pick is in the link and the chip" "k '(.phone.views.Shop.facts | test(\"63% first-pass A of 40 graded.*2 founder PRs open, oldest 9 days.*98% CI passed on main.*1[.]25 loop cost per merged PR.*30% of merges by loops, the rest by sessions.*Sessions branched from fix/ 4\")) and .phone.views.Shop.hot == 2 and .phone.views.Shop.flagged == 1 and .phone.views.Shop.link == \"#factory&project=Shop\" and .phone.views.Shop.pressed == \"Shop\"'"
 expect "lens: loops outside Shop that its chains reach are dimmed, its own stay bright" "k '.desktop.views.Shop.dim > 0 and .desktop.views.Shop.bright > 0 and .phone.views.Shop.dim > 0'"
 expect "lens: no page errors; nothing wider than the phone" "k '.errors == [] and all(.phone.views[]; .sideways == 0)'"
 
