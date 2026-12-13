@@ -2103,7 +2103,7 @@ const timeline = (box, all) => {
         i.title = hhmm(u.t) + (u.ok ? ', passed' : ', failed') + (u.secs ? ', took ' + took(u.secs) : ''); lane.append(i); said.push(i.title); });
       if (busyAt(r, now)) { const t = Date.parse(r.running_since), i = el('i', 'live'); i.style.left = x(Math.max(t, from)); i.style.width = x(now - Math.max(t, from) + from); i.title = runText(r); lane.append(i); said.push(runText(r)); }
       const late = due(r); if (late && !busyAt(r, now)) { const i = el('i', 'late'); i.style.left = x(Math.max(late, from));
-        i.title = 'Due at ' + (now - late < 864e5 ? hhmm(late) : new Date(late).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})) + ', not run yet'; lane.append(i); said.push(i.title); }
+        i.title = 'Due at ' + (new Date(late).toDateString() === new Date(now).toDateString() ? hhmm(late) : new Date(late).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})) + ', not run yet'; lane.append(i); said.push(i.title); }
       ahead(r).forEach((t) => { const i = el('i', 'next'); i.style.left = x(t); i.title = 'Next at ' + hhmm(t); lane.append(i); said.push(i.title); });
       b.setAttribute('aria-label', shortName(r.loop) + ', ' + LABEL[r.status] + (said.length ? '. ' + said.join('. ') : '. No runs in this window'));
       b.append(n, lane); tl.append(b);
