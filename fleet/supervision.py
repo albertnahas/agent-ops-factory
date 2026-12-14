@@ -2,8 +2,9 @@
 """A supervisor's coverage, checked by a script, no model. Its newest report must give every loop the registry gives it one
 line, `- <loop>: <kept|changed|retired|paused> · read through YYYY-MM-DD` (fleet/due.py has the optional `reviewed` and
 `next check` dates), and nothing fleet/due.py owes may be left from before today: a checkpoint passed and still in place, an
-event since the loop's last review, a loop with no Next check. A loop that left a ledger line before its review must have been
-read through at least that date. This proves coverage, that each checkpoint was acted on and that each claim fits the ledger.
+event since the loop's last review, a loop with no Next check. A loop that ran before its review must have been read through at
+least that date: a run is a model run's own ledger line (one with a cost), or any line for a loop that runs no model, as its
+idle check lines found nothing new. This proves coverage, that each checkpoint was acted on and that each claim fits the ledger.
 It can't prove the reading was good.
 Usage: supervision.py <supervisor> <report or reports folder>   Exits 1 with each gap, else 0 with the loops reviewed."""
 import sys
@@ -16,10 +17,14 @@ def review(supervisor, path):
     """(loops it supervises, gaps)."""
     today, day, said, out = owed(supervisor, path)
     if not day: return [], [f"{path}: no report named YYYY-MM-DD.md, so no review is known"]
-    runs = {}
+    runs, model = {}, set()
     for r in jsonl(C["ledger"]):
         at = when(str(r.get("date", "")))
-        if r.get("loop") in out and at: runs.setdefault(r["loop"], []).append(at.date())
+        if r.get("loop") in out and at:
+            runs.setdefault(r["loop"], []).append((at.date(), "cost" in r))
+            if "cost" in r: model.add(r["loop"])
+    # A loop that runs a model ran when claude-run logged a cost; its check lines on other days only looked for new work.
+    runs = {loop: [d for d, paid in rs if paid or loop not in model] for loop, rs in runs.items()}
     gaps = []
     for loop, why in out.items():
         mine = said.get(loop)
