@@ -231,8 +231,8 @@ if (talk.filters.first.chips.length) {
   for (const id of ['asks', 'orders', 'messages']) { await page.click(`#feeds [data-feed="${id}"]`); await frames(); }
   talk.filters.back = await chips();
 }
-/* the attention grid, the posts moved into its window a day apart: a row a project, the one with a post that needs you
-   first; a cell as strong as its loudest post; a click opens that day's posts in the drawer, Escape returns to the cell */
+/* the attention grid, the posts moved into its window a day apart: a row a project, the one with something waiting on you
+   first; a cell as strong as its loudest item; a click opens that day's posts and waiting items in the drawer, Escape returns to the cell */
 const was = await page.evaluate(() => { const rows = dash.data('talk').data.filter((e) => e.at), ats = rows.map((e) => e.at);
   rows.forEach((e, i) => { e.at = new Date(Date.now() - i * 864e5).toLocaleDateString('en-CA') + e.at.slice(10); }); dash.draw('feed'); return ats; });
 await frames();
@@ -244,6 +244,7 @@ if (talk.grid.cells.length) {
   talk.grid.tip = await page.evaluate(() => !document.querySelector('.fx-tip').hidden && document.querySelector('.fx-tip b').textContent);
   await page.locator('#feeds button.fx-gcell').first().click(); await frames();
   talk.grid.sheet = await page.evaluate(() => ({title: document.querySelector('.fx-sheet h2')?.textContent, posts: document.querySelectorAll('.fx-sheet .fx-post').length,
+    items: document.querySelectorAll('.fx-sheet .fx-more > .fx-list > li').length,
     focus: document.activeElement?.getAttribute('aria-label')}));
   await page.keyboard.press('Escape'); await frames();
   talk.grid.back = await page.evaluate(() => document.activeElement?.classList.contains('fx-gcell'));

@@ -710,7 +710,7 @@ textarea.fx-input { resize: vertical; }
   </section>
 
   <section class="fx-pane" id="feeds" role="tabpanel" aria-labelledby="tab-feeds" hidden>
-    <div class="fx-card fx-plain fx-feed" data-draw="feed" data-source="talk loops actions applied"></div>
+    <div class="fx-card fx-plain fx-feed" data-draw="feed" data-source="talk loops waiting actions applied"></div>
   </section>
 
   <div class="fx-tip" role="tooltip" hidden></div>
@@ -2731,37 +2731,37 @@ const feedNote = (box) => {
     'A note on ' + shortName(a.key) + (a.status === 'stale' ? ' wasn\u2019t left: that loop has left the registry.' : ' couldn\u2019t be read, so it was dropped.'))));
   box.append(noteForm(() => FX.noteLoop, 'feed', 'fx-note', pick));
 };
-/* everything said in the window, the same line from two sources once; and what the chips let through. Of what each sender
-   told you, the newest still stands: the ones before it were answered or replaced by it (yesterday's briefing by today's) */
-const feedSaid = () => { const t = dash.data('talk'), seen = new Set(), last = new Map();
-  if (t.status !== 'ok') return [];
-  const said = scoped(feedTalk([...notesNow(), ...t.data])).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); });
-  said.forEach((e) => { const k = e.from || e.loop || ''; if (names(e.to).includes('you') && !(last.get(k)?.at >= e.at)) last.set(k, e); });
-  FX.standing = new Set(last.values());
-  return said; };
+/* everything said in the window, the same line from two sources once; and what the chips let through */
+const feedSaid = () => { const t = dash.data('talk'), seen = new Set();
+  return t.status !== 'ok' ? [] : scoped(feedTalk([...notesNow(), ...t.data])).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); }); };
 const feedShown = () => feedSaid().filter((e) => !FX.feedOff.has(feedType(e.kind)));
 /* the grid above the feed: a row a project (a loop once a project is picked), a column a day of the window, a cell what
-   was said there. Its colour is the type of its loudest post, as on the chips, and how strong it is says what that post
-   asks of you, one meaning a step: Needs you, the word to you that still stands; Worth a look, an Ask a loop is handling;
-   News, the rest */
+   was said there and what waits on you from then. Its colour is the type of its loudest item, as on the chips (what waits
+   on you is an Ask), and how strong it is says what that item asks of you, one meaning a step: Needs you, an item waiting
+   on you, on the day it was raised (one raised before the window at its left edge), so the grid counts what the glance
+   does; Worth a look, an Ask a loop is handling or a word sent to you; News, the rest */
 const ATTN = ['News', 'Worth a look', 'Needs you'], ATTN_P = ['30%', '62%', '100%'];
-const attention = (e) => FX.standing?.has(e) ? 2 : feedType(e.kind) === 'asks' ? 1 : 0;
+const attention = (e) => e.wait ? 2 : feedType(e.kind) === 'asks' || names(e.to).includes('you') ? 1 : 0;
 const loudest = (a, b) => attention(b) - attention(a) || (a.at < b.at) - (a.at > b.at);
+const gridType = (e) => e.wait ? 'asks' : feedType(e.kind);
 const typeColor = (id) => { const t = KIND_TONE[FEED_TYPES.find((g) => g.id === id).kinds[0]]; return t === 'warn' ? 'var(--color-warn)' : 'var(--fx-' + t + ')'; };
-const gridRow = (e) => dash.params().project ? shortName(e.loop || e.from || 'unknown') : e.scope;
-const gridPosts = (row, day) => feedShown().filter((e) => gridRow(e) === row && e.at.slice(0, 10) === day).sort(loudest);
-const postCount = (ps) => { const n = ps.filter((e) => attention(e) === 2).length;
-  return ps.length + (ps.length === 1 ? ' post' : ' posts') + (n ? ', ' + n + (n === 1 ? ' needs' : ' need') + ' you' : ''); };
-/* a mouse resting on a cell shows its loudest posts, as on a loop card; a click or a tap opens them all in the drawer */
-let gridWait;
-const gridTip = (cell, row, day, posts) => {
-  clearTimeout(gridWait); tip.hidden = true;
+const gridRow = (e) => !dash.params().project ? e.scope : e.wait ? 'Waiting on you' : shortName(e.loop || e.from || 'unknown');
+const gridDays = () => { const meta = dash.data('talk').meta || [], n = parseInt(meta.find((m) => m.label === 'Window')?.value, 10) || 14;
+  return Array.from({length: n}, (_, i) => localDay(new Date(Date.now() - (n - 1 - i) * 864e5))); };
+const gridItems = (posts, days) => [...posts.filter((e) => days.includes(e.at.slice(0, 10))),
+  ...(waitingNow() || []).map((r) => ({wait: r, text: r.title, scope: r.scope, at: !r.since ? days.at(-1) : r.since < days[0] ? days[0] : r.since.slice(0, 10)}))];
+const gridCell = (row, day) => gridItems(feedShown(), gridDays()).filter((e) => gridRow(e) === row && e.at.slice(0, 10) === day).sort(loudest);
+const cellCount = (items) => { const w = items.filter((e) => e.wait).length, p = items.length - w;
+  return [p && p + (p === 1 ? ' post' : ' posts'), w && w + ' waiting on you'].filter(Boolean).join(', '); };
+/* a mouse resting on a cell shows its loudest items, as on a loop card; a click or a tap opens them all in the drawer */
+const gridTip = (cell, row, day, items) => {
+  clearTimeout(tipWait); tip.hidden = true;
   if (!cell) return;
-  gridWait = setTimeout(() => {
+  tipWait = setTimeout(() => {
     if (!cell.isConnected) return;
-    tip.replaceChildren(el('b', '', row + ' · ' + dayMonth(day)), el('p', '', postCount(posts)),
-      ...posts.slice(0, 3).map((e) => el('p', 'fx-tipd', ATTN[attention(e)] + ': ' + e.text)),
-      ...(posts.length > 3 ? [el('p', '', posts.length - 3 + ' more in the drawer')] : []));
+    tip.replaceChildren(el('b', '', row + ' · ' + dayMonth(day)), el('p', '', cellCount(items)),
+      ...items.slice(0, 3).map((e) => el('p', 'fx-tipd', ATTN[attention(e)] + ': ' + e.text)),
+      ...(items.length > 3 ? [el('p', '', items.length - 3 + ' more in the drawer')] : []));
     tip.hidden = false;
     const c = cell.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = Math.min(Math.max(8, c.left), innerWidth - w - 8) + 'px';
@@ -2769,23 +2769,21 @@ const gridTip = (cell, row, day, posts) => {
   }, 150);
 };
 const feedGrid = (rows) => {
-  const meta = dash.data('talk').meta || [], n = parseInt(meta.find((m) => m.label === 'Window')?.value, 10) || 14;
-  const days = Array.from({length: n}, (_, i) => localDay(new Date(Date.now() - (n - 1 - i) * 864e5))), inWindow = rows.filter((e) => days.includes(e.at.slice(0, 10)));
-  const cells = new Map(), lines = new Map();
-  inWindow.forEach((e) => { const r = gridRow(e), k = r + '\n' + e.at.slice(0, 10), [top, count] = lines.get(r) || [0, 0];
+  const days = gridDays(), n = days.length, items = gridItems(rows, days), cells = new Map(), lines = new Map();
+  items.forEach((e) => { const r = gridRow(e), k = r + '\n' + e.at.slice(0, 10), [top, count] = lines.get(r) || [0, 0];
     cells.set(k, [...cells.get(k) || [], e]); lines.set(r, [Math.max(top, attention(e)), count + 1]); });
   if (!lines.size) return null;
   const box = el('div', 'fx-agrid'), grid = el('div', 'fx-grows'), what = dash.params().project ? 'loop' : 'project';
-  grid.style.setProperty('--n', n); grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'What was said, a row a ' + what + ', a column a day');
+  grid.style.setProperty('--n', n); grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'What was said and what waits on you, a row a ' + what + ', a column a day');
   [...lines].sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1]).forEach(([r]) => {
     const name = el('bdi', '', r); name.title = r; grid.append(name);
     days.forEach((d) => {
-      const posts = (cells.get(r + '\n' + d) || []).sort(loudest);
-      if (!posts.length) { grid.append(el('span', 'fx-gcell')); return; }
+      const here = (cells.get(r + '\n' + d) || []).sort(loudest);
+      if (!here.length) { grid.append(el('span', 'fx-gcell')); return; }
       const b = el('button', 'fx-gcell'); b.type = 'button';
-      b.style.setProperty('--g', typeColor(feedType(posts[0].kind))); b.style.setProperty('--p', ATTN_P[attention(posts[0])]);
-      b.setAttribute('aria-label', r + ', ' + dayMonth(d) + ': ' + postCount(posts));
-      b.onpointerenter = (e) => { if (e.pointerType === 'mouse') gridTip(b, r, d, posts); };
+      b.style.setProperty('--g', typeColor(gridType(here[0]))); b.style.setProperty('--p', ATTN_P[attention(here[0])]);
+      b.setAttribute('aria-label', r + ', ' + dayMonth(d) + ': ' + cellCount(here));
+      b.onpointerenter = (e) => { if (e.pointerType === 'mouse') gridTip(b, r, d, here); };
       b.onpointerleave = (e) => { if (e.pointerType === 'mouse') gridTip(); };
       b.onclick = () => { gridTip(); openSheet({kind: 'cell', id: r + '\n' + d}, b); };
       grid.append(b);
@@ -2795,7 +2793,7 @@ const feedGrid = (rows) => {
   grid.append(el('span'), axis);
   const key = el('p', 'fx-gkey');
   ATTN.forEach((label, i) => { const s = el('span'), sw = el('i'); sw.style.setProperty('--p', ATTN_P[i]);
-    s.append(sw, label, el('b', '', String(inWindow.filter((e) => attention(e) === i).length))); key.append(s); });
+    s.append(sw, label, el('b', '', String(items.filter((e) => attention(e) === i).length))); key.append(s); });
   box.append(grid, key);
   return box;
 };
@@ -2963,8 +2961,9 @@ const SHEETS = {
     return {title: fname(n), sub: n.kind === 'you' ? 'Every path that can reach you' : n.kind === 'nobody' ? 'Loops nobody reads' : n.service ? 'Service' : 'Not in the registry', fill: (box) => box.append(...nodeParas(g, id))};
   },
   cell: ({id}) => {
-    const [row, day] = id.split('\n'), posts = gridPosts(row, day); if (!posts.length) return null;
-    return {title: row, sub: dayMonth(day) + ' · ' + postCount(posts), fill: (box) => { const ul = el('ul', 'fx-list'); posts.forEach((e) => ul.append(feedRow(e))); box.append(ul); }};
+    const [row, day] = id.split('\n'), items = gridCell(row, day); if (!items.length) return null;
+    return {title: row, sub: dayMonth(day) + ' · ' + cellCount(items), fill: (box) => { const ul = el('ul', 'fx-list');
+      items.forEach((e) => ul.append(e.wait ? waitRow(e.wait, 'g:') : feedRow(e))); box.append(ul); }};
   },
   costs: () => ({title: 'Cost', sub: 'Claude, API-equivalent' + (dash.params().project ? ' · ' + dash.params().project : ''), fill: costsBody}),
   form: () => FX.form && {title: FX.form.form === 'edit' ? 'Change ' + shortName(FX.form.row.loop) : 'New loop', fill: formBody},
