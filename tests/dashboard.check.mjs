@@ -234,7 +234,7 @@ if (talk.filters.first.chips.length) {
 /* the attention grid, the posts moved into its window a day apart: a row a project, the one with something waiting on you
    first; a cell as strong as its loudest item; a click opens that day's posts and waiting items in the drawer, Escape returns to the cell */
 const was = await page.evaluate(() => { const rows = dash.data('talk').data.filter((e) => e.at), ats = rows.map((e) => e.at);
-  rows.forEach((e, i) => { e.at = new Date(Date.now() - i * 864e5).toLocaleDateString('en-CA') + e.at.slice(10); }); dash.draw('feed'); return ats; });
+  rows.forEach((e, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); e.at = d.toLocaleDateString('en-CA') + e.at.slice(10); }); dash.draw('feed'); return ats; });
 await frames();
 talk.grid = await page.evaluate(() => ({project: dash.params().project || '', rows: [...document.querySelectorAll('#feeds .fx-grows bdi')].map((b) => b.textContent),
   cells: [...document.querySelectorAll('#feeds button.fx-gcell')].map((c) => c.getAttribute('aria-label').replace(/, \d+ \w+:/, ':') + ' ' + c.style.getPropertyValue('--p')),
@@ -248,6 +248,12 @@ if (talk.grid.cells.length) {
     focus: document.activeElement?.getAttribute('aria-label')}));
   await page.keyboard.press('Escape'); await frames();
   talk.grid.back = await page.evaluate(() => document.activeElement?.classList.contains('fx-gcell'));
+  /* a redraw of the feed, before or after the drawer closes, leaves focus on the same cell */
+  const cell = () => page.evaluate(() => document.activeElement?.classList.contains('fx-gcell') && document.activeElement.getAttribute('aria-label'));
+  const first = await cell();
+  await page.evaluate(() => dash.draw('feed')); await frames(); talk.grid.afterRedraw = await cell() === first;
+  await page.keyboard.press('Enter'); await frames(); await page.evaluate(() => dash.draw('feed')); await page.keyboard.press('Escape'); await frames();
+  talk.grid.redrawThenClose = await cell() === first;
 }
 await page.evaluate((ats) => { dash.data('talk').data.filter((e) => e.at).forEach((e, i) => { e.at = ats[i]; }); dash.draw('feed'); }, was);
 await frames();

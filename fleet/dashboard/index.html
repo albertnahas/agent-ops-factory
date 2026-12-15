@@ -212,6 +212,7 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 button.fx-gcell { cursor: pointer; background: color-mix(in srgb, var(--g) var(--p), var(--fx-card)); transition: opacity .15s; }
 button.fx-gcell:hover { opacity: .8; }
 button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+.fx-grows:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 4px; border-radius: 4px; }
 .fx-gaxis { display: flex; justify-content: space-between; font-size: 11px; color: var(--color-fg-muted); }
 .fx-gkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
 .fx-gkey span { display: inline-flex; align-items: center; gap: 6px; }
@@ -1462,10 +1463,12 @@ const openSheet = (s, from) => {
   const cur = FX.stack[FX.stack.length - 1]; if (cur && cur.kind === s.kind && cur.id === s.id) return; /* a double tap opens it once */
   if (!FX.stack.length) FX.back = from; FX.stack.push(s); modal(); dash.draw('sheet');
 };
+/* an element a redraw replaced, by its data-back key (`group:id`): the one with the same key, else its group's (`group:`) */
+const backTo = (root, key) => root.querySelector('[data-back="' + CSS.escape(key) + '"]') || root.querySelector('[data-back="' + CSS.escape(key.slice(0, key.indexOf(':') + 1)) + '"]');
 const closeSheet = () => {
   const back = FX.back; FX.stack = []; FX.back = null; modal(); dash.draw('sheet');
-  /* what opened it, or, redrawn meanwhile, the element that took its place (one with the same data-back) */
-  const to = back && (back.isConnected ? back : back.dataset.back && document.querySelector('[data-back="' + CSS.escape(back.dataset.back) + '"]'));
+  /* what opened it, or, redrawn meanwhile, the element that took its place */
+  const to = back && (back.isConnected ? back : back.dataset.back && backTo(document, back.dataset.back));
   if (to) to.focus({preventScroll: true});
 };
 addEventListener('keydown', (e) => { const tipped = document.activeElement?.closest?.('.fx-ri:focus-visible:not(.hush)') || (matchMedia('(hover: hover)').matches && document.querySelector('.fx-ri:hover:not(.hush)'));
@@ -2777,7 +2780,7 @@ const feedGrid = (rows) => {
     cells.set(k, [...cells.get(k) || [], e]); lines.set(r, [Math.max(top, attention(e)), count + 1]); });
   if (!lines.size) return null;
   const box = el('div', 'fx-agrid'), grid = el('div', 'fx-grows'), what = dash.params().project ? 'loop' : 'project';
-  grid.style.setProperty('--n', n); grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'What was said and what waits on you, a row a ' + what + ', a column a day');
+  grid.style.setProperty('--n', n); grid.dataset.back = 'cell:'; grid.tabIndex = -1; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'What was said and what waits on you, a row a ' + what + ', a column a day');
   [...lines].sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1]).forEach(([r]) => {
     const name = el('bdi', '', r); name.title = r; grid.append(name);
     days.forEach((d) => {
@@ -2801,15 +2804,16 @@ const feedGrid = (rows) => {
   return box;
 };
 dash.draw('feed', (box) => {
-  const t = dash.data('talk'); box.replaceChildren();
+  const t = dash.data('talk'), held = box.contains(document.activeElement) && document.activeElement.dataset.back; box.replaceChildren();
   if (t.status !== 'ok') return failed(box, 'feed', t.status);
   feedNote(box);
-  const said = feedSaid();
-  if (!said.length) { box.append(el('div', 'fx-empty', 'Nothing said in this window.')); return; }
-  box.append(feedFilters(said));
-  const rows = feedShown();
-  if (!rows.length) { box.append(el('div', 'fx-empty', 'Nothing of these kinds. Turn one back on above.')); return; }
+  const said = feedSaid(), rows = feedShown();
+  if (said.length) box.append(feedFilters(said));
+  /* the grid shows what waits on you even with no post to show, and a cell focused before the redraw keeps focus */
   const grid = feedGrid(rows); if (grid) box.append(grid);
+  if (held) backTo(box, held)?.focus({preventScroll: true});
+  if (!said.length) { box.append(el('div', 'fx-empty', 'Nothing said in this window.')); return; }
+  if (!rows.length) { box.append(el('div', 'fx-empty', 'Nothing of these kinds. Turn one back on above.')); return; }
   const ul = el('ul', 'fx-list'), all = FX.open.has('feed:all'); let day;
   (all ? rows : rows.slice(0, FEED_FIRST)).forEach((e) => {
     const d = e.at.slice(0, 10);
