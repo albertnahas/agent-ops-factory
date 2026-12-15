@@ -231,6 +231,25 @@ if (talk.filters.first.chips.length) {
   for (const id of ['asks', 'orders', 'messages']) { await page.click(`#feeds [data-feed="${id}"]`); await frames(); }
   talk.filters.back = await chips();
 }
+/* the attention grid, the posts moved into its window a day apart: a row a project, the one with a post that needs you
+   first; a cell as strong as its loudest post; a click opens that day's posts in the drawer, Escape returns to the cell */
+const was = await page.evaluate(() => { const rows = dash.data('talk').data.filter((e) => e.at), ats = rows.map((e) => e.at);
+  rows.forEach((e, i) => { e.at = new Date(Date.now() - i * 864e5).toLocaleDateString('en-CA') + e.at.slice(10); }); dash.draw('feed'); return ats; });
+await frames();
+talk.grid = await page.evaluate(() => ({project: dash.params().project || '', rows: [...document.querySelectorAll('#feeds .fx-grows bdi')].map((b) => b.textContent),
+  cells: [...document.querySelectorAll('#feeds button.fx-gcell')].map((c) => c.getAttribute('aria-label').replace(/, \d+ \w+:/, ':') + ' ' + c.style.getPropertyValue('--p')),
+  key: document.querySelector('#feeds .fx-gkey')?.textContent ?? null}));
+if (talk.grid.cells.length) {
+  await page.locator('#feeds button.fx-gcell').first().hover(); await page.waitForTimeout(250);
+  talk.grid.tip = await page.evaluate(() => !document.querySelector('.fx-tip').hidden && document.querySelector('.fx-tip b').textContent);
+  await page.locator('#feeds button.fx-gcell').first().click(); await frames();
+  talk.grid.sheet = await page.evaluate(() => ({title: document.querySelector('.fx-sheet h2')?.textContent, posts: document.querySelectorAll('.fx-sheet .fx-post').length,
+    focus: document.activeElement?.getAttribute('aria-label')}));
+  await page.keyboard.press('Escape'); await frames();
+  talk.grid.back = await page.evaluate(() => document.activeElement?.classList.contains('fx-gcell'));
+}
+await page.evaluate((ats) => { dash.data('talk').data.filter((e) => e.at).forEach((e, i) => { e.at = ats[i]; }); dash.draw('feed'); }, was);
+await frames();
 if (talk.names) {
   await page.locator('#feeds .fx-name').first().click(); await frames();
   Object.assign(talk, await page.evaluate(() => ({sheet: document.querySelector('.fx-sheet h2')?.textContent ?? null,

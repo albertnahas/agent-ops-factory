@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the dashboard page itself in headless Chromium: the Factory graph stays fast on dense check graphs, the phone's
+# Checks the dashboard page itself in headless Chromium: the Feeds grid shades each day by what it asks of you, the Factory graph stays fast on dense check graphs, the phone's
 # route list shows its first rows and a See all, a big fleet's Factory asks for a project, one drawer serves every loop, and rows the
 # builder may let through (a name that isn't a string, a loop named you or nobody, a due that isn't a date, a right-to-left
 # or very long project) still draw both tabs, and a loop mid-run glows and stops glowing on its own.
@@ -178,6 +178,8 @@ expect "Feeds: a chip turned off hides its posts and keeps focus" "q odd '.talk.
 expect "Feeds: the choice survives a reload" "q odd '.talk.filters.reloaded.rows == 2 and .talk.filters.reloaded.chips[2] == \"Messages1:false\"'"
 expect "Feeds: with every kind off it says how to get posts back" "q odd '.talk.filters.none.rows == 0 and (.talk.filters.none.empty | test(\"Turn one back on\"))'"
 expect "Feeds: turned back on, every post returns" "q odd '.talk.filters.back.rows == 3'"
+expect "Feeds grid: a row a project, the one with a post that needs you first; a cell as strong as its loudest post, the word to you full, an Ask medium, news pale" "q odd '.talk.grid.rows == [\"General\", \"Shop\"] and (.talk.grid.cells | sort) == [\"General: 1 post, 1 needs you 100%\", \"Shop: 1 post 30%\", \"Shop: 1 post 62%\"] and .talk.grid.key == \"News1Worth a look1Needs you1\"'"
+expect "Feeds grid: a mouse on a cell shows its posts; a click opens that day's posts in the drawer, Escape returns to the cell" "q odd '(.talk.grid.tip | startswith(\"General · \")) and .talk.grid.sheet.title == \"General\" and .talk.grid.sheet.posts == 1 and .talk.grid.sheet.focus == \"Close\" and .talk.grid.back'"
 expect "Feeds: a name opens the loop's drawer: its Mission, latest impact, health, goal, who it works with, Orders now, then the Conversation, focus on Close, as wide as the phone" "q odd '.talk.sheet == \"shop1\" and .talk.sections == [\"Mission\", \"Latest impact\", \"Health\", \"Goal\", \"Works with\", \"Orders now\", \"Conversation\"] and .talk.bubbles > 0 and .talk.focus == \"Close\" and .talk.overflow <= 0 and .talk.inView'"
 expect "Feeds: the drawer is modal: the page behind it is inert, Tab stays inside, a redraw keeps focus and scroll" "q odd '.talk.inert and .talk.trapped and .talk.redraw.focus and .talk.redraw.top > 0'"
 expect "Feeds: Escape closes the drawer, frees the page and returns to the name clicked" "q odd '.talk.closed'"

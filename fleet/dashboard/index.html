@@ -204,6 +204,19 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-ffilters { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 4px; }
 .fx-ffilters .fx-ltog .n { font-variant-numeric: tabular-nums; color: var(--color-fg-muted); font-weight: 400; }
 .fx-ffilters .fx-ltog[aria-pressed="false"] { opacity: .55; }
+/* the attention grid: a row a project, a column a day, a cell as strong as what its loudest post asks of you */
+.fx-agrid { display: grid; gap: 8px; padding: 12px 14px 4px; }
+.fx-grows { display: grid; grid-template-columns: minmax(76px, 8em) repeat(var(--n), minmax(0, 22px)); gap: 3px; align-items: center; }
+.fx-grows bdi { padding-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.fx-gcell { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: var(--fx-tint); }
+button.fx-gcell { cursor: pointer; background: color-mix(in srgb, var(--g) var(--p), var(--fx-card)); transition: opacity .15s; }
+button.fx-gcell:hover { opacity: .8; }
+button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+.fx-gaxis { display: flex; justify-content: space-between; font-size: 11px; color: var(--color-fg-muted); }
+.fx-gkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.fx-gkey span { display: inline-flex; align-items: center; gap: 6px; }
+.fx-gkey i { width: 10px; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--color-fg) var(--p), var(--fx-card)); }
+.fx-gkey b { font-weight: 600; color: var(--color-fg); font-variant-numeric: tabular-nums; }
 .fx-name { all: unset; cursor: pointer; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-fg) 30%, transparent); text-underline-offset: 2px; }
 .fx-name:hover { text-decoration-color: currentColor; }
 .fx-name:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 2px; }
@@ -2718,15 +2731,84 @@ const feedNote = (box) => {
     'A note on ' + shortName(a.key) + (a.status === 'stale' ? ' wasn\u2019t left: that loop has left the registry.' : ' couldn\u2019t be read, so it was dropped.'))));
   box.append(noteForm(() => FX.noteLoop, 'feed', 'fx-note', pick));
 };
+/* everything said in the window, the same line from two sources once; and what the chips let through. Of what each sender
+   told you, the newest still stands: the ones before it were answered or replaced by it (yesterday's briefing by today's) */
+const feedSaid = () => { const t = dash.data('talk'), seen = new Set(), last = new Map();
+  if (t.status !== 'ok') return [];
+  const said = scoped(feedTalk([...notesNow(), ...t.data])).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); });
+  said.forEach((e) => { const k = e.from || e.loop || ''; if (names(e.to).includes('you') && !(last.get(k)?.at >= e.at)) last.set(k, e); });
+  FX.standing = new Set(last.values());
+  return said; };
+const feedShown = () => feedSaid().filter((e) => !FX.feedOff.has(feedType(e.kind)));
+/* the grid above the feed: a row a project (a loop once a project is picked), a column a day of the window, a cell what
+   was said there. Its colour is the type of its loudest post, as on the chips, and how strong it is says what that post
+   asks of you, one meaning a step: Needs you, the word to you that still stands; Worth a look, an Ask a loop is handling;
+   News, the rest */
+const ATTN = ['News', 'Worth a look', 'Needs you'], ATTN_P = ['30%', '62%', '100%'];
+const attention = (e) => FX.standing?.has(e) ? 2 : feedType(e.kind) === 'asks' ? 1 : 0;
+const loudest = (a, b) => attention(b) - attention(a) || (a.at < b.at) - (a.at > b.at);
+const typeColor = (id) => { const t = KIND_TONE[FEED_TYPES.find((g) => g.id === id).kinds[0]]; return t === 'warn' ? 'var(--color-warn)' : 'var(--fx-' + t + ')'; };
+const gridRow = (e) => dash.params().project ? shortName(e.loop || e.from || 'unknown') : e.scope;
+const gridPosts = (row, day) => feedShown().filter((e) => gridRow(e) === row && e.at.slice(0, 10) === day).sort(loudest);
+const postCount = (ps) => { const n = ps.filter((e) => attention(e) === 2).length;
+  return ps.length + (ps.length === 1 ? ' post' : ' posts') + (n ? ', ' + n + (n === 1 ? ' needs' : ' need') + ' you' : ''); };
+/* a mouse resting on a cell shows its loudest posts, as on a loop card; a click or a tap opens them all in the drawer */
+let gridWait;
+const gridTip = (cell, row, day, posts) => {
+  clearTimeout(gridWait); tip.hidden = true;
+  if (!cell) return;
+  gridWait = setTimeout(() => {
+    if (!cell.isConnected) return;
+    tip.replaceChildren(el('b', '', row + ' · ' + dayMonth(day)), el('p', '', postCount(posts)),
+      ...posts.slice(0, 3).map((e) => el('p', 'fx-tipd', ATTN[attention(e)] + ': ' + e.text)),
+      ...(posts.length > 3 ? [el('p', '', posts.length - 3 + ' more in the drawer')] : []));
+    tip.hidden = false;
+    const c = cell.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(Math.max(8, c.left), innerWidth - w - 8) + 'px';
+    tip.style.top = (c.bottom + 6 + h < innerHeight ? c.bottom + 6 : Math.max(8, c.top - 6 - h)) + 'px';
+  }, 150);
+};
+const feedGrid = (rows) => {
+  const meta = dash.data('talk').meta || [], n = parseInt(meta.find((m) => m.label === 'Window')?.value, 10) || 14;
+  const days = Array.from({length: n}, (_, i) => localDay(new Date(Date.now() - (n - 1 - i) * 864e5))), inWindow = rows.filter((e) => days.includes(e.at.slice(0, 10)));
+  const cells = new Map(), lines = new Map();
+  inWindow.forEach((e) => { const r = gridRow(e), k = r + '\n' + e.at.slice(0, 10), [top, count] = lines.get(r) || [0, 0];
+    cells.set(k, [...cells.get(k) || [], e]); lines.set(r, [Math.max(top, attention(e)), count + 1]); });
+  if (!lines.size) return null;
+  const box = el('div', 'fx-agrid'), grid = el('div', 'fx-grows'), what = dash.params().project ? 'loop' : 'project';
+  grid.style.setProperty('--n', n); grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'What was said, a row a ' + what + ', a column a day');
+  [...lines].sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1]).forEach(([r]) => {
+    const name = el('bdi', '', r); name.title = r; grid.append(name);
+    days.forEach((d) => {
+      const posts = (cells.get(r + '\n' + d) || []).sort(loudest);
+      if (!posts.length) { grid.append(el('span', 'fx-gcell')); return; }
+      const b = el('button', 'fx-gcell'); b.type = 'button';
+      b.style.setProperty('--g', typeColor(feedType(posts[0].kind))); b.style.setProperty('--p', ATTN_P[attention(posts[0])]);
+      b.setAttribute('aria-label', r + ', ' + dayMonth(d) + ': ' + postCount(posts));
+      b.onpointerenter = (e) => { if (e.pointerType === 'mouse') gridTip(b, r, d, posts); };
+      b.onpointerleave = (e) => { if (e.pointerType === 'mouse') gridTip(); };
+      b.onclick = () => { gridTip(); openSheet({kind: 'cell', id: r + '\n' + d}, b); };
+      grid.append(b);
+    });
+  });
+  const axis = el('div', 'fx-gaxis'); axis.style.gridColumn = '2 / -1'; axis.append(el('span', '', dayMonth(days[0])), el('span', '', 'Today'));
+  grid.append(el('span'), axis);
+  const key = el('p', 'fx-gkey');
+  ATTN.forEach((label, i) => { const s = el('span'), sw = el('i'); sw.style.setProperty('--p', ATTN_P[i]);
+    s.append(sw, label, el('b', '', String(inWindow.filter((e) => attention(e) === i).length))); key.append(s); });
+  box.append(grid, key);
+  return box;
+};
 dash.draw('feed', (box) => {
   const t = dash.data('talk'); box.replaceChildren();
   if (t.status !== 'ok') return failed(box, 'feed', t.status);
   feedNote(box);
-  const seen = new Set(), said = scoped(feedTalk([...notesNow(), ...t.data])).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); });
+  const said = feedSaid();
   if (!said.length) { box.append(el('div', 'fx-empty', 'Nothing said in this window.')); return; }
   box.append(feedFilters(said));
-  const rows = said.filter((e) => !FX.feedOff.has(feedType(e.kind)));
+  const rows = feedShown();
   if (!rows.length) { box.append(el('div', 'fx-empty', 'Nothing of these kinds. Turn one back on above.')); return; }
+  const grid = feedGrid(rows); if (grid) box.append(grid);
   const ul = el('ul', 'fx-list'), all = FX.open.has('feed:all'); let day;
   (all ? rows : rows.slice(0, FEED_FIRST)).forEach((e) => {
     const d = e.at.slice(0, 10);
@@ -2863,7 +2945,7 @@ dash.draw('needs', (box) => {
   box.replaceChildren(el('h2', '', 'Needs you')); needsBody(box);
   if (a) focusOn(box, '[' + a + '="' + CSS.escape(f.getAttribute(a)) + '"]');
 });
-/* the drawer's pages: a loop, any other node in the graph, the cost window and the loop form */
+/* the drawer's pages: a loop, any other node in the graph, a day of the feed grid, the cost window and the loop form */
 const anyRow = (id) => { const l = dash.data('loops'); return l.status === 'ok' ? l.data.find((x) => x.loop === id) : null; };
 const SHEETS = {
   loop: ({id}) => {
@@ -2879,6 +2961,10 @@ const SHEETS = {
     const l = dash.data('loops'); if (l.status !== 'ok') return null;
     const g = factoryGraph(l.data, false, {project: ''}), n = g.nodes.get(id); if (!n) return null;
     return {title: fname(n), sub: n.kind === 'you' ? 'Every path that can reach you' : n.kind === 'nobody' ? 'Loops nobody reads' : n.service ? 'Service' : 'Not in the registry', fill: (box) => box.append(...nodeParas(g, id))};
+  },
+  cell: ({id}) => {
+    const [row, day] = id.split('\n'), posts = gridPosts(row, day); if (!posts.length) return null;
+    return {title: row, sub: dayMonth(day) + ' · ' + postCount(posts), fill: (box) => { const ul = el('ul', 'fx-list'); posts.forEach((e) => ul.append(feedRow(e))); box.append(ul); }};
   },
   costs: () => ({title: 'Cost', sub: 'Claude, API-equivalent' + (dash.params().project ? ' · ' + dash.params().project : ''), fill: costsBody}),
   form: () => FX.form && {title: FX.form.form === 'edit' ? 'Change ' + shortName(FX.form.row.loop) : 'New loop', fill: formBody},
