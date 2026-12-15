@@ -1464,7 +1464,9 @@ const openSheet = (s, from) => {
 };
 const closeSheet = () => {
   const back = FX.back; FX.stack = []; FX.back = null; modal(); dash.draw('sheet');
-  if (back && back.isConnected) back.focus({preventScroll: true});
+  /* what opened it, or, redrawn meanwhile, the element that took its place (one with the same data-back) */
+  const to = back && (back.isConnected ? back : back.dataset.back && document.querySelector('[data-back="' + CSS.escape(back.dataset.back) + '"]'));
+  if (to) to.focus({preventScroll: true});
 };
 addEventListener('keydown', (e) => { const tipped = document.activeElement?.closest?.('.fx-ri:focus-visible:not(.hush)') || (matchMedia('(hover: hover)').matches && document.querySelector('.fx-ri:hover:not(.hush)'));
   if (e.key === 'Escape' && (document.querySelector('.fx-ri.show') || tipped)) { hideTips(); tipped?.classList.add('hush'); } else if (e.key === 'Escape' && FX.stack.length) closeSheet(); else if (e.key === 'Escape' && CV.big) expand(false); });
@@ -2747,9 +2749,10 @@ const gridType = (e) => e.wait ? 'asks' : feedType(e.kind);
 const typeColor = (id) => { const t = KIND_TONE[FEED_TYPES.find((g) => g.id === id).kinds[0]]; return t === 'warn' ? 'var(--color-warn)' : 'var(--fx-' + t + ')'; };
 const gridRow = (e) => !dash.params().project ? e.scope : e.wait ? 'Waiting on you' : shortName(e.loop || e.from || 'unknown');
 const gridDays = () => { const meta = dash.data('talk').meta || [], n = parseInt(meta.find((m) => m.label === 'Window')?.value, 10) || 14;
-  return Array.from({length: n}, (_, i) => localDay(new Date(Date.now() - (n - 1 - i) * 864e5))); };
+  return Array.from({length: n}, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (n - 1 - i)); return localDay(d); }); }; /* by calendar day, so a clock change neither repeats nor skips one */
 const gridItems = (posts, days) => [...posts.filter((e) => days.includes(e.at.slice(0, 10))),
-  ...(waitingNow() || []).map((r) => ({wait: r, text: r.title, scope: r.scope, at: !r.since ? days.at(-1) : r.since < days[0] ? days[0] : r.since.slice(0, 10)}))];
+  ...(waitingNow() || []).map((r) => { const s = String(r.since || '').slice(0, 10); /* undated, or dated after the reader's today (a UTC date west of it), shows today */
+    return {wait: r, text: r.title, scope: r.scope, at: !s || s > days.at(-1) ? days.at(-1) : s < days[0] ? days[0] : s}; })];
 const gridCell = (row, day) => gridItems(feedShown(), gridDays()).filter((e) => gridRow(e) === row && e.at.slice(0, 10) === day).sort(loudest);
 const cellCount = (items) => { const w = items.filter((e) => e.wait).length, p = items.length - w;
   return [p && p + (p === 1 ? ' post' : ' posts'), w && w + ' waiting on you'].filter(Boolean).join(', '); };
@@ -2780,7 +2783,7 @@ const feedGrid = (rows) => {
     days.forEach((d) => {
       const here = (cells.get(r + '\n' + d) || []).sort(loudest);
       if (!here.length) { grid.append(el('span', 'fx-gcell')); return; }
-      const b = el('button', 'fx-gcell'); b.type = 'button';
+      const b = el('button', 'fx-gcell'); b.type = 'button'; b.dataset.back = 'cell:' + r + '\n' + d;
       b.style.setProperty('--g', typeColor(gridType(here[0]))); b.style.setProperty('--p', ATTN_P[attention(here[0])]);
       b.setAttribute('aria-label', r + ', ' + dayMonth(d) + ': ' + cellCount(here));
       b.onpointerenter = (e) => { if (e.pointerType === 'mouse') gridTip(b, r, d, here); };
@@ -2961,9 +2964,9 @@ const SHEETS = {
     return {title: fname(n), sub: n.kind === 'you' ? 'Every path that can reach you' : n.kind === 'nobody' ? 'Loops nobody reads' : n.service ? 'Service' : 'Not in the registry', fill: (box) => box.append(...nodeParas(g, id))};
   },
   cell: ({id}) => {
-    const [row, day] = id.split('\n'), items = gridCell(row, day); if (!items.length) return null;
-    return {title: row, sub: dayMonth(day) + ' · ' + cellCount(items), fill: (box) => { const ul = el('ul', 'fx-list');
-      items.forEach((e) => ul.append(e.wait ? waitRow(e.wait, 'g:') : feedRow(e))); box.append(ul); }};
+    const [row, day] = id.split('\n'), items = gridCell(row, day); /* emptied from inside, by a dismiss, it stays open and says so */
+    return {title: row, sub: dayMonth(day) + (items.length ? ' · ' + cellCount(items) : ''), fill: (box) => { if (!items.length) { box.append(el('div', 'fx-empty', 'Nothing left on this day.')); return; }
+      const ul = el('ul', 'fx-list'); items.forEach((e) => ul.append(e.wait ? waitRow(e.wait, 'g:') : feedRow(e))); box.append(ul); }};
   },
   costs: () => ({title: 'Cost', sub: 'Claude, API-equivalent' + (dash.params().project ? ' · ' + dash.params().project : ''), fill: costsBody}),
   form: () => FX.form && {title: FX.form.form === 'edit' ? 'Change ' + shortName(FX.form.row.loop) : 'New loop', fill: formBody},
