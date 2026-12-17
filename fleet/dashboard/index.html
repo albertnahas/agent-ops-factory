@@ -1,16 +1,12 @@
 <meta name="dash-one-writer">
 <style>
-/* Narrow-first and quiet: a status line, two tabs (the Factory, the Feeds), and one drawer for everything about a thing. */
 .fx [hidden] { display: none !important; }
-/* the runtime's surfaces: cards and the drawer on --color-panel, the page itself on its ground; a tint for insets */
 .fx { --fx-card: var(--color-panel); --fx-tint: color-mix(in srgb, var(--color-fg) 4%, var(--color-panel)); }
-/* one centred column, as wide as the graph needs and no wider */
 .fx { max-width: 1080px; margin-inline: auto; }
 .fx { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cds-gap-md); font-family: var(--font-anthropic-sans); color: var(--color-fg); font-size: var(--cds-font-size-body); }
 .fx-top { display: flex; align-items: center; justify-content: space-between; gap: var(--cds-gap-sm); }
 .fx-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .fx-tools .dash-select { width: auto; min-width: 0; max-width: 46vw; border-radius: 8px; }
-/* the last projects you picked, one tap away beside the picker; on a phone they take their own row under the title */
 .fx-recent { display: flex; gap: 6px; min-width: 0; margin-left: auto; padding: 3px; overflow-x: auto; scrollbar-width: none; }
 .fx-recent:empty { display: none; }
 .fx-recent .fx-pill { flex: none; padding: 5px 11px; font-size: var(--cds-font-size-caption); }
@@ -57,13 +53,11 @@
 .fx-top h1 { margin: 0; font-weight: 700; letter-spacing: -.02em; font-size: var(--cds-font-size-title); }
 .fx-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0; }
 
-.fx-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; width: 100%; max-width: 340px; background: color-mix(in srgb, var(--color-fg) 7%, transparent); }
+.fx-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; width: 100%; max-width: 420px; background: color-mix(in srgb, var(--color-fg) 7%, transparent); }
 .fx-tab { flex: 1; font: inherit; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); background: none; border: 0; border-radius: 7px; padding: 7px 8px; cursor: pointer; display: inline-flex; justify-content: center; align-items: center; gap: 6px; transition: opacity 120ms; }
 .fx-tab[aria-selected="true"] { background: var(--fx-card); color: var(--color-fg); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .12), 0 0 0 1px var(--color-border-line); }
 .fx-tab:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
-.fx-tabs { max-width: 420px; }
 .fx-tab-n:not(:empty) { min-width: 18px; padding: 0 5px; border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 600; text-align: center; color: var(--fx-card); background: var(--color-fg-muted); }
-/* search, on Today: it keeps the loops and waiting items that match */
 .fx-find { position: relative; display: flex; align-items: center; }
 .fx-find input { box-sizing: border-box; width: 100%; font: inherit; font-size: var(--cds-font-size-body, 14px); padding: 9px 12px 9px 34px; border-radius: 10px; border: 1px solid var(--color-border-line); background: var(--fx-card); color: var(--color-fg); }
 .fx-find input:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
@@ -71,7 +65,6 @@
 .fx-find kbd { position: absolute; right: 10px; font: inherit; font-size: 11px; color: var(--color-fg-muted); border: 1px solid var(--color-border-line); border-radius: 5px; padding: 1px 5px; pointer-events: none; }
 .fx-find input:not(:placeholder-shown) ~ kbd { display: none; }
 @media (max-width: 639px) { .fx-find kbd { display: none; } }
-/* Review: a report a row, its gist to read here */
 #review-list > h2, #review-list > p { padding: 0 14px; }
 #review-list > h2 { margin: 14px 0 0; font-size: 15px; color: var(--color-fg); }
 #review-list > h2:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
@@ -204,7 +197,6 @@ h2 .fx-face { vertical-align: -6px; margin-right: 8px; }
 .fx-ffilters { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 4px; }
 .fx-ffilters .fx-ltog .n { font-variant-numeric: tabular-nums; color: var(--color-fg-muted); font-weight: 400; }
 .fx-ffilters .fx-ltog[aria-pressed="false"] { opacity: .55; }
-/* the attention grid: a row a project, a column a day, a cell as strong as what its loudest post asks of you */
 .fx-agrid { display: grid; gap: 8px; padding: 12px 14px 4px; }
 .fx-grows { display: grid; grid-template-columns: minmax(76px, 8em) repeat(var(--n), minmax(0, 22px)); gap: 3px; align-items: center; }
 .fx-grows bdi { padding-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
@@ -227,7 +219,6 @@ button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offs
 .fx-inset .fx-more { padding-left: 35px; }
 .fx-more-link { display: inline-flex; align-items: center; gap: 4px; }
 .fx-more p.warn { color: var(--color-warn); }
-/* acting on a waiting item: how many days to extend by beside Extend and Dismiss, and what waits to reach the queue */
 .fx-wact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fx-seg.fx-days { display: inline-flex; }
 .fx-days .fx-ltog { padding: 4px 9px; }
@@ -238,7 +229,6 @@ button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offs
 .fx-pend li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fx-pend .fx-btn { flex: none; }
 .fx-pend li.warn { color: var(--color-warn); }
-/* the drawer's sections: each kind of fact its own accent; health and the goal take their tone's, and a tint of it */
 .fx-box { display: grid; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--fx-tint); border-left: 3px solid var(--fx-accent, var(--color-border-line)); color: var(--color-fg); }
 .fx-box .fx-sec { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
 .fx-box[data-kind="who"] { --fx-accent: var(--fx-c1, var(--color-fg-muted)); }
@@ -277,7 +267,6 @@ button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offs
 .fx-ri:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
 .fx-ri-tip { position: absolute; left: 0; top: calc(100% + 6px); z-index: 3; width: max-content; max-width: 240px; padding: 6px 8px; border-radius: 6px;
   background: var(--color-fg); color: var(--fx-card); font-size: 12px; font-weight: 400; line-height: 1.35; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 120ms; }
-/* a phone keeps :hover on the last thing tapped, so only a real pointer shows a tip on hover; a tap toggles .show */
 .fx-ri:focus-visible:not(.hush) .fx-ri-tip, .fx-ri.show .fx-ri-tip { opacity: 1; visibility: visible; }
 @media (hover: hover) { .fx-ri:hover:not(.hush) .fx-ri-tip { opacity: 1; visibility: visible; } }
 .fx-fnode .fx-when { flex: none; display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding-left: 4px; font-size: 11px; color: var(--color-fg-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -332,7 +321,6 @@ button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offs
 .fx-group > span + span { flex: none; }
 .fx-group small { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--color-fg-muted); margin-left: 8px; }
 
-/* factory: loops, then the loops that check them, then you; lines are Read by, drawn from the chips' places */
 #factory-card { --sec: var(--fx-c0, var(--color-fg-muted)); overflow: clip; }
 .fx-fbody { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .fx-flayers, .fx-fcols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 54px; column-gap: 18px; }
@@ -352,7 +340,6 @@ button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offs
   transition: opacity 160ms, border-color 160ms, box-shadow 160ms; }
 .fx-fnode > span:not(.fx-dot) { min-width: 0; overflow: hidden; overflow-wrap: break-word; }
 .fx-fnode .fx-dot { flex: none; width: 8px; height: 8px; }
-/* a loop's chip reads from its top line: status, name, and where it runs at the top right */
 .fx-fnode b { margin-left: auto; padding-left: 4px; font-weight: 600; font-size: 11px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
 .fx-fnode:hover, .fx-fnode:focus-visible { border-color: color-mix(in srgb, var(--color-fg) 45%, transparent); outline: none; }
 .fx-fnode[data-tone="bad"] { border-color: color-mix(in srgb, var(--color-bad) 60%, transparent); background: color-mix(in srgb, var(--color-bad) 8%, var(--fx-card)); }
@@ -369,7 +356,6 @@ button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offs
 .fx-fribbon { flex: 1; min-height: 40px; display: flex; align-items: flex-start; justify-content: center; padding-top: 6px; font-size: 11px; color: var(--color-fg-muted); }
 .fx-fedges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .fx-fedges .band { fill: color-mix(in srgb, var(--color-fg) 4%, transparent); }
-/* the three links: checks thin grey, supervises dashed, escalates thick amber (red for break-glass) */
 .fx-fedges path { fill: none; stroke-width: 1.25; stroke: var(--color-fg-muted); opacity: .45; transition: opacity 160ms; }
 .fx-fedges path.gap { stroke: var(--color-bad); stroke-dasharray: 4 3; opacity: .75; }
 .fx-fedges path.off { stroke-dasharray: 2 3; opacity: .3; }
@@ -394,7 +380,6 @@ button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offs
 .fx-seg .fx-ltog[aria-pressed="true"] { background: var(--fx-card); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
 .fx-plain { padding: 0; }
 #factory-card { padding: 0; overflow: clip; position: relative; }
-/* the graph is a canvas inside its card: scrolling over it moves it, pinch or Ctrl-scroll zooms, Expand fills the view */
 .fx-stage { padding: 12px; }
 .fx-canvas { position: relative; outline: none; }
 .fx-canvas.on { height: clamp(420px, 72vh, 820px); overflow: hidden; cursor: grab; touch-action: none; overscroll-behavior: contain; }
@@ -420,7 +405,6 @@ button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offs
 .fx-disc summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
 .fx-disc details > :not(summary) { border-top: 1px solid var(--color-border-line); }
 @media (max-width: 639px) { .fx-lines, .fx-flayers, .fx-lhelp, .fx-views [data-view="graph"] { display: none; } .fx-stage { padding: 0; } }
-/* the Timeline: a lane a loop over the last 18 hours and the next 6, a run a mark, now a line */
 .fx-tl { --lab: 190px; position: relative; padding: 8px 0 12px; }
 .fx-tl-axis, .fx-tl-load, .fx-tl-row { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; }
 .fx-tl-axis { height: 22px; font-size: 11px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
@@ -495,7 +479,6 @@ textarea.fx-input { resize: vertical; }
 .fx-legend i.sup { border-top: 2px dashed var(--fx-c4, var(--color-fg)); }
 .fx-legend i.esc { border-top: 3px solid var(--color-warn); }
 .fx-legend i.glass { border-top: 3px solid var(--color-bad); }
-/* the cost window: the week's total, a bar a day for 30 days (this week in colour), then who spent it, each with its share */
 .fx-box[data-kind="cost"] { --fx-accent: var(--fx-c0, var(--color-fg)); }
 .fx-box[data-kind="flags"] { --fx-accent: var(--color-warn); }
 .fx-box[data-kind="flags"][data-tone="ok"] { --fx-accent: var(--color-ok); }
@@ -527,9 +510,6 @@ textarea.fx-input { resize: vertical; }
   @keyframes fx-flow { to { stroke-dashoffset: -28; } }
   @keyframes fx-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-bad) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 }
-/* a loop mid-run wears the failing tile's marks in green: a row's left border, a chip's border, tint and pulse. Its face bobs
-   and blinks, and a bar along the tile's foot fills toward its usual length (a sliding bar when it has none or has gone
-   past it). Colours, shadows and transforms only, so nothing around it moves; running outranks failing while it lasts */
 .fx-busy { position: relative; overflow: hidden; }
 .fx-row.fx-busy { border-left-color: var(--color-ok); background: color-mix(in srgb, var(--color-ok) 6%, var(--fx-card)); }
 .fx-fnode.fx-busy { border-color: color-mix(in srgb, var(--color-ok) 60%, transparent); background: color-mix(in srgb, var(--color-ok) 8%, var(--fx-card)); }
@@ -540,7 +520,6 @@ textarea.fx-input { resize: vertical; }
 @media (prefers-reduced-motion: no-preference) {
   .fx-row.fx-busy { animation: fx-shine 2s ease-in-out infinite; }
   .fx-fnode.fx-busy:not(.fx-fend) { animation: fx-pulse-ok 2s ease-out infinite; }
-  /* living faces: each mood moves its own way, from its own point in time; with reduced motion each still pose says it */
   .fx-face .eye { transform-box: fill-box; transform-origin: center; animation: fx-blink 4.2s var(--fx-d) infinite; }
   .fx-face.ok .glance { animation: fx-glance 7s var(--fx-d) steps(1, end) infinite; }
   .fx-face.ok .prop { transform-box: fill-box; transform-origin: 30% 80%; animation: fx-fidget 9s var(--fx-d) steps(1, end) infinite; }
@@ -567,7 +546,6 @@ textarea.fx-input { resize: vertical; }
   @keyframes fx-fill { to { width: 95%; } }
   @keyframes fx-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 }
-/* the project lens: a chip per project with a codebase, and that codebase's health above its loops. Health, never a goal */
 .fx-lens { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .fx-lens:empty { display: none; }
 .fx-lens .fx-pill { flex: none; padding: 6px 12px; }
@@ -599,7 +577,6 @@ textarea.fx-input { resize: vertical; }
 .fx-code h3 { margin: 0; padding: 4px 14px 0; font-size: var(--cds-font-size-caption); font-weight: 600; color: var(--color-fg-muted); }
 @media (max-width: 639px) { .fx-dora { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .fx-fnode.dim, .fx-lrow.dim { opacity: .4; }
-/* the board: the 3 loops doing best (their latest wins) and the 3 furthest below their Floor, in the lens, each opening its loop */
 .fx-board { display: grid; gap: var(--cds-gap-sm); }
 .fx-board > div:has(ol:empty) { display: none; }
 .fx-disc .fx-board { padding: 14px; }
@@ -723,11 +700,9 @@ const FX = window.FX = window.FX || {open: new Set(), stack: []};
 const NOT_LOOP = ['Service', 'One-off'];
 const URGENT = ['failing', 'silent', 'unregistered', 'chronic', 'stale', 'missing'];
 const GAPS = ['no check', 'no runs yet', 'no record'];
-/* the project picked at the top: every count, list and tab shows its rows only; '' is all of them */
 const metaOf = (label) => { const l = dash.data('loops'); const m = l.status === 'ok' && (l.meta || []).find((x) => x.label === label); return m ? m.value : null; };
 const health = () => metaOf('Mode') === 'health';
 const scoped = (rows, {project} = dash.params()) => rows.filter((r) => !project || r.scope === project);
-/* the graph's two ends aren't names, so a loop called you or nobody stays a loop; a cell that says you means you */
 const YOU = '\0you', NOBODY = '\0nobody', person = (c) => c === 'you' ? YOU : c;
 const checkers = (r) => r.read_by ? r.read_by.split(', ').map(person) : [];
 const LABEL = {failing: 'Failing', silent: 'Silent', unregistered: 'Unregistered', chronic: 'Flaky', stale: 'Stale data',
@@ -735,10 +710,6 @@ const LABEL = {failing: 'Failing', silent: 'Silent', unregistered: 'Unregistered
 const TONE = {failing: 'bad', silent: 'bad', unregistered: 'warn', chronic: 'warn', stale: 'warn', 'no check': 'none', 'no runs yet': 'none',
   'no record': 'none', ran: 'ok', healthy: 'ok', paused: 'none', missing: 'warn', service: 'ok', 'one-off': 'none'};
 
-/* acting on a waiting item. A press writes an action row under ACTS_AT, {key, action, to?, at}, and fleet-sync's Apply step
-   (fleet/SYNC.md) carries it to the queue file, then writes its result under APPLIED_AT. Until it is applied the item shows
-   what was done, with an Undo; once applied it shows so until the rebuilt data lands, whose line has a new key. FX.mine holds
-   what this page wrote or undid until the store agrees: an action row, or null for one undone. */
 const ACTS_AT = 'data/fleet/actions', DAYS = [1, 3, 7, 14], QUEUE_ACTS = ['extend', 'dismiss'];
 FX.mine = FX.mine || new Map(); FX.days = FX.days || new Map();
 const actedOn = (actions, applied, mine = new Map()) => {
@@ -748,7 +719,6 @@ const actedOn = (actions, applied, mine = new Map()) => {
   pend.forEach((a, id) => { if (typeof a.key === 'string' && QUEUE_ACTS.includes(a.action)) by.set(a.key, {...a, id, pending: true}); });
   return by;
 };
-/* the waiting rows as the actions leave them: a dismissed item gone, an extended one due on its new date */
 const live = (rows, acts) => rows.filter((r) => !r.key || acts.get(r.key)?.action !== 'dismiss')
   .map((r) => r.key && acts.get(r.key)?.action === 'extend' ? {...r, due: acts.get(r.key).to} : r);
 dash.calc('counts', {
@@ -777,14 +747,11 @@ dash.calc('cost', {
   inputs: ['costs'],
   fn: (costs) => Math.round(total(scoped(costs, dash.params()))),
 });
-/* cost, from fleet.py's costs dataset: a row per loop, day, model and week of the last 30 days, Claude runs only, summed by
-   the heartbeat's rules, so every number here is COSTS.md's. "This week" is the 7 days back from the build */
 const total = (rows, key = 'cost') => rows.reduce((s, r) => s + (Number(r[key]) || 0), 0);
 const thisWeek = (r) => r.period === 'this week';
 const dollars = (n) => n >= 100 ? '$' + Math.round(n).toLocaleString('en') : money(n);
 const modelName = (m) => m === 'unknown' ? 'Model unknown' : String(m).replace(/^claude-([a-z]+)-(\d+)-(\d+)(?:-\d{8})?$/, (_, n, a, b) => n[0].toUpperCase() + n.slice(1) + ' ' + a + '.' + b);
 
-/* helpers; icons are Lucide paths */
 const ICONS = {
   check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
   alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
@@ -822,8 +789,6 @@ const ICONS = {
   closed: '<circle cx="6" cy="6" r="3"/><path d="M6 9v12"/><path d="m21 3-6 6"/><path d="m21 9-6-6"/><path d="M18 11.5V15"/><circle cx="18" cy="18" r="3"/>',
   trophy: '<path d="M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978"/><path d="M14 14.66v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978"/><path d="M18 9h1.5a1 1 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6 9H4.5a1 1 0 0 1 0-5H6"/>',
 };
-/* how loops relate, one icon each, used the same way everywhere (the drawer, and the graph's line buttons): Read by checks a
-   loop's output, Steered by writes its Orders, Escalates to gets what needs a person. Each has its inverse, with the same icon */
 const REL = {
   read: ['eye', 'Read by', 'reads its output and checks it worked'], reads: ['eye', 'Reads', 'it reads their output and checks it worked'],
   steer: ['compass', 'Steered by', 'writes its Orders, what to work on next'], steers: ['compass', 'Steers', 'it writes their Orders'],
@@ -831,7 +796,6 @@ const REL = {
   parent: ['user', 'Parent', 'reads its output, writes its Orders and gets what needs a person'], children: ['user', 'Parent of', 'it reads their output, writes their Orders and gets what they can\'t settle alone'],
   moves: ['target', 'Moves', 'the input in its project\'s brief it should push'],
 };
-/* a relation's icon: its label shows on hover and focus, and a tap shows it on touch (no hover there). Escape hides it */
 const relIcon = (k) => {
   const [name, label, what] = REL[k], b = el('button', 'fx-ri'), tip = el('span', 'fx-ri-tip', label + ': ' + what);
   b.type = 'button'; b.setAttribute('aria-label', label + ': ' + what); tip.setAttribute('aria-hidden', 'true');
@@ -850,21 +814,15 @@ const icon = (name, size, cls) => {
   s.innerHTML = ICONS[name];
   return s;
 };
-/* the graph's line buttons wear their relation's icon */
 document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => b.prepend(icon(REL[{esc: 'esc', check: 'read', sup: 'steer'}[b.dataset.layer]][0], 13)));
 const groupBy = (rows, key) => rows.reduce((m, r) => { const k = key(r); (m.get(k) || m.set(k, []).get(k)).push(r); return m; }, new Map());
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const dot = (tone, label) => { const d = el('span', 'fx-dot'); d.dataset.tone = tone; if (label) { d.setAttribute('role', 'img'); d.setAttribute('aria-label', label); } return d; };
-/* a loop's name in people's eyes: its Name, else its Loop less any reverse-domain prefix. Its Handle shows only in its
-   drawer, as an acronym with what it stands for. A rename waiting for the sync shows at once (looks) */
 const strip = (loop) => String(loop).replace(/^(?:[\w-]+\.)+(?=[^.]+$)/, '');
 const shortName = (loop) => looks().get(loop)?.name || strip(loop);
-/* a loop's face: a 16x16 sprite of its Avatar kit (else its Role's, else one its name picks), in its look's colours, grey
-   while it fails. Kits are gear on the head and a prop in hand; fleet.py's KITS lists the same names. Letters are colours:
-   S body, H gear (s and h their shade), K outline, F skin, E eyes, and the fixed ones in FACE_INK. */
 const FACE_BASE = ['', '', '', '.....KKKKKK', '....KFFFFFFK', '....KFFFFFFK', '....KFEFFEFK', '....KFFFFFFK', '....KFFEEFFK', '.....KKKKKK',
   '....KSSSSSSK', '...KSSSSSSSSK', '...KSSsSSsSSK', '...KSSSSSSSSK', '...KSSSSSSSSK', '...KKKKKKKKKK'];
-const GEAR = {  /* [row, column, lines]; a dot keeps what is under it */
+const GEAR = {
   tophat: [0, 2, ['...HHHHHH', '...HHHHHH', '...AAAAAA', '.HHHHHHHHHH']], cap: [1, 4, ['.HHHHHH', 'HHHHHHHH', 'hhhhhhhhhhh']],
   headset: [2, 3, ['..HHHHHH', '.H......H', 'H', 'H', 'H', 'H', '.AA']], goggles: [5, 3, ['HHHHHHHHHH', '.KAWHHAWK']],
   helmet: [0, 4, ['...RR', '..RRRR', '.HHHHHH', 'HHHHHHHH']], beret: [1, 3, ['....HHHHH', '.HHHHHHHHH', '.hhhhhhhh']],
@@ -878,14 +836,12 @@ const PROP = {
 };
 const KIT = {chief: ['tophat', 'key'], manager: ['cap', 'clipboard'], support: ['headset', 'envelope'], scout: ['goggles', 'telescope'],
   medic: ['helmet', 'monitor'], writer: ['beret', 'quill'], builder: ['hardhat', 'wrench'], analyst: ['glasses', 'chart']};
-const EYES = 6;  /* FACE_BASE's eye row: the E there blinks, the mouth's doesn't */
+const EYES = 6;
 const FACE_INK = {K: '#231c24', F: '#f6e7cf', E: '#231c24', P: '#f4f1ea', L: '#9aa1ab', W: '#ffffff', R: '#d64545', D: '#12261c', G: '#4ade80', A: '#e8c55c', B: '#4cb4f0'};
 const pick = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-/* a loop mid-run, as the builder saw it (a launchd job that hadn't ended), for as long as the builder said to trust that */
 const busyAt = (r, now = Date.now()) => Boolean(r.running_since) && Date.parse(r.running_until) > now;
 const minutes = (s) => Math.max(1, Math.round(s / 60)) + ' min';
 const runText = (r) => 'Running now, since ' + new Date(r.running_since).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) + (r.usual_secs ? ', usually about ' + minutes(r.usual_secs) : '');
-/* marks a loop's tile as working: the glow and the bar */
 const busy = (b, r) => {
   if (!busyAt(r)) return b;
   const gone = (Date.now() - Date.parse(r.running_since)) / 1000, usual = r.usual_secs, bar = el('span', 'fx-prog');
@@ -895,8 +851,6 @@ const busy = (b, r) => {
   b.classList.add('fx-busy'); b.append(bar);
   return b;
 };
-/* draws run again only on new data, so at the next moment a run passes its usual length or stops being trusted, redraw
-   whatever shows it */
 let busyWake;
 const wakeBusy = () => {
   clearTimeout(busyWake);
@@ -906,30 +860,20 @@ const wakeBusy = () => {
   if (at.length) busyWake = setTimeout(() => { ['loop-list', 'factory', 'status', 'sheet', 'needs'].forEach((d) => dash.draw(d)); wakeBusy(); }, Math.min(...at) - now + 500);
 };
 dash.onData(wakeBusy);
-/* a look, 1 to 999, varies a face: its skin, the colours of its shirt and gear, its eyes, mouth, cheeks and a mark on its
-   body. A loop with no saved look gets one from its name, moved on until its colours are its own in its project (shirtsOf) */
 const SKIN = ['#f6e7cf', '#f1c9a5', '#d9a47a', '#a86f4c', '#6e4630'];
-const LOOK_EYES = [[], [[5, 6], [5, 9]], [[4, 5], [4, 6], [4, 9], [4, 10]]];  /* dots; tall; dots under brows */
-const LOOK_MOUTH = [[], [[7, 6], [7, 9]], [[8, 6], [8, 9]]];                  /* a dash; a smile; a wide one */
-const MARK = [[], [[13, 4], [13, 5], [13, 6], [13, 7], [13, 8], [13, 9], [13, 10], [13, 11]], [[11, 9], [11, 10]]];  /* none; a stripe; a badge */
-/* how a loop is doing, acted out: working its prop, down with a red flag, asleep with the prop put away, or just won (its
-   newest check passed after a fail, while healthy) with the prop held up behind it; else fine, blinking and now and then
-   looking about */
-const MOODS = {run: 'Working', fail: 'Down', pause: 'Asleep', win: 'Just won'};  /* fine says its status */
+const LOOK_EYES = [[], [[5, 6], [5, 9]], [[4, 5], [4, 6], [4, 9], [4, 10]]];
+const LOOK_MOUTH = [[], [[7, 6], [7, 9]], [[8, 6], [8, 9]]];
+const MARK = [[], [[13, 4], [13, 5], [13, 6], [13, 7], [13, 8], [13, 9], [13, 10], [13, 11]], [[11, 9], [11, 10]]];
+const MOODS = {run: 'Working', fail: 'Down', pause: 'Asleep', win: 'Just won'};
 const mood = (r) => busyAt(r) ? 'run' : TONE[r.status] === 'bad' ? 'fail' : r.status === 'paused' ? 'pause' : TONE[r.status] === 'ok' && /fp$/.test(r.history || '') ? 'win' : 'ok';
-const MOOD_FACE = {  /* eyes and mouth, drawn on skin only, over a face cleared of its own */
+const MOOD_FACE = {
   run: [[6, 7], [6, 10], [8, 8]],
   fail: [[5, 5], [5, 7], [6, 6], [7, 5], [7, 7], [5, 8], [5, 10], [6, 9], [7, 8], [7, 10]],
   pause: [[6, 5], [6, 6], [6, 9], [6, 10], [8, 7], [8, 8]],
   win: [[6, 5], [5, 6], [6, 7], [6, 8], [5, 9], [6, 10], [8, 6], [8, 9], [9, 7], [9, 8]],
 };
-/* a loop's kit: its Avatar's, else its Role's, else one its name picks */
 const kitOf = (r, k = r) => { const kits = Object.keys(KIT); return Object.hasOwn(KIT, k.avatar ?? '') && k.avatar || (Object.hasOwn(KIT, r.role ?? '') && r.role) || kits[pick(r.loop) % kits.length]; };
-/* a look's shirt and gear colours, as indexes into the chart colours; the gear is never the shirt's */
 const shirtOf = (m, len) => { const s = Math.floor(m / 35) % len; return [s, (s + 1 + Math.floor(m / SKIN.length) % (len - 1)) % len]; };
-/* what a fleet's faces wear: in each project its shirts and its shirt-and-gear pairs, and across the fleet every kit with
-   its look. next(r, kit, m) is the first look from m on that no face of that kit wears, with a shirt r's project doesn't
-   wear yet, or once it wears all of them, a shirt and gear it doesn't, or once it wears all of those, any */
 const wardrobe = (len) => {
   const by = new Map(), faces = new Set(), of = (r) => by.get(r.project || '') || by.set(r.project || '', {s: new Set(), p: new Set()}).get(r.project || '');
   return {
@@ -942,8 +886,6 @@ const wardrobe = (len) => {
     },
   };
 };
-/* every loop's look: its saved one, else, in name order, its name's look moved on to the wardrobe's next. A loop added or
-   removed can move the looks of loops after it in name order. dress(but) is the wardrobe of every loop but one, for Shuffle */
 let shirts = {};
 const shirtsOf = () => {
   const l = dash.data('loops'), rows = l.status === 'ok' ? l.data : [], saved = looks(), len = dash.colors.length;
@@ -975,7 +917,7 @@ const face = (r, size = 22, k = looks().get(r.loop) || r, feel = mood(r)) => {
   set(LOOK_EYES[Math.floor(m / 35) % 3], 'M'); set(LOOK_MOUTH[Math.floor(m / 105) % 3], 'M');
   if (m % 2) set([[7, 5], [7, 10]], 'Q');
   stamp(...GEAR[gear]);
-  if (MOOD_FACE[feel]) {  /* the mood takes over the face: eyes and mouth cleared to skin, then drawn as it feels */
+  if (MOOD_FACE[feel]) {
     for (let y = 4; y < 10; y++) for (let x = 5; x < 11; x++) if ('EMQ'.includes(grid[y][x])) grid[y][x] = 'F';
     set(MOOD_FACE[feel].filter(([y, x]) => grid[y][x] === 'F'), 'M');
   }
@@ -983,10 +925,9 @@ const face = (r, size = 22, k = looks().get(r.loop) || r, feel = mood(r)) => {
   const draw = (g, blink) => { const paths = {};
     g.forEach((row, y) => row.forEach((ch, x) => { if (ch === '.') return; const d = 'M' + x + ' ' + y + 'h1v1h-1z', at = blink && ch === 'E' && y === EYES ? 'eye' : ink[ch];
       paths[at] = (paths[at] || '') + d; if (ch === 's' || ch === 'h') paths.shade = (paths.shade || '') + d;
-      if (at === 'eye') paths[ink.F] = (paths[ink.F] || '') + d; }));  /* skin under an eye, so a shut one shows a lid */
+      if (at === 'eye') paths[ink.F] = (paths[ink.F] || '') + d; }));
     return Object.entries(paths).map(([fill, d]) => fill === 'shade' ? '<path d="' + d + '" fill="#000" opacity=".28"/>'
       : fill === 'eye' ? '<g class="glance"><path class="eye" d="' + d + '" fill="' + FACE_INK.E + '"/></g>' : '<path d="' + d + '" fill="' + fill + '"/>').join(''); };
-  /* the prop: in hand; dropped on its side when down; held up behind the head after a win; put away when asleep */
   const cells = PROP[prop].map((l) => [...l]), lines = feel === 'fail' ? cells.reduce((a, l) => l.length > a.length ? l : a).map((_, x) => cells.map((l) => l[x] || '.').reverse()) : cells;
   const h = lines.length, w = Math.max(...lines.map((l) => l.length));
   const propG = feel === 'pause' ? '' : '<g transform="translate(' + (16 - w) + ' ' + (feel === 'win' ? 0 : 16 - h) + ')"><g class="prop">' + draw(lines, false) + '</g></g>';
@@ -998,17 +939,15 @@ const face = (r, size = 22, k = looks().get(r.loop) || r, feel = mood(r)) => {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   [['viewBox', '0 0 16 16'], ['width', size], ['height', size], ['shape-rendering', 'crispEdges'], ['aria-hidden', 'true'], ['class', 'fx-face ' + feel]].forEach(([a, v]) => svg.setAttribute(a, v));
   if (feel === 'run') svg.classList.add('busy');
-  svg.style.setProperty('--fx-d', -(pick(r.loop) % 90) / 10 + 's');  /* each face keeps its own time, so a list doesn't blink as one */
+  svg.style.setProperty('--fx-d', -(pick(r.loop) % 90) / 10 + 's');
   const body = draw(grid, feel === 'ok' || feel === 'win');
   svg.innerHTML = '<g class="body">' + (feel === 'win' ? propG + body : body + propG) + '</g>' + extra;
   return svg;
 };
-/* a loop's title: its face and its name */
 const loopTitle = (r) => { const s = el('span', 'fx-who'); s.append(face(r), el('bdi', '', shortName(r.loop))); return s; };
 const today = () => new Date().toISOString().slice(0, 10);
 const dayDiff = (iso) => Math.round((new Date(iso + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
 const dayMonth = (iso) => new Date(iso.slice(0, 10) + 'T12:00').toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
-/* days until an item is due: NaN when it has no date, or one that doesn't read as a date */
 const dueIn = (r) => r.due ? dayDiff(r.due) : NaN;
 const rel = (iso) => {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || '';
@@ -1017,8 +956,6 @@ const rel = (iso) => {
   const v = a < 60 ? a + 'm' : a < 1440 ? Math.round(a / 60) + 'h' : Math.round(a / 1440) + 'd';
   return a < 2 ? 'now' : m < 0 ? v + ' ago' : 'in ' + v;
 };
-/* the next run still ahead: the page is built a few times a day, so a next run that has passed since gives way to the fires
-   after it (next_runs). Null for a loop with no clock schedule, or one whose every known run has passed */
 const upcoming = (r) => [r.next_due, ...String(r.next_runs || '').split(' ')].filter((t) => /^\d{4}-/.test(t || '') && new Date(t) > new Date()).sort()[0] || null;
 const fullWhen = (iso) => new Date(iso).toLocaleString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
 const nextText = (r) => {
@@ -1026,7 +963,6 @@ const nextText = (r) => {
   if (!/^\d/.test(r.next_due)) return r.next_due;
   const t = upcoming(r); return t ? 'next ' + rel(t) : 'due now';
 };
-/* the next run in words, for the drawer and the card's tooltip */
 const whenText = (r) => {
   const t = upcoming(r), sched = r.schedule && r.schedule !== r.next_due ? ' (' + r.schedule + ')' : '';
   if (t) return 'Next run ' + rel(t) + ', ' + fullWhen(t) + sched;
@@ -1036,7 +972,6 @@ const whenText = (r) => {
   if (!/^\d/.test(r.next_due)) return w + (w.toLowerCase() === r.schedule ? '' : sched);
   return 'Due now' + sched;
 };
-/* the card's mark: a pulse while it runs, else a clock and when it runs next, or with no clock schedule, a bolt and when it last ran */
 const whenMark = (r) => {
   const t = upcoming(r), m = el('span', 'fx-when');
   if (busyAt(r)) { m.classList.add('fx-run'); m.title = runText(r); m.append(icon('activity', 11), 'Running now'); }
@@ -1068,11 +1003,8 @@ const copyBtn = (cmd, label) => {
     .catch(() => { txt.replaceWith(el('code', '', cmd)); });
   return b;
 };
-/* what defines a loop, from fleet.py: a web page opens in a new tab; a file on this machine copies its path, since a
-   page can only link to http and https */
 const DEFS = [['charter', 'Charter'], ['orders', 'Orders'], ['prompt', (r) => /^https?:/.test(r.prompt) ? 'Routine' : 'Prompt'],
   ['runner', (r) => /\.plist$/.test(r.runner) ? 'Plist' : 'Run script'], ['report', 'Latest report'], ['log', 'Run log']];
-/* a loop with a registry row: what reads, steers and defines it is known, and the new-loop skill can change it */
 const registered = (r) => !health() && !NOT_LOOP.includes(r.project) && r.read_by != null;
 const defsRow = (r) => {
   const defs = DEFS.filter(([k]) => r[k]);
@@ -1093,7 +1025,6 @@ const reason = (r) => ({
   stale: 'Routine snapshot is out of date',
 }[r.status] || r.detail || '');
 
-/* a long list shows its first `cap` rows and a See all that opens the rest in place, still open after a redraw */
 const capped = (ul, rows, cap, key, row) => {
   const all = rows.length <= cap || FX.open.has('all:' + key);
   (all ? rows : rows.slice(0, cap)).forEach((r) => ul.append(row(r)));
@@ -1118,7 +1049,6 @@ const expandRow = (key, cells, buildMore, tone) => {
   li.append(btn, more);
   return li;
 };
-/* where a loop runs, from its job: a cloud routine, a desktop-app task, or a launchd job or crontab line on this machine */
 const RUNTIME = {routine: ['cloud', 'Cloud routine', 'Cloud routines'], task: ['app-window', 'Desktop-app task', 'Desktop-app tasks'], local: ['laptop', 'Runs on this machine', 'On this machine']};
 const runtimeOf = (r) => r.job ? RUNTIME[r.job.split(':')[0]] || RUNTIME.local : null;
 const runtimeMark = (r) => {
@@ -1127,7 +1057,6 @@ const runtimeMark = (r) => {
   s.removeAttribute('aria-hidden'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', k[1]); t.textContent = k[1]; s.prepend(t);
   return s;
 };
-/* how often a loop runs, from its real schedule: a clock when it repeats, a bolt when something triggers it */
 const CADENCE = {'on event': ['zap', 'Runs when something triggers it'], 'one-off': ['calendar', 'Runs once'], 'always on': ['infinity', 'Always running'], 'at login': ['zap', 'Runs once at login']};
 const cadenceMark = (r) => {
   if (!r.cadence) return null;
@@ -1135,7 +1064,6 @@ const cadenceMark = (r) => {
   m.append(icon(name, 11), r.cadence); m.title = what + (r.schedule ? ': ' + r.schedule : '');
   return m;
 };
-/* a loop's second line: its project, how often it runs and when next, or that it is running now */
 const whenLine = (r, project) => {
   const s = el('small'), next = busyAt(r) ? Object.assign(el('b', 'fx-run', 'Running now'), {title: runText(r)}) : nextText(r);
   [project, cadenceMark(r), next !== r.cadence && next].filter(Boolean).forEach((x, i) => s.append(...(i ? [' · ', x] : [x])));
@@ -1155,9 +1083,6 @@ const retirePrompt = (r) => 'Retire the scheduled loop "' + r.loop + '" (' + [r.
   + 'Then run python3 ' + (metaOf('Builder') || 'fleet.py') + ' and confirm it is gone.';
 const fixPrompt = (r) => 'The loop "' + r.loop + '" (' + [r.project, r.runtime, r.job].filter(Boolean).join(', ') + ') is ' + LABEL[r.status].toLowerCase()
   + (reason(r) ? ': ' + reason(r) : '') + '. Read its charter, its last runs and its outcome check, find the root cause, fix it and confirm the next run passes.';
-/* the prompt builder. The page runs nothing: it asks the kit's new-loop questions (the questions dataset, from the kit's
-   questions.json) and builds the prompt the skill takes, its first line and then one "id: value" line per answer, a
-   repeated answer once per line, empty ones left out. A longtext answer stays on its one line. */
 const asked = (form) => { const q = dash.data('questions'); return q.status === 'ok' ? q.data.filter((x) => x.form === form) : []; };
 const promptOf = (form) => { const q = dash.data('questions'); const m = q.status === 'ok' && (q.meta || []).find((x) => x.label === 'prompt ' + form); return m ? m.value : null; };
 const answer = (q) => String((FX.form.values[q.id] ?? q.default ?? '')).trim();
@@ -1195,7 +1120,6 @@ const field = (q, choices, onInput) => {
     });
     box.append(set);
   } else if (q.id === 'project' && projectsKnown().length) {
-    /* the projects the fleet has, or a new one typed in */
     const sel = el('select', 'dash-select fx-input'), NEW = '\u0000new', known = projectsKnown();
     sel.id = id;
     [['', q.required ? 'Pick one' : 'None'], ...known.map((p) => [p, p]), [NEW, 'New project…']].forEach(([val, txt]) => { const o = el('option', '', txt); o.value = val; sel.append(o); });
@@ -1219,7 +1143,6 @@ const field = (q, choices, onInput) => {
   if (FX.form.missing.includes(q.id)) { box.dataset.missing = ''; box.append(el('p', 'fx-miss', 'Answer this one first')); }
   return box;
 };
-/* the form, inside the drawer: answer, build, copy. The page runs nothing */
 const formBody = (box) => {
   const f = FX.form;
   const skill = promptOf(f.form) + (f.row ? '\nloop: ' + f.row.loop : '');
@@ -1260,9 +1183,6 @@ const loopActs = (r) => {
   } else acts.append(copyBtn(retirePrompt(r), 'Copy retire prompt'));
   return acts.childElementCount ? acts : null;
 };
-/* the improver's changes, from improvements.jsonl: each is a PR to one loop that targets a check failure, read over a
-   window of 1 to 3 runs. Testing is not read yet; Confirmed is kept, its failure gone and nothing worse; Reverted is not.
-   Of the read changes, confirmed is a hit; closed never merged, so it doesn't count. */
 const changesOf = (loop) => { const c = dash.data('changes'); return c.status === 'ok' ? c.data.filter((x) => loop == null || x.loop === loop) : null; };
 const OUTCOMES = {pending: ['none', 'Testing'], kept: ['ok', 'Confirmed'], reverted: ['bad', 'Reverted'], closed: ['none', 'Closed']};
 const OUTCOME = (c) => OUTCOMES[c.outcome] || ['none', c.outcome];
@@ -1280,22 +1200,16 @@ const changeDetail = (c) => (more) => {
     more.append(row);
   }
 };
-/* what loops tell each other, from fleet.py's talk dataset: standing orders (no date), Orders changes, charter commits,
-   the escalations and Orders requests in a loop's latest report, sent messages and queue updates. A name that is a
-   loop opens its sheet; a sender nothing records stays unknown. */
 const KIND = {order: 'Order', change: 'Orders change', rule: 'Charter change', report: 'Report', escalation: 'Escalation',
   request: 'Orders request', message: 'Message', queue: 'Queue', note: 'Note'};
 const KIND_TONE = {order: 'c0', change: 'c0', rule: 'c1', report: 'c2', escalation: 'warn', request: 'c4', message: 'c3', queue: 'c5', note: 'c0'};
 const kindDot = (k) => { const d = dot(KIND_TONE[k] === 'warn' ? 'warn' : null, KIND[k] || k);
   if (/^c\d$/.test(KIND_TONE[k] || 'c5')) d.style.background = 'var(--fx-' + (KIND_TONE[k] || 'c5') + ')'; return d; };
 const names = (cell) => cell ? String(cell).split(', ').filter(Boolean) : [];
-/* the talk a feed shows: of a loop's reports, its newest only; Review reads the rest */
 const feedTalk = (rows) => { const last = new Map(); rows.forEach((e) => { if (e.kind === 'report' && !(last.get(e.loop) >= e.at)) last.set(e.loop, e.at); });
   return rows.filter((e) => e.kind !== 'report' || e.at === last.get(e.loop)); };
 const talkOf = (loop) => { const t = dash.data('talk'); return t.status === 'ok' ? feedTalk([...notesNow(), ...t.data]).filter((e) => e.loop === loop || e.from === loop || names(e.to).includes(loop)) : []; };
-/* in talk, you is always the person, even beside a loop named you */
 const rowOf = (loop) => { const l = dash.data('loops'); return l.status === 'ok' && loop !== 'you' ? l.data.find((x) => x.loop === loop && registered(x)) : null; };
-/* a name in talk: a loop opens its drawer, you stays you, a sender nothing records is left out */
 const who = (n) => {
   const r = n && rowOf(n);
   if (!r) return n === 'you' ? el('span', '', 'you') : n ? el('span', '', n) : null;
@@ -1303,10 +1217,8 @@ const who = (n) => {
   b.onclick = (e) => { e.stopPropagation(); openSheet({kind: 'loop', id: r.loop}, b); };
   return b;
 };
-/* when something was said: "3h ago" today, else its day, with its time when the source keeps one */
 const stamp = (at) => !at ? '' : dayDiff(at.slice(0, 10)) === 0 ? (at.length > 10 ? rel(at) : 'Today') : dayMonth(at) + (at.length > 10 ? ' ' + at.slice(11, 16) : '');
 const extLink = (url, name, label) => { if (!/^https?:\/\//.test(url || '')) return null; const a = el('a', 'fx-ext'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.title = label || 'Open source'; a.setAttribute('aria-label', a.title); a.append(icon(name || 'ext', 13)); return a; };
-/* a post's links: each PR it names, coloured by its state on GitHub at the last build, then its source; a report's lines open the report */
 const FROM_REPORT = ['report', 'escalation', 'request'];
 const postLinks = (e) => {
   const out = el('span', 'fx-links');
@@ -1322,7 +1234,6 @@ const postLinks = (e) => {
   return out.childNodes.length ? out : null;
 };
 const joinNames = (ns) => ns.map(who).filter(Boolean).flatMap((x, i) => i ? [', ', x] : [x]);
-/* one post in the feed: who said it and to whom, what, and when */
 const feedRow = (e) => {
   const li = el('li', 'fx-post'), body = el('div', 'b'), head = el('div', 'h'), right = el('span', 'r');
   const from = who(e.from), to = joinNames(names(e.to).filter((n) => n === 'you' || rowOf(n)));
@@ -1331,8 +1242,6 @@ const feedRow = (e) => {
   head.append(el('span', 'k', (head.childNodes.length ? ' · ' : '') + (KIND[e.kind] || e.kind) + (e.kind === 'note' && e.loop ? ' on ' : '')));
   if (e.kind === 'note' && e.loop) head.append(who(e.loop));
   const text = el('p', '', e.text); body.append(head, text);
-  /* what the line leaves out: a message's body, its first 2 lines under it, or the rest of a cut line. Read all shows it
-     whole and stays open through a redraw */
   if (e.detail) {
     const key = 'post:' + e.at + '\n' + e.text, cut = e.text.endsWith('…') && e.detail.startsWith(e.text.slice(0, -1)), more = el('p', 'more'), b = el('button', 'fx-btn');
     const show = (open) => { li.classList.toggle('open', open); text.textContent = open && cut ? e.detail : e.text;
@@ -1348,7 +1257,6 @@ const feedRow = (e) => {
   li.append(kindDot(e.kind), body, right);
   return li;
 };
-/* a loop's conversation, oldest first: what it said on the left, what it was told on the right, newest at the bottom */
 const bubble = (e, loop) => {
   const mine = e.from === loop, li = el('li', 'fx-bubble' + (mine ? '' : ' in')), meta = el('small');
   const other = mine ? joinNames(names(e.to).filter((n) => n !== loop)) : [who(e.from)].filter(Boolean);
@@ -1362,7 +1270,6 @@ const bubble = (e, loop) => {
 const tellPrompt = (r, text) => 'Tell the loop "' + r.loop + '" this from me: "' + text.trim() + '". '
   + (r.charter ? 'Its charter is ' + r.charter + '. ' : '') + (r.orders ? 'Its Orders are ' + r.orders + '. ' : '')
   + 'Decide whether it is a standing order (its Orders) or a one-off for its next run, show me the change and wait for my yes.';
-/* its standing orders: what its supervisor (or you) has it working on, each with when it gets read */
 const loopOrders = (r) => {
   const orders = talkOf(r.loop).filter((e) => !e.at), box = section('orders', 'Orders now');
   if (r.next_check) box.append(el('p', 'fx-muted', 'Next check ' + dayMonth(r.next_check)));
@@ -1371,7 +1278,6 @@ const loopOrders = (r) => {
   box.append(ul);
   return box;
 };
-/* charter text as nodes, never as HTML: `## x` a subheading, `- x` a bullet, **x** strong and `x` code; the rest plain text */
 const inline = (t) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map((s) => /^\*\*.+\*\*$/.test(s) ? el('strong', '', s.slice(2, -2)) : /^`.+`$/.test(s) ? el('code', '', s.slice(1, -1)) : s);
 const prose = (text, cls) => {
   const out = el('div', cls); let ul = null;
@@ -1382,8 +1288,6 @@ const prose = (text, cls) => {
   });
   return out;
 };
-/* its Mission, as its charter words it inside the mission markers, the founder's own: its statement, the first block up to a
-   blank line or a heading, whole; Read all shows the rest and Show less folds it again */
 const loopMission = (r) => {
   if (!r.mission) return null;
   const lines = r.mission.split('\n'), cut = lines.findIndex((l, i) => i && (!l.trim() || /^#/.test(l))), rest = cut < 0 ? '' : lines.slice(cut).join('\n');
@@ -1396,7 +1300,6 @@ const loopMission = (r) => {
   box.append(more, b);
   return box;
 };
-/* the newest 5, oldest on top as in a chat, and Show more above them opens the rest in place, still open after a redraw */
 const TALK_FIRST = 5;
 const loopTalk = (r, box) => {
   const all = talkOf(r.loop).filter((e) => e.at).reverse(), key = 'talk:' + r.loop, cut = FX.open.has(key) ? 0 : Math.max(0, all.length - TALK_FIRST);
@@ -1407,7 +1310,6 @@ const loopTalk = (r, box) => {
   if (all.length) { ul.append(...rest(cut)); box.append(ul); }
   else box.append(el('p', 'fx-muted', 'Nothing said in this window.'));
   if (canNote()) { box.append(noteForm(() => r.loop, r.loop, 'fx-compose')); return; }
-  /* without a store to leave a note in, the composer writes the prompt you paste into Claude Code */
   const form = el('div', 'fx-compose'), ta = el('textarea', 'fx-input'), go = el('div', 'fx-built');
   ta.rows = 2; ta.placeholder = 'Message ' + shortName(r.loop) + '…'; ta.setAttribute('aria-label', 'Message ' + shortName(r.loop)); ta.value = FX.drafts?.[r.loop] || '';
   const sync = () => { (FX.drafts ||= {})[r.loop] = ta.value; go.replaceChildren(...(ta.value.trim() ? [copyBtn(tellPrompt(r, ta.value), 'Copy for Claude Code')] : [])); };
@@ -1415,9 +1317,6 @@ const loopTalk = (r, box) => {
   form.append(ta, go, el('p', 'fx-muted', 'Paste it into Claude Code. The page itself sends nothing.'));
   box.append(form);
 };
-/* notes: yours on a loop. Leave writes one action row, {key: the Loop, action: 'note', text, at}, that fleet-sync's Apply
-   step leaves in the inbox of the loop `notes.to` names (Notes to in the loops meta), which decides what it becomes: an
-   Order, a wake, an answer. Until then it shows as not sent yet, with an Undo. */
 const NOTE_MAX = 2000;
 const canNote = () => !!(FX.db && metaOf('Notes to'));
 const localAt = (iso) => { const d = new Date(iso); return isNaN(d) ? null : localDay(d) + 'T' + d.toTimeString().slice(0, 5); };
@@ -1433,7 +1332,6 @@ const leaveNote = (loop, text) => {
   FX.mine.set(ref.id, row); FX.unsaved = false; show();
   ref.set(row).catch(() => { FX.mine.delete(ref.id); FX.unsaved = true; show(); });
 };
-/* the form: which loop (a picker in Feeds, fixed in a loop's drawer), what you want, Leave note. A draft outlives a redraw */
 const noteForm = (loopOf, draft, cls, pick) => {
   const form = el('div', cls), ta = el('textarea', 'fx-input'), go = el('button', 'fx-btn'), err = el('p', 'warn');
   const label = () => 'Note on ' + shortName(loopOf());
@@ -1450,31 +1348,23 @@ const noteForm = (loopOf, draft, cls, pick) => {
   if (FX.unsaved) form.prepend(el('p', 'warn', 'That wasn\u2019t saved. Try again.'));
   return form;
 };
-/* the drawer: a stack, so a loop opened from Needs you goes back to it. from: the button that opened it (Safari doesn't
-   focus a clicked button), so closing goes back to it */
-/* modal: while the drawer, or else the expanded canvas, is open, everything outside it is inert, so Tab stays inside. Set
-   here, not in a drawing, which writes only inside itself */
 const modal = () => {
   document.querySelectorAll('[inert]').forEach((e) => { e.inert = false; });
   const top = FX.stack.length ? document.querySelector('[data-draw="sheet"]') : CV.big && canvas;
   for (let n = top; n && n !== document.body; n = n.parentElement) for (const s of n.parentElement.children) if (s !== n) s.inert = true;
 };
 const openSheet = (s, from) => {
-  const cur = FX.stack[FX.stack.length - 1]; if (cur && cur.kind === s.kind && cur.id === s.id) return; /* a double tap opens it once */
+  const cur = FX.stack[FX.stack.length - 1]; if (cur && cur.kind === s.kind && cur.id === s.id) return;
   if (!FX.stack.length) FX.back = from; FX.stack.push(s); modal(); dash.draw('sheet');
 };
-/* an element a redraw replaced, by its data-back key (`group:id`): the one with the same key, else its group's (`group:`) */
 const backTo = (root, key) => root.querySelector('[data-back="' + CSS.escape(key) + '"]') || root.querySelector('[data-back="' + CSS.escape(key.slice(0, key.indexOf(':') + 1)) + '"]');
 const closeSheet = () => {
   const back = FX.back; FX.stack = []; FX.back = null; modal(); dash.draw('sheet');
-  /* what opened it, or, redrawn meanwhile, the element that took its place */
   const to = back && (back.isConnected ? back : back.dataset.back && backTo(document, back.dataset.back));
   if (to) to.focus({preventScroll: true});
 };
 addEventListener('keydown', (e) => { const tipped = document.activeElement?.closest?.('.fx-ri:focus-visible:not(.hush)') || (matchMedia('(hover: hover)').matches && document.querySelector('.fx-ri:hover:not(.hush)'));
   if (e.key === 'Escape' && (document.querySelector('.fx-ri.show') || tipped)) { hideTips(); tipped?.classList.add('hush'); } else if (e.key === 'Escape' && FX.stack.length) closeSheet(); else if (e.key === 'Escape' && CV.big) expand(false); });
-/* on claude.ai the page scrolls inside an element of the runtime's, and "fixed" doesn't hold there: what fills the view is
-   placed over that scroller's visible area (inside its scrollbar). The area, in screen pixels: */
 const seen = (node) => {
   let s = node.parentElement;
   while (s.parentElement && !(s.scrollHeight > s.clientHeight && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement;
@@ -1482,8 +1372,6 @@ const seen = (node) => {
   return {x: v.left + s.clientLeft, y: v.top + s.clientTop, w: s.clientWidth, h: s.clientHeight};
 };
 addEventListener('resize', () => { if (FX.stack.length) dash.draw('sheet'); });
-/* the improver's changes on one loop, and the compounding: its latest 1% line (what its last run said slowed it down), then
-   its confirmed changes oldest first, each with the pass rate and Good before and after it, beside both as they stand now */
 const share = (v) => Math.round(100 * v) + '%';
 const moved = (k, a, b, f) => b == null ? null : k + ' ' + (a == null ? '' : f(a) + ' → ') + f(b);
 const loopChanges = (r) => {
@@ -1510,10 +1398,6 @@ const loopChanges = (r) => {
   });
   return box;
 };
-/* a loop's KPI, read from its checks at each build: its Good against the Floor and, below it with Improver on, the
-   attempts left before it comes to you; a Good with no bar is measured, against no Floor; a check with no Good line gives no KPI */
-/* the Good against its Target, the goal, and its Floor, the danger line */
-/* a Floor or Target as its level ("at least 48", "at most 15"), its sentence left to the charter; the whole line when it has none */
 const levelOf = (t) => String(t).match(/\b(?:at least|at most)\s+[$€£]?[\d,]*\.?\d+%?/i)?.[0] || t;
 const targetText = (r) => r.target && 'Target ' + levelOf(r.target) + (['met', 'below'].includes(r.target_state) ? ' (' + r.target_state + ')' : '');
 const floorText = (r) => r.floor ? 'Floor ' + levelOf(r.floor) : 'no Floor set';
@@ -1522,24 +1406,19 @@ const goodText = (r) => r.kpi === 'met' || r.kpi === 'below'
     r.kpi === 'below' && r.kpi_attempts != null && 'attempt ' + r.kpi_attempts + ' of ' + (r.kpi_of ?? 2), r.kpi_escalated && 'sent to you', r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of))].filter(Boolean).join(' · ')
   : r.kpi === 'measured' ? [r.kpi_value, r.kpi_better && r.kpi_better + ' is better', targetText(r), r.kpi_as_of && 'as of ' + dayMonth(String(r.kpi_as_of)), floorText(r)].filter(Boolean).join(' · ')
   : ['not measured', targetText(r), floorText(r)].filter(Boolean).join(' · ');
-/* Quality: the share of the last run's outputs its rubric's counted criteria all pass, against the rubric's bar; advisory
-   criteria are judges not yet calibrated against a person's labels, shown and never counted */
 const qualityText = (r) => r.quality == null ? 'no rubric grades its output yet'
   : [r.quality + ' of 100', r.quality_bar != null && 'bar ' + r.quality_bar + (r.quality >= r.quality_bar ? ' (met)' : ' (below)'),
      r.quality_failed && 'failing ' + r.quality_failed, r.quality_advisory && 'advisory ' + r.quality_advisory,
      r.quality_as_of && 'as of ' + dayMonth(String(r.quality_as_of))].filter(Boolean).join(' · ');
-/* a section of the drawer: a titled box whose kind sets its colour, and whose tone (ok, warn, bad) tints it */
 const section = (kind, title, tone) => {
   const s = el('section', 'fx-box'); s.dataset.kind = kind; if (tone) s.dataset.tone = tone;
   if (title) s.append(el('h3', 'fx-sec', title));
   return s;
 };
-/* one fact with its icon in front */
 const fact = (name, ...kids) => { const p = el('p', 'fx-fact'), t = el('span'); t.append(...kids); p.append(icon(name, 14), t); return p; };
 const TONE_ICON = {ok: 'check', bad: 'octagon', warn: 'alert', none: 'alert'};
 const took = (s) => { const m = Math.round(s / 60); return Math.round(s) < 60 ? Math.round(s) + 's' : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); };
 const money = (n) => '$' + n.toLocaleString('en', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-/* run health: whether it ran and what its check said, when it runs next, and what it cost */
 const loopHealth = (r) => {
   const tone = TONE[r.status], box = section('health', 'Health', tone);
   const head = el('p', 'fx-head'), say = el('span'), why = URGENT.includes(r.status) && reason(r);
@@ -1558,9 +1437,6 @@ const loopHealth = (r) => {
   if (r.spike_cost != null) box.append(fact('alert', 'Its last run cost ' + money(r.spike_cost) + ', over 3 times its usual ' + money(r.usual_cost)));
   return box;
 };
-/* the goal: its Good against the Target its Orders set, with the Floor its charter sets as the danger line, and who has to
-   act. The Target is its supervisor's; the Floor sits in the charter's Mission, which only you change. Below the Floor, a loop
-   with Improver on gets 2 tries from the improver before it comes to you, and any other loop comes to you at once */
 const goalState = (r) => r.kpi === 'met' ? (r.target_state === 'met' ? ['ok', 'Target met', null]
     : r.target_state === 'below' ? ['ok', 'Floor safe, Target not met yet', ['loop', 'Its supervisor works toward the Target through its Orders.']]
     : ['ok', 'Floor safe, no Target set', ['loop', 'Its supervisor should set a Target in its Orders.']])
@@ -1576,15 +1452,11 @@ const loopGoal = (r) => {
   if (owner) { const p = el('p', 'fx-owner'); p.dataset.who = owner[0]; p.append(icon(owner[0] === 'you' ? 'user' : 'check', 14), el('span', '', owner[1])); box.append(p); }
   const read = ['met', 'below', 'measured'].includes(r.kpi), text = read ? goodText(r) : [r.floor && floorText(r), targetText(r)].filter(Boolean).join(' · ');
   if (text) { const p = el('p', 'fx-good'); p.append(el('b', '', read ? 'Good: ' : 'Goal: '), document.createTextNode(text)); box.append(p); }
-  /* its Quality: how good its output is, not whether it ran, from the rubric agent-ops-kit's bin/score grades each run against */
   const q = el('p', 'fx-good'); q.append(el('b', '', 'Quality: '), document.createTextNode(qualityText(r))); box.append(q);
-  /* the Targets it met, newest first: fleet/ratchet.py records each met at its checkpoint, and the record stays after the Target is raised */
   String(r.achievements || '').split('\n').filter(Boolean).forEach((a) => { const [day, ...rest] = a.split(' | '), value = rest.pop() || '';
     box.append(fact('trophy', 'Met Target ' + levelOf(rest.join(' | ')) + ' at its checkpoint (Good ' + value + ') · ' + dayMonth(day))); });
   return box;
 };
-/* what it delivered: the best a run of the last 7 days changed outside the fleet, in the run's words and vouched for by its
-   check (fleet.py's impact), with that day's report; else what it last said it missed, else how long since it delivered */
 const IMPACT_NONE = 'Not reported yet. It says what it delivered from its next run.';
 const missedText = (r) => r.missed ? 'Missed: ' + r.missed
   : r.impact_since ? 'Nothing delivered outside the fleet since ' + dayMonth(String(r.impact_since)) : 'Nothing delivered outside the fleet yet';
@@ -1620,7 +1492,6 @@ const waitRow = (r, key) => {
   if (acts) side(li, rowActs(r, id));
   return li;
 };
-/* a row's own buttons, beside the part that opens it */
 const side = (li, acts) => { if (!acts.childElementCount) return; li.classList.add('fx-side'); li.insertBefore(acts, li.children[1]); };
 const rowActs = (r, id) => {
   const box = el('div', 'fx-acts'), a = acted().get(r.key);
@@ -1634,17 +1505,14 @@ const rowActs = (r, id) => {
 };
 const storeRows = (id) => { const d = dash.data(id); return d.status === 'ok' && Array.isArray(d.data) ? d.data : []; };
 const acted = () => actedOn(storeRows('actions'), storeRows('applied'), FX.mine);
-const localDay = (d = new Date()) => d.toLocaleDateString('en-CA'); /* YYYY-MM-DD, the reader's own day */
+const localDay = (d = new Date()) => d.toLocaleDateString('en-CA');
 const extendTo = (r, n) => {
   const t = localDay(), due = /^\d{4}-\d\d-\d\d$/.test(r.due || '') && !isNaN(new Date(r.due + 'T12:00')) && r.due > t ? r.due : t;
   const d = new Date(due + 'T12:00'); d.setDate(d.getDate() + n); return localDay(d);
 };
 const actWord = (a) => a.action === 'dismiss' ? 'Dismissed' : 'Due ' + dayMonth(a.to);
-/* a new name shows at once wherever loops are named, not when the store echoes the write back */
 const renamed = () => ['factory', 'feed', 'loop-list', 'needs', 'status'].forEach((d) => dash.draw(d));
-/* a redraw from a press, focus put back on the control that now stands where the pressed one was */
 const redraw = (focus) => { ['sheet', 'needs', 'status'].forEach((d) => dash.draw(d)); if (focus) focusOn(document.querySelector('.fx-sheet') || document, focus); };
-/* the last of these that shows: a shut row keeps a hidden copy of its controls */
 const focusOn = (root, sel) => [...root.querySelectorAll(sel)].filter((e) => e.checkVisibility()).pop()?.focus({preventScroll: true});
 const write = (r, action, n) => {
   const ref = FX.db.collection(ACTS_AT).doc(), row = {key: r.key, action, at: new Date().toISOString(), ...(action === 'extend' ? {to: extendTo(r, n)} : {})};
@@ -1659,9 +1527,6 @@ const undo = (id, focus) => {
 };
 FX.titles = FX.titles || new Map();
 const undoBtn = (id) => { const b = el('button', 'fx-btn'); b.type = 'button'; b.dataset.undo = id; b.append(icon('rotate', 14), 'Undo'); b.onclick = () => undo(id); return b; };
-/* renaming a loop and changing its face. Save writes one action row, {key: the Loop, action: 'loop', name, handle, avatar,
-   at, and stands once the registry spells its handles out}, that fleet-sync's Apply step carries to the registry; a blank name or handle clears it. Until then the page shows
-   the newest waiting one, with an Undo. Shuffle picks a kit and a look at random; nothing is saved until Save */
 const lookOf = (x) => { const [kit, n] = String(x.avatar || '').split(' '); return {name: x.name || null, handle: x.handle || null, stands: x.stands || null, avatar: kit || null, look: /^[1-9][0-9]{0,2}$/.test(n || '') ? +n : null}; };
 const looks = () => {
   const l = dash.data('loops'), map = new Map((l.status === 'ok' ? l.data : []).map((r) => [r.loop, {name: r.name, handle: r.handle, stands: r.stands, avatar: r.avatar, look: r.look}]));
@@ -1672,8 +1537,6 @@ const looks = () => {
   return map;
 };
 const NAME_OK = /^(?:[A-Za-z0-9][A-Za-z0-9 ._'-]{0,31})?$/, HANDLE_OK = /^(?:[a-z][a-z0-9-]{1,23})?$/;
-/* once the registry has a Stands for column (stands is a string, blank or not), every loop needs a handle of 3 to 6 letters
-   that its Stands for's capitalised words spell, as fleet.py's initials reads them */
 const spelt = () => (dash.data('loops').data || []).some((x) => typeof x.stands === 'string');
 const initials = (words) => ((' ' + words).match(/[^\w'-][A-Z]/g) || []).map((m) => m[1]).join('').toLowerCase();
 const lookIssue = (r, name, handle, stands) => {
@@ -1699,7 +1562,6 @@ const lookEditor = (r, box) => {
   const kits = Object.keys(KIT), shuffle = el('button', 'fx-btn'), save = el('button', 'fx-btn'), cancel = el('button', 'fx-btn', 'Cancel');
   shuffle.type = save.type = cancel.type = 'button'; shuffle.dataset.shuffle = ''; save.dataset.save = '';
   shuffle.append(icon('shuffle', 14), 'Shuffle'); save.append(icon('check', 14), 'Save');
-  /* a random kit and look that no other face wears, with a shirt the project has free while it has one */
   shuffle.onclick = () => { const w = dress(r.loop); let look; e.avatar = kits[Math.floor(Math.random() * kits.length)];
     do look = w.next(r, e.avatar, 1 + Math.floor(Math.random() * 999)); while (look === e.look); e.look = look; show(); };
   cancel.onclick = () => { FX.edit = null; redraw('[data-edit-look]'); };
@@ -1717,7 +1579,6 @@ const lookEditor = (r, box) => {
   const top = el('div', 'fx-look-top'); top.append(pic, fields);
   wrap.append(top, acts, err); show(); box.append(wrap);
 };
-/* the loop drawer's name and face: the editor while it is open, else a rename waiting for the sync, or one that failed */
 const loopLook = (r) => {
   if (!FX.db || !registered(r)) return null;
   const box = section('look', 'Name and face'), k = looks().get(r.loop) || r;
@@ -1733,7 +1594,6 @@ const loopLook = (r) => {
   acts.append(b); if (k.pending) acts.append(undoBtn(k.id)); box.append(acts);
   return box;
 };
-/* Extend by 1, 3, 7 or 14 days (1 unless picked), or Dismiss; a decision dismissed asks once more, inline */
 const actControls = (r, more) => {
   const a = acted().get(r.key), box = el('div', 'fx-wact');
   if (a) {
@@ -1760,7 +1620,6 @@ const actControls = (r, more) => {
   drop.onclick = () => { if (r.tag === 'Decision') { FX.confirm = r.key; redraw('[data-confirm]'); } else write(r, 'dismiss'); };
   show(); box.append(seg, ext, drop); more.append(box);
 };
-/* what waits to reach the queue, each with its Undo, and any action the queue had changed under */
 const pendingBox = (box, rows) => {
   const acts = [...acted().values()].filter((a) => a.pending).sort((x, y) => String(x.at).localeCompare(String(y.at)));
   const late = storeRows('applied').filter((a) => QUEUE_ACTS.includes(a.action) && (a.status === 'stale' || a.status === 'invalid'));
@@ -1782,25 +1641,18 @@ const pendingBox = (box, rows) => {
   box.append(b);
 };
 const failed = (box, what, status) => { box.append(el(box.tagName === 'UL' ? 'li' : 'div', 'fx-empty', status === 'error' ? 'The ' + what + ' failed to load.' : 'Loading…')); };
-/* the waiting rows with this page's own presses applied, ahead of the store */
 const waitingNow = () => { const w = dash.data('waiting'); return w.status === 'ok' ? live(scoped(w.data), acted()) : null; };
 const countOf = (s) => { const c = dash.data('counts'); const r = c.status === 'ok' && c.data.find((x) => x.status === s); return r ? r.n : null; };
-/* with no registry the page shows each job's own health: no factory graph, no registry, no waiting list unless the
-   config feeds one. Cost and pass rate show only once a ledger feeds them. */
 const ledger = () => { const l = dash.data('loops'); return l.status === 'ok' && l.data.some((r) => r.cost != null || r.checks); };
-/* the page's link, after the #: the pane it's on and project=<name>, so a refresh or a shared link opens the same view */
 const unhash = (x) => { try { return decodeURIComponent(x); } catch (e) { return x; } };
-/* a host may hand the link back encoded as one piece; split it only once & and = show, then decode each value */
 const LINK = Object.fromEntries((/[&=]/.test(location.hash) ? location.hash.slice(1) : unhash(location.hash.slice(1))).split('&').filter(Boolean)
   .map((x) => x.includes('=') ? x.split(/=(.*)/s).slice(0, 2).map(unhash) : ['pane', x]));
 const link = (pane = FX.pane, project = dash.params().project) =>
   dash.setLink([pane !== 'today' && pane, project && 'project=' + encodeURIComponent(project)].filter(Boolean).join('&') || null);
-/* the projects you picked, newest first, kept in this browser only; more are kept than shown, so a project that left the
-   data doesn't push out one still in it */
 const RECENT = 'fleet.recent', RECENT_SHOWN = 3, RECENT_KEPT = 12;
 const recent = () => { try { const v = JSON.parse(localStorage.getItem(RECENT)); return Array.isArray(v) ? [...new Set(v.filter((p) => typeof p === 'string' && p))] : []; } catch (e) { return []; } };
 const pickProject = (project) => {
-  if (project) try { localStorage.setItem(RECENT, JSON.stringify([project, ...recent().filter((p) => p !== project)].slice(0, RECENT_KEPT))); } catch (e) { /* not remembered */ }
+  if (project) try { localStorage.setItem(RECENT, JSON.stringify([project, ...recent().filter((p) => p !== project)].slice(0, RECENT_KEPT))); } catch (e) {}
   dash.setParams({project}); link(FX.pane, project);
 };
 if (LINK.project) dash.setParams({project: LINK.project});
@@ -1809,18 +1661,13 @@ const show = (pane) => {
   document.querySelectorAll('.fx-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pane === pane)));
   FX.pane = pane; link(pane);
 };
-/* the runtime draws an opened tab's drawings as their width changes; one that doesn't show (hidden while empty, or in a
-   closed section or a box hidden while empty) has none to change */
 const go = (pane) => { show(pane); document.querySelectorAll('#' + pane + ' [data-draw]').forEach((e) => { if (!e.checkVisibility()) dash.draw(e.dataset.draw); }); };
 const fxRoot = document.querySelector('.fx');
 [0, 1, 2, 3, 4, 5].forEach((i) => fxRoot.style.setProperty('--fx-c' + i, dash.colors[i]));
 document.querySelectorAll('.fx-tab').forEach((t) => t.addEventListener('click', () => go(t.dataset.pane)));
-/* #factory opens the graph, #talk and #feeds open Feeds; anything else, #waiting too, opens Today, where Needs you leads */
 const hash = LINK.pane || '';
 if (['feeds', 'talk'].includes(hash)) show('feeds');
 if (['factory', 'review'].includes(hash)) show(hash);
-/* search, on Today: what you type keeps the loops and waiting items it matches, in Needs you and the loop list; the glance
-   and the other tabs stay whole. Cmd+K or Ctrl+K anywhere, or / outside a field, goes to it; Escape clears it */
 FX.q = '';
 const hit = (...xs) => !FX.q || xs.filter((x) => x != null).join(' ').toLowerCase().includes(FX.q);
 const loopHit = (r) => hit(r.loop, r.name, r.handle, r.project, LABEL[r.status]);
@@ -1829,7 +1676,6 @@ const find = document.getElementById('find');
 find.before(icon('search', 15));
 find.addEventListener('input', () => { FX.q = find.value.trim().toLowerCase(); ['needs', 'loop-list'].forEach((d) => dash.draw(d)); });
 find.addEventListener('keydown', (e) => { if (e.key === 'Escape' && find.value && !e.isComposing) { e.stopPropagation(); find.value = ''; find.dispatchEvent(new Event('input')); } });
-/* Cmd+K on a Mac (Ctrl+K there is a text field's own), Ctrl+K elsewhere, by the key's place so any layout works */
 const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform);
 find.nextElementSibling.textContent = MAC ? '⌘K' : 'Ctrl K';
 find.setAttribute('aria-keyshortcuts', (MAC ? 'Meta+K' : 'Control+K') + ' /');
@@ -1837,14 +1683,13 @@ document.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
   const field = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
   const asked = (e.code === 'KeyK' && (MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey) || (e.key === '/' && !field && !e.metaKey && !e.ctrlKey && !e.altKey);
-  if (!asked || FX.stack.length) return; /* a drawer is open: it keeps the keyboard */
+  if (!asked || FX.stack.length) return;
   e.preventDefault(); if (CV.big) expand(false); go('today'); find.focus(); find.select();
 });
 const toNeeds = () => { go('today'); const n = document.getElementById('needs'); n.scrollIntoView({block: 'start'}); n.focus({preventScroll: true}); };
 const about = document.getElementById('about-btn');
 about.onclick = () => { const a = document.getElementById('about'); a.hidden = !a.hidden; about.setAttribute('aria-expanded', String(!a.hidden)); };
 
-/* header. With no registry (health mode) there's no graph and no talk: one page, the loops by where they run */
 dash.draw('synced', (e) => { const v = metaOf('Built'); e.textContent = v ? rel(v) : '—'; });
 dash.draw('window', (e) => { e.textContent = metaOf('Pass rate and cost window') || '—'; });
 dash.draw('refresh', (e) => { e.textContent = metaOf('Refresh') || 'Rebuilt by fleet.py'; });
@@ -1852,14 +1697,11 @@ dash.draw('registry', (e) => { e.textContent = metaOf('Registry') || '—'; });
 dash.draw('scope', (sel) => {
   const l = dash.data('loops'), w = dash.data('waiting'), {project = ''} = dash.params();
   const rows = (d) => d.status === 'ok' ? d.data : [];
-  const all = new Set([...rows(l), ...rows(w), {scope: project}].map((r) => r.scope).filter(Boolean)); /* a pick that left the data still shows */
-  const projects = [...all].filter((p) => p !== 'General').sort((a, b) => a.localeCompare(b));
+  const all = new Set([...rows(l), ...rows(w), {scope: project}].map((r) => r.scope).filter(Boolean));  const projects = [...all].filter((p) => p !== 'General').sort((a, b) => a.localeCompare(b));
   sel.replaceChildren(new Option('All projects', ''), ...(all.has('General') ? [new Option('General')] : []), ...projects.map((p) => new Option(p)));
   sel.value = project;
   sel.onchange = () => pickProject(sel.value);
 });
-/* chips for the recent picks still in the data, once there are two to toggle between, in name order so they hold still
-   while you toggle; the one showing goes back to All */
 dash.draw('recent', (box) => {
   const known = new Set([dash.data('loops'), dash.data('waiting')].flatMap((d) => d.status === 'ok' ? d.data.map((r) => r.scope) : []));
   const picks = recent().filter((p) => known.has(p)).slice(0, RECENT_SHOWN).sort((x, y) => x.localeCompare(y)), {project = ''} = dash.params();
@@ -1870,7 +1712,6 @@ dash.draw('recent', (box) => {
 });
 const clock = (iso) => { const day = localDay(new Date(iso)), d = dayDiff(day), t = new Date(iso).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
   return (d === 0 ? 'today' : d === 1 ? 'tomorrow' : dayMonth(day)) + ' at ' + t; };
-/* at a glance: how the loops are, what waits on you, the week's cost and who runs next; each opens what it counts */
 dash.draw('status', (box) => {
   const down = countOf('failing'), attn = countOf('attention'), all = countOf('loops'), mine = waitingNow() || [], by = localDay(new Date(Date.now() + 2 * 864e5));
   const wait = mine.length, soon = mine.filter((w) => w.due && w.due <= by).length;
@@ -1899,9 +1740,6 @@ dash.draw('health-sum', (e) => {
   e.textContent = [ledger() && c.status === 'ok' && '$' + c.data.toLocaleString('en') + ' in 30 days', ran && Math.round(100 * checks.reduce((a, m) => a + +m[1], 0) / ran) + '% of checks passed'].filter(Boolean).join(' · ');
 });
 
-/* the project lens (fleet/README.md, "Code health"): a chip per project whose codebase the builder reads; picking one keeps
-   its loops bright, dims the loops its chains reach, and shows its repos' health above them. Health only: no loop's Good
-   reads these, so nothing here is a goal or a bar */
 const codeRows = () => { const c = dash.data('code'); return c.status === 'ok' ? c.data : []; };
 dash.draw('lens', (box) => {
   const scopes = [...new Set(codeRows().filter((r) => r.kind === 'repo').map((r) => r.scope))].sort((a, b) => (a === 'General') - (b === 'General') || a.localeCompare(b));
@@ -1913,10 +1751,7 @@ dash.draw('lens', (box) => {
     b.onclick = () => pickProject(p); box.append(b);
   });
 });
-/* doing best: the loops in the lens that changed something outside the fleet in 7 days, people or money first, then a change
-   that went live, newest first within each; each card says what it delivered, in its run's words, and opens its drawer */
 const TIERS = {users: 3, money: 3, shipped: 2};
-/* how far below its Floor, for the bar (a bar of 0 counts as 1) */
 const shortfall = (r) => (r.kpi_better === 'lower' ? r.kpi_value - r.kpi_bar : r.kpi_bar - r.kpi_value) / Math.max(Math.abs(r.kpi_bar), 1);
 const board = (box, rows, text, at, cls, empty) => {
   box.replaceChildren();
@@ -1933,22 +1768,16 @@ dash.draw('wins', (box) => {
   board(box, scoped(l.data).filter((r) => registered(r) && TIERS[r.impact_tier]).sort((a, b) => TIERS[b.impact_tier] - TIERS[a.impact_tier] || String(b.impact_at).localeCompare(String(a.impact_at))),
     (r) => r.impact, (r) => r.impact_at, '', scoped(l.data).some((r) => r.impact_known) ? 'No loop changed anything outside the fleet this week.' : 'Not reported yet. Each loop says what it delivered from its next run.');
 });
-/* furthest behind: the loops in the lens that report their impact but changed nothing outside the fleet in 7 days, the longest
-   without first (never before ever), then the furthest below its Floor; each says what it missed, in its run's words */
 dash.draw('behind', (box) => {
   const l = dash.data('loops'); if (l.status !== 'ok') return box.replaceChildren();
   const gap = (r) => r.kpi === 'below' && typeof r.kpi_value === 'number' && typeof r.kpi_bar === 'number' ? shortfall(r) : 0;
   board(box, scoped(l.data).filter((r) => registered(r) && r.impact_known && !r.impact && r.status !== 'paused')
     .sort((a, b) => String(a.impact_since || '').localeCompare(String(b.impact_since || '')) || gap(b) - gap(a)), missedText, (r) => r.missed_at, ' fx-behind');
 });
-/* below their Floor: the biggest shortfall for the bar first (a bar of 0 counts as 1), then the one below longest; a paused
-   loop isn't running, so it isn't behind */
 const behindRows = (rows) => scoped(rows).filter((r) => registered(r) && r.kpi === 'below' && r.status !== 'paused' && typeof r.kpi_value === 'number' && typeof r.kpi_bar === 'number')
   .sort((a, b) => shortfall(b) - shortfall(a) || String(a.kpi_since).localeCompare(String(b.kpi_since)));
 const hours = (h) => h == null ? null : h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? +h.toFixed(1) + ' h' : +(h / 24).toFixed(1) + ' d';
-/* a share as a percent, whole unless that would hide something: under 10%, or a round 0% or 100% that isn't */
 const percent = (x) => { if (x == null) return null; const v = 100 * x, n = Math.round(v); return (v < 10 || (n === 100 && v < 100) || (n === 0 && v > 0) ? +v.toFixed(1) : n) + '%'; };
-/* a 12-week line, oldest first, with a gap where a week has no value */
 const spark = (series) => {
   const v = String(series || '').split(',').map((x) => x === '' ? null : +x), max = Math.max(1e-9, ...v.filter((x) => x != null));
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 110 22'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
@@ -1961,7 +1790,6 @@ const spark = (series) => {
   if (last >= 0) { const i = v.length - 1 - last, c = document.createElementNS(svg.namespaceURI, 'circle'); c.setAttribute('cx', i * 10); c.setAttribute('cy', (20 - 18 * v[i] / max).toFixed(1)); c.setAttribute('r', '2'); c.setAttribute('fill', 'currentColor'); svg.append(c); }
   return svg;
 };
-/* a repo's health folds to its title row until opened, and stays as the viewer left it through a redraw */
 const codeOpen = new Set();
 dash.draw('code', (box) => {
   const {project = ''} = dash.params(), rows = codeRows().filter((r) => project && r.scope === project);
@@ -1993,8 +1821,6 @@ dash.draw('code', (box) => {
     box.append(card);
   });
 });
-/* every loop, by project (General for loops with none), or in health mode by where they run; the groups with the most to
-   look at come first, and in each the loops that need a look */
 dash.draw('loop-list', (box) => {
   const l = dash.data('loops');
   box.replaceChildren();
@@ -2016,12 +1842,9 @@ dash.draw('loop-list', (box) => {
     card.append(head, ul); box.append(card);
   });
 });
-/* Review: the reports of the last 7 days, newest first, each read here from its gist and cleared with Looks good. What you
-   cleared is kept in this browser only, until its report is 14 days old */
 const REVIEWED = 'fleet.reviewed', REVIEW_DAYS = 7;
-/* a report is its file: loops that share a report folder share one item, named by them all */
 const reviewKey = (e) => (e.link || e.loop) + '|' + e.at;
-FX.reviewed = new Set(); /* this page's own copy, for a browser that keeps nothing */
+FX.reviewed = new Set();
 const reviewed = () => { try { const v = JSON.parse(localStorage.getItem(REVIEWED)); return new Set([...FX.reviewed, ...(Array.isArray(v) ? v : [])]); } catch (e) { return new Set(FX.reviewed); } };
 const toReview = () => {
   const t = dash.data('talk'), since = localDay(new Date(Date.now() - (REVIEW_DAYS - 1) * 864e5)), items = new Map();
@@ -2031,16 +1854,14 @@ const toReview = () => {
   });
   return [...items.values()].sort((a, b) => b.at.localeCompare(a.at) || shortName(a.loop).localeCompare(shortName(b.loop)));
 };
-/* clears or restores one; focus goes to the item now in its place (the next to read, or the one put back) */
 const setReviewed = (e, on, next) => {
   const cut = localDay(new Date(Date.now() - 14 * 864e5)), keep = (k) => k.slice(-10) >= cut && k !== e.key;
   FX.reviewed = new Set([...FX.reviewed].filter(keep)); if (on) FX.reviewed.add(e.key);
-  try { const v = JSON.parse(localStorage.getItem(REVIEWED)); localStorage.setItem(REVIEWED, JSON.stringify([...(Array.isArray(v) ? v : []).filter(keep), ...(on ? [e.key] : [])])); } catch (x) { /* kept on this page only */ }
+  try { const v = JSON.parse(localStorage.getItem(REVIEWED)); localStorage.setItem(REVIEWED, JSON.stringify([...(Array.isArray(v) ? v : []).filter(keep), ...(on ? [e.key] : [])])); } catch (x) {}
   ['review', 'review-count'].forEach((d) => dash.draw(d));
   const ok = [...document.querySelectorAll('#review-list [data-review="ok"]')];
   ((on ? ok[Math.min(next, ok.length - 1)] : ok.find((b) => b.dataset.key === e.key)) || document.getElementById('review-head')).focus();
 };
-/* a report dated after the reader's own today (a builder in a time zone ahead) reads as today */
 const dayName = (d) => d >= localDay() ? 'Today' : d === localDay(new Date(Date.now() - 864e5)) ? 'Yesterday'
   : new Date(d + 'T12:00').toLocaleDateString('en-GB', {weekday: 'long', day: 'numeric', month: 'short'});
 dash.draw('review-count', (e) => { const rows = toReview(), done = reviewed(); const n = rows ? rows.filter((r) => !done.has(r.key)).length : 0; e.textContent = n ? String(n) : ''; });
@@ -2102,11 +1923,6 @@ dash.draw('svc-count', (e) => {
   e.textContent = s.length + (bad ? ', ' + bad + ' failing' : '');
 });
 
-/* factory tab: three links. Read by: each loop points at every name in its Read by, or at Nobody when it has none; loops
-   that read another's output are checkers, and a name that is no loop is a checker the registry doesn't have. Steered by:
-   a supervisor writes a loop's Orders. Escalates: where a loop sends what needs a person, ending at you through the
-   chief of staff (the last column), or straight to you from the break-glass list. The page's scope picks the loops, and every
-   loop their links reach comes too, so each chain stays whole. */
 const problem = (r) => ['failing', 'silent', 'chronic', 'no check'].includes(r.status) || !r.read_by || !!(r.supervisor_issue || r.escalation_issue);
 const factoryGraph = (rows, problems, params = dash.params()) => {
   const all = new Map(rows.filter((r) => !NOT_LOOP.includes(r.project)).map((r) => [r.loop, r]));
@@ -2123,20 +1939,17 @@ const factoryGraph = (rows, problems, params = dash.params()) => {
     const to = checkers(r).filter((c) => c !== r.loop);
     (to.length ? to : [NOBODY]).forEach((c) => { node(c); edges.push({from: r.loop, to: c, i: edges.length}); });
   });
-  /* escalation: one edge per loop to its Escalates to, plus one straight to you for each break-glass entry */
   const escs = [], esc = (from, to, set, glass) => { node(to); escs.push({from, to, set, glass, i: escs.length}); };
   loops.filter((r) => r.escalates_to).forEach((r) => {
     esc(r.loop, person(r.escalates_to), !r.escalates_default, !!r.break_glass && r.escalates_to === 'you');
     if (r.break_glass && r.escalates_to !== 'you') esc(r.loop, YOU, true, true);
   });
   scoped(rows.filter((r) => r.project === 'Service' && r.break_glass && !problems), params).forEach((r) => { node(r.loop).glass = r.break_glass; esc(r.loop, YOU, true, true); });
-  /* each node's links, both ways, found once: every lookup below is by node, so a draw stays linear in loops and links */
   const by = (list, end) => groupBy(list, (e) => e[end]), from = by(edges, 'from'), to = by(edges, 'to');
   const outs = (id) => from.get(id) || [], ins = (id) => to.get(id) || [];
   const chief = (n) => n.kind === 'loop' && n.row.role === 'chief';
   nodes.forEach((n) => { n.col = ['you', 'nobody'].includes(n.kind) || chief(n) ? 'ends' : n.kind === 'ext' || ins(n.id).length ? 'checkers' : 'workers'; });
   const ends = [...nodes.values()].filter((n) => n.col === 'ends').sort((a, b) => ['loop', 'you', 'nobody'].indexOf(a.kind) - ['loop', 'you', 'nobody'].indexOf(b.kind));
-  /* how many checkers deep a node's output goes, each node once; a node met again on the way counts 0, so a loop of checkers ends */
   const depth = new Map(), deep = (id) => { if (!depth.has(id)) { depth.set(id, 0); depth.set(id, Math.max(0, ...outs(id).map((e) => 1 + deep(e.to)))); } return depth.get(id); };
   nodes.forEach((n) => deep(n.id));
   const order = [...nodes.values()].filter((n) => n.col === 'checkers').sort((a, b) => depth.get(b.id) - depth.get(a.id) || String(a.id).localeCompare(b.id)).concat(ends);
@@ -2145,11 +1958,9 @@ const factoryGraph = (rows, problems, params = dash.params()) => {
     (n) => n.row.project || 'General')];
   const mean = (ns, f) => ns.reduce((s, n) => s + f(n), 0) / ns.length;
   groups.sort(([a, na], [b, nb]) => mean(na, rank) - mean(nb, rank) || a.localeCompare(b));
-  /* then each checker sits level with the loops it reads, so lines cross less */
   const at = new Map(groups.flatMap(([, ns]) => ns).map((n, k) => [n.id, k]));
   const level = (n) => { const ks = ins(n.id).filter((e) => at.has(e.from)); return ks.length ? mean(ks, (e) => at.get(e.from)) : Infinity; };
   order.splice(0, order.length, ...order.filter((n) => n.col === 'checkers').sort((a, b) => level(a) - level(b)), ...ends);
-  /* what one node's links touch: its checks both ways (none for you), its own escalation route up, and the escalations straight into it */
   const walk = (list, id, down) => {
     const next = by(list, down ? 'from' : 'to'), on = new Set([id]), via = new Set(), todo = [id];
     while (todo.length) { const n = todo.pop(); (next.get(n) || []).forEach((e) => { const m = down ? e.to : e.from; via.add(e.i); if (!on.has(m)) { on.add(m); todo.push(m); } }); }
@@ -2166,29 +1977,22 @@ const factoryGraph = (rows, problems, params = dash.params()) => {
     const path = []; for (let n = YOU; n != null; n = prev.get(n)) path.unshift(n);
     return path;
   };
-  /* a loop's escalation route, as its rows say: id → its Escalates to → … until you, a name that is no loop, or a repeat */
   const ladder = (id) => { const p = [id]; for (let n = all.get(id)?.escalates_to; n && !p.includes(n); n = n !== 'you' && all.get(n)?.escalates_to) p.push(n); return p; };
-  /* the doors to you: every node with an escalation straight to you. The target is the chief of staff plus the break-glass list */
   const doors = [...new Set(escs.filter((e) => e.to === YOU).map((e) => e.from))], glass = [...nodes.values()].filter((n) => n.glass);
-  /* supervision: a loop's supervisor writes its Orders; you, implied, isn't drawn */
   const sups = loops.filter((r) => r.supervisor && r.supervisor !== r.loop && nodes.get(person(r.supervisor))?.kind === 'loop').map((r, i) => ({from: r.supervisor, to: r.loop, i}));
   return {nodes, edges, escs, outs, ins, order, groups, chain, route, ladder, doors, glass, loops, sups, hasChief: loops.some((r) => r.role === 'chief')};
 };
 const fname = (n) => n.kind === 'loop' ? shortName(n.row.loop) : n.kind === 'you' ? 'You' : n.kind === 'nobody' ? 'Nobody' : n.id;
 const fcurve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `M${x1},${y1}C${m},${y1} ${m},${y2} ${x2},${y2}`; };
-/* what the graph shows, remembered per viewer in this browser: one kind of line at a time, and problems only. The
-   default is escalations, the one question the page answers first: what can reach you */
 const LAYERS = ['check', 'sup', 'esc'], VIEWS = ['graph', 'list', 'timeline'], VIEW = 'fx-factory-view';
 if (!FX.layer) {
-  let v = null; try { v = JSON.parse(localStorage.getItem(VIEW)); } catch (e) { /* storage blocked: the default stands */ }
+  let v = null; try { v = JSON.parse(localStorage.getItem(VIEW)); } catch (e) {}
   FX.layer = LAYERS.includes(v && v.layer) ? v.layer : 'esc'; FX.problems = !!(v && v.problems); FX.view = VIEWS.includes(v && v.view) ? v.view : 'graph';
 }
-/* a registry with a Parent column is a tree: one link per loop, so one kind of line and no choice of lines */
 const tree = () => (dash.data('loops').data || []).some((r) => r.parent);
 const layerNow = () => tree() ? 'esc' : FX.layer;
-const saveView = () => { try { localStorage.setItem(VIEW, JSON.stringify({layer: FX.layer, problems: FX.problems, view: FX.view})); } catch (e) { /* not remembered */ } };
+const saveView = () => { try { localStorage.setItem(VIEW, JSON.stringify({layer: FX.layer, problems: FX.problems, view: FX.view})); } catch (e) {} };
 const FACTORY_ALL = 60, PHONE = matchMedia('(max-width: 639px)');
-/* a phone has no room for the graph: its Graph is the List */
 const viewNow = () => PHONE.matches && FX.view === 'graph' ? 'list' : FX.view;
 const LAYER_HELP = {
   check: 'Read by: who reads each loop\'s output after it runs, and passes on what the loop missed.',
@@ -2196,13 +2000,10 @@ const LAYER_HELP = {
   esc: 'Escalates to: where a loop sends what needs a person. It climbs to the chief of staff, the only one that messages you.',
   parent: 'Parent: the one loop that reads each loop, writes its Orders and takes what needs a person. It climbs to the chief of staff, the only one that messages you.',
 };
-/* the choice of lines and its pressed state are set here; its help and the graph's lines are drawn */
 const showLayer = () => {
   const v = viewNow();
-  /* the choice of lines draws only on the graph; the List goes by who reads each loop, the Timeline by when */
   document.querySelectorAll('.fx-lines').forEach((e) => { e.hidden = tree() || v !== 'graph'; });
   document.querySelectorAll('#layer-help').forEach((e) => { e.hidden = v === 'timeline'; });
-  /* the graph's own furniture: a big fleet on All projects asks for one, and the columns' heads */
   const l = dash.data('loops'), big = l.status === 'ok' && !dash.params().project && l.data.filter((r) => !NOT_LOOP.includes(r.project)).length > FACTORY_ALL && v !== 'timeline';
   document.querySelectorAll('#factory-note').forEach((e) => { e.hidden = !big; });
   document.querySelectorAll('.fx-flayers').forEach((e) => { e.hidden = big || v !== 'graph'; });
@@ -2213,9 +2014,8 @@ dash.draw('layer-help', (e) => { e.textContent = LAYER_HELP[tree() ? 'parent' : 
 document.querySelectorAll('.fx-ltog[data-layer]').forEach((b) => { b.onclick = () => { FX.layer = b.dataset.layer; saveView(); showLayer(); ['layer-help', 'factory'].forEach((d) => dash.draw(d)); }; });
 showLayer();
 document.querySelectorAll('.fx-ltog[data-view]').forEach((b) => { b.onclick = () => { FX.view = b.dataset.view; saveView(); showLayer(); ['layer-help', 'factory'].forEach((d) => dash.draw(d)); }; });
-/* the Timeline's now moves on: a redraw a minute while it shows */
 setInterval(() => {
-  if (FX.pane !== 'factory' || viewNow() !== 'timeline' || FX.stack.length) return; /* an open drawer returns to the lane it came from */
+  if (FX.pane !== 'factory' || viewNow() !== 'timeline' || FX.stack.length) return;
   const f = document.activeElement && document.activeElement.closest('.fx-tl-row');
   dash.draw('factory');
   if (f) document.querySelectorAll('.fx-tl-row').forEach((b) => { if (b.dataset.loop === f.dataset.loop) b.focus({preventScroll: true}); });
@@ -2235,7 +2035,6 @@ dash.draw('factory-count', (e) => {
   e.textContent = n + (n === 1 ? ' loop' : ' loops') + (!n ? '' : !gaps && !lost ? ' · every one is read' : (gaps ? ' · ' + gaps + ' nobody reads' : '') + (lost ? ' · ' + lost + ' never reach you' : ''));
   e.hidden = health();
 });
-/* the headline: how many paths can interrupt you, against one chief of staff plus the break-glass list */
 dash.draw('factory-door', (e) => {
   const l = dash.data('loops'); e.replaceChildren();
   if (l.status !== 'ok') return;
@@ -2247,7 +2046,6 @@ dash.draw('factory-door', (e) => {
     + (g.hasChief ? (n > target ? ' ' + (n - target) + ' more ' + (n - target === 1 ? 'goes' : 'go') + ' around the chief of staff.' : ' Everything else goes through them.') : ' No loop has Role chief yet, so every loop can reach you.');
   e.append(dot(tone), el('b', '', String(n)), el('span', '', (n === 1 ? ' path reaches' : ' paths reach') + ' you'));
 });
-/* what a node that isn't a loop means (you, nobody, a service or a stranger); its drawer shows it */
 const nodeParas = (g, id) => {
   const n = g.nodes.get(id), out = [], say = (t, cls) => out.push(el('p', cls || '', t));
   if (!n) return out;
@@ -2260,8 +2058,6 @@ const nodeParas = (g, id) => {
   if (reads.length) say('Reads ' + reads.join(', ') + '.');
   return out;
 };
-/* who a loop works with, each name once with an icon for every way they're linked, then how its output and its escalations
-   get to you, beyond the names above */
 const loopWho = (r) => {
   const g = factoryGraph(dash.data('loops').data, false, {project: ''}), id = r.loop, box = section('who', 'Works with');
   const label = (k) => k === YOU || k === 'you' ? 'you' : g.nodes.has(k) ? fname(g.nodes.get(k)) : k;
@@ -2273,13 +2069,11 @@ const loopWho = (r) => {
   add('reads', g.ins(id).map((e) => e.from));
   add('steers', g.sups.filter((e) => e.from === id).map((e) => e.to));
   add('escs', g.escs.filter((e) => e.to === id).map((e) => e.from));
-  /* what it answers to, then what it looks after: the same icons, so the two lists keep the direction apart */
   const row = (ks, name) => { const li = el('li'), marks = el('span', 'fx-ris'); marks.append(...ks.map(relIcon)); li.append(marks, name); return li; };
   [['Answers to', ['read', 'steer', 'esc', 'parent']], ['Looks after', ['reads', 'steers', 'escs', 'children']]].forEach(([title, kinds]) => {
     const ul = el('ul', 'fx-rels');
     links.forEach((ks, k) => { const mine = ks.filter((x) => kinds.includes(x)); if (mine.length) ul.append(row(mine, k === YOU ? el('b', '', 'You') : who(k) || el('span', '', label(k)))); });
     if (title === 'Answers to' && r.moves) ul.append(row(['moves'], el('span', '', r.moves)));
-    /* the icon column is as wide as the row with the most icons, so the names line up */
     ul.style.setProperty('--n', Math.max(1, ...[...ul.children].map((li) => li.firstChild.childElementCount)));
     if (ul.childElementCount) box.append(el('p', 'fx-sub', title), ul);
   });
@@ -2295,7 +2089,6 @@ const loopWho = (r) => {
   [r.supervisor_issue, r.escalation_issue].filter(Boolean).forEach((i) => box.append(el('p', 'warn', i[0].toUpperCase() + i.slice(1) + '.')));
   return box;
 };
-/* a mouse resting on a loop card shows its numbers for a moment, without a click; touch opens the detail below instead */
 const tip = document.querySelector('.fx-tip');
 let tipWait;
 const peek = (chip, r) => {
@@ -2317,13 +2110,7 @@ const peek = (chip, r) => {
   }, 250);
 };
 addEventListener('scroll', () => peek(), {passive: true});
-/* on a phone the three columns don't fit, so the graph reads as a list by route: each checker with the loops it reads and
-   where it hands on, then the loops you read yourself, then the ones nobody reads. Each loop shows once, under its first
-   checker in the graph's order */
 PHONE.addEventListener('change', () => { showLayer(); ['layer-help', 'factory'].forEach((d) => dash.draw(d)); });
-/* the Timeline: when the loops run. A lane a loop from 18 hours ago to 6 ahead: each run of the last day a mark as long
-   as it took, green passed and red failed; a run going now; the runs ahead dotted; a silent loop, a red line at its due
-   (at the left edge when that was longer ago). Above, the runs a clock hour, so a pile-up shows; the busiest in amber */
 const TL_BACK = 18, TL_AHEAD = 6, TL_SPAN = (TL_BACK + TL_AHEAD) * 36e5;
 const hhmm = (t) => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
 const timeline = (box, all) => {
@@ -2333,11 +2120,9 @@ const timeline = (box, all) => {
   const runs = (r) => String(r.runs_day || '').split(' ').filter(Boolean).map((s) => { const [at, ok, secs] = s.split('|'); return {t: Date.parse(at), ok: ok === 'p', secs: +secs || 0}; })
     .filter((u) => u.t >= from && u.t <= now);
   const ahead = (r) => [r.next_due, ...String(r.next_runs || '').split(' ')].filter((t) => /^\d{4}-/.test(t || '')).map(Date.parse).filter((t) => t > now && t < from + TL_SPAN);
-  /* the builder says a loop is silent when its due passed with no run; the page's own clock can be hours past its build */
   const due = (r) => r.status === 'silent' && /^\d{4}-/.test(r.next_due || '') ? Date.parse(r.next_due) : null;
   const tl = el('div', 'fx-tl'), axis = el('div', 'fx-tl-axis'), marks = el('div'), grid = el('div', 'fx-tl-grid');
   axis.append(el('i'), marks);
-  /* the viewer's clock hours: the first whole hour in the window, then a line every 3 hours on the hour, labelled every 6 on a phone */
   const base = new Date(from); base.setMinutes(0, 0, 0);
   const first = new Date(base); while (first < from || first.getHours() % 3) first.setHours(first.getHours() + 1);
   for (const t = new Date(first); t < from + TL_SPAN; t.setHours(t.getHours() + 3)) {
@@ -2345,7 +2130,6 @@ const timeline = (box, all) => {
     if (Math.abs(t - now) > 36e5) marks.append(lab); grid.append(b);
   }
   const nowLine = el('b', 'now'); nowLine.style.left = x(now); grid.append(nowLine);
-  /* runs a clock hour, done and ahead: a bar from each hour's start, cut at the window's edges */
   const hours = [...Array(TL_BACK + TL_AHEAD + 1)].map(() => [0, 0]), hour = (t) => Math.floor((t - base) / 36e5);
   rows.forEach((r) => { runs(r).forEach((u) => hours[hour(u.t)][0]++); ahead(r).forEach((t) => hours[hour(t)][1]++); });
   const most = Math.max(...hours.map(([a, b]) => a + b)), load = el('div', 'fx-tl-load'), bars = el('div');
@@ -2412,11 +2196,9 @@ dash.draw('factory', (box) => {
   const l = dash.data('loops');
   box.replaceChildren(); box.classList.remove('trace');
   LAYERS.forEach((k) => box.classList.toggle('hide-' + k, k !== layerNow()));
-  if (!box.clientWidth) return; /* its tab is hidden: the runtime draws it again when the tab opens and the width changes */
+  if (!box.clientWidth) return;
   if (l.status !== 'ok') return failed(box, 'loop list', l.status);
   if (viewNow() === 'timeline') return timeline(box, l.data);
-  /* a big fleet on All projects is too many chips for one page: it offers its projects, the most problems first, and a
-     picked project draws with every loop its chains reach */
   const real = l.data.filter((r) => !NOT_LOOP.includes(r.project)), big = !dash.params().project && real.length > FACTORY_ALL;
   if (big) {
     const picks = el('div', 'fx-acts'), bad = (rs) => rs.filter(problem).length;
@@ -2443,7 +2225,6 @@ dash.draw('factory', (box) => {
     const rt = n.kind === 'loop' && runtimeOf(n.row);
     if (n.kind === 'loop') { b.dataset.tone = TONE[n.row.status]; b.append(dot(TONE[n.row.status], LABEL[n.row.status])); }
     if (n.kind === 'loop' && dash.params().project && n.row.scope !== dash.params().project) b.classList.add('dim');
-    /* one line per chip: status and name; where and how often it runs show on hover and in its drawer */
     const cad = n.kind === 'loop' && n.row.cadence;
     if (n.kind === 'loop') { b.append(face(n.row, 16)); busy(b, n.row); }
     b.append(el('span', '', fname(n)));
@@ -2465,17 +2246,13 @@ dash.draw('factory', (box) => {
   box.append(cols);
 
   const paths = [];
-  /* measured in the graph's own units, whatever the canvas zoom */
   const base = box.getBoundingClientRect(), k = base.width / box.offsetWidth || 1;
   const at = (e) => { const r = e.getBoundingClientRect(); return {l: (r.left - base.left) / k, r: (r.right - base.left) / k, t: (r.top - base.top) / k, b: (r.bottom - base.top) / k, m: ((r.top + r.bottom) / 2 - base.top) / k}; };
   const pos = new Map([...chips].map(([id, c]) => [id, at(c)])), rb = at(ribbon), gap = at(col.checkers).l - at(col.workers).r;
-  /* a project's loops that escalate to the same place by default share one line from their frame; overrides and
-     break-glass get their own, so what differs from the rule stands out */
   const lines = [];
   groupBy(g.escs, (e) => { const n = g.nodes.get(e.from); return !e.set && n.col === 'workers' ? (n.row.project || 'General') + '\n' + e.to : 'x' + e.i; })
     .forEach((es, k) => lines.push({key: 'x' + lines.length, es, from: es.length > 1 ? at(frames.get(k.split('\n')[0])) : pos.get(es[0].from),
       fromCol: g.nodes.get(es[0].from).col, to: es[0].to, glass: es[0].glass, project: es.length > 1 && k.split('\n')[0]}));
-  /* lanes through the ribbon keep the loops' order; ports on a chip's left edge are spread in the order lines arrive */
   const lanesOf = [...through.map((e) => ({key: 'c' + e.i, y: pos.get(e.from).m})),
     ...lines.filter((x) => x.fromCol === 'workers' && g.nodes.get(x.to).col === 'ends').map((x) => ({key: x.key, y: x.from.m}))].sort((a, b) => a.y - b.y);
   const lanes = new Map(lanesOf.map((x, k) => [x.key, rb.t + 26 + (k + .5) * (rb.b - rb.t - 30) / lanesOf.length]));
@@ -2490,7 +2267,6 @@ dash.draw('factory', (box) => {
   if (lanesOf.length) svg.append(band);
   const make = (d, cls, data) => { const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); Object.assign(p.dataset, data); svg.append(p); return p; };
   const add = (d, cls, data) => { const p = make(d, cls, data); paths.push(p); return p; };
-  /* one shape for every link: down a column's spine, round its right side, through a lane, forward or back */
   const shape = (s, t, sc, tc, lane, y, bulge) => sc === tc && sc === 'ends' ? `M${(s.l + s.r) / 2},${s.b}L${(t.l + t.r) / 2},${t.t}`
     : sc === tc ? (() => { const k = Math.min(gap * .8, bulge + Math.abs(t.m - s.m) * .2); return `M${s.r},${s.m}C${s.r + k},${s.m} ${t.r + k},${t.m} ${t.r},${t.m}`; })()
     : lane != null ? fcurve(s.r, s.m, rb.l, lane) + `L${rb.r},${lane}` + fcurve(rb.r, lane, t.l, y).replace(/^M[^C]+/, '')
@@ -2519,16 +2295,13 @@ dash.draw('factory', (box) => {
   });
   box.prepend(svg);
 
-  /* pointing lights a chain; tapping opens the node's drawer and keeps its chain lit */
   const lineOf = new Map(lines.flatMap((x) => x.es.map((e) => [e.i, x])));
   let own = [];
   const trace = (id) => {
     const c = id ? g.chain(id) : {on: new Set(), via: new Set(), esc: new Set(), into: []};
     const sup = new Set(id === YOU ? [] : g.sups.filter((e) => e.from === id || e.to === id).map((e) => { c.on.add(e.from); c.on.add(e.to); return e.i; }));
-    /* an escalation into the node lights what its line starts from: the loop, or the project frame when the project shares one line */
     const esc = new Set([...c.esc, ...c.into.map((e) => e.i)]), shared = new Set();
     c.into.forEach((e) => { const x = lineOf.get(e.i); if (x.project) shared.add(x.project); else c.on.add(e.from); });
-    /* a shared line lights only when all of it is in play; one loop's escalation on it gets a line of its own while selected */
     own.forEach((p) => p.remove());
     own = lines.flatMap((x) => x.es.some((e) => !esc.has(e.i)) ? x.es.filter((e) => esc.has(e.i)).map((e) => {
       const t = pos.get(e.to);
@@ -2550,14 +2323,11 @@ dash.draw('factory', (box) => {
   trace(FX.fsel);
 });
 
-/* the canvas: a view of the graph, panned and zoomed. Only listeners and what they set; the graph itself is the drawing */
-/* auto: the view is fitted, and stays fitted as the graph lays itself out again, until it's moved */
 const CV = {s: 1, x: 0, y: 0, auto: false, before: null, big: false, drag: null, moved: false, touch: new Map()};
 const CANVAS_LABEL = 'Factory graph: scroll to move around, pinch or hold Ctrl and scroll to zoom';
 const canvas = document.getElementById('factory-canvas'), stage = canvas.querySelector('.fx-stage'), graph = document.getElementById('factory-graph');
 const cvOn = () => canvas.classList.contains('on');
 const view = () => {
-  /* keep a corner of the graph in view, however far it is moved */
   const W = canvas.clientWidth, H = canvas.clientHeight, w = stage.offsetWidth * CV.s, h = stage.offsetHeight * CV.s, keep = 80;
   CV.x = Math.min(W - keep, Math.max(keep - w, CV.x)); CV.y = Math.min(H - keep, Math.max(keep - h, CV.y));
   stage.style.transform = cvOn() ? `translate(${CV.x}px, ${CV.y}px) scale(${CV.s})` : '';
@@ -2569,11 +2339,9 @@ const zoomTo = (s, px = canvas.clientWidth / 2, py = canvas.clientHeight / 2) =>
 };
 const fit = () => {
   CV.auto = true;
-  /* clear of the bottom edge, where the zoom tools and claude.ai's own floating bar sit */
   const W = canvas.clientWidth, H = canvas.clientHeight - 56, w = stage.offsetWidth, h = stage.offsetHeight;
   CV.s = Math.min(2.5, Math.max(.2, Math.min(1, W / w, H / h))); CV.x = (W - w * CV.s) / 2; CV.y = Math.max(0, (H - h * CV.s) / 2); view();
 };
-/* Expand lays the canvas over the visible area; the card keeps its place */
 const place = () => {
   const v = seen(canvas.parentElement), c = canvas.parentElement.getBoundingClientRect(), m = 12;
   Object.assign(canvas.style, {left: v.x - c.left + m + 'px', top: v.y - c.top + m + 'px', width: v.w - 2 * m + 'px', height: v.h - 2 * m + 'px'});
@@ -2591,10 +2359,8 @@ const expand = (on) => {
 };
 addEventListener('resize', () => { if (CV.big) place(); });
 addEventListener('scroll', () => { if (CV.big) place(); }, {capture: true, passive: true});
-/* the graph's size changes when it's drawn: the canvas turns on for a graph (not on a phone, a project list or an empty
-   fleet) and keeps the view; the first graph starts at full size, top left */
 new ResizeObserver(() => {
-  if (!canvas.clientWidth) return; /* its tab is hidden: the view waits as it was */
+  if (!canvas.clientWidth) return;
   const on = !PHONE.matches && !!graph.querySelector('.fx-fcols');
   if (on !== cvOn()) { canvas.classList.toggle('on', on); canvas.tabIndex = on ? 0 : -1;
     if (on) canvas.setAttribute('aria-label', CANVAS_LABEL); else canvas.removeAttribute('aria-label'); Object.assign(CV, {s: 1, x: 0, y: 0, auto: false}); if (!on && CV.big) expand(false); }
@@ -2604,11 +2370,9 @@ canvas.addEventListener('wheel', (e) => {
   if (!cvOn()) return;
   e.preventDefault();
   const r = canvas.getBoundingClientRect(), unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
-  /* a trackpad pinch arrives as Ctrl-scroll */
   if (e.ctrlKey || e.metaKey) zoomTo(CV.s * Math.exp(-Math.max(-50, Math.min(50, e.deltaY * unit)) * .01), e.clientX - r.left, e.clientY - r.top);
   else { CV.auto = false; CV.x -= (e.shiftKey ? e.deltaY : e.deltaX) * unit; CV.y -= (e.shiftKey ? 0 : e.deltaY) * unit; view(); }
 }, {passive: false});
-/* drag to move, two fingers to pinch; a drag that moved isn't a click */
 canvas.addEventListener('pointerdown', (e) => {
   if (!cvOn() || e.button !== 0 || e.target.closest('.fx-cv-tools')) return;
   CV.touch.set(e.pointerId, {x: e.clientX, y: e.clientY});
@@ -2648,8 +2412,6 @@ canvas.querySelector('.fx-cv-tools').addEventListener('click', (e) => {
   ({in: () => zoomTo(CV.s * 1.25), out: () => zoomTo(CV.s / 1.25), one: () => zoomTo(1), fit, big: () => expand(!CV.big)})[b.dataset.cv]();
 });
 
-/* the improver's history: every change, newest first, and its hit rate, the share of read changes confirmed.
-   Before its first change it lists the loops it watches (Improver on), so the card is there from the day one opts in. */
 const watched = () => { const l = dash.data('loops'); return l.status === 'ok' ? scoped(l.data).filter((r) => r.improver) : []; };
 dash.draw('improver-rate', (e) => {
   const rows = changesOf(); if (!rows) { e.textContent = '—'; return; }
@@ -2658,7 +2420,6 @@ dash.draw('improver-rate', (e) => {
     : n ? 'watches ' + n + (n === 1 ? ' loop' : ' loops') + ', no change yet' : '';
 });
 dash.draw('improver-list', (ul) => {
-  /* a fleet with no improver, or neither a change nor a loop with Improver on in the picked project, shows no card */
   const c = dash.data('changes'), rows = c.status === 'ok' ? scoped(c.data) : [];
   ul.replaceChildren();
   if (!rows.length) return capped(ul, watched(), 12, 'improver', (r) => expandRow('w:' + r.loop, [dot('none', 'Watched'), titleCell(loopTitle(r), 'Improver on · ' + ({met: 'at its Floor', below: 'below its Floor', measured: 'Good measured, no Floor'}[r.kpi] || 'Good not measured yet')), el('span', 'r', 'watched')], loopMore(r)));
@@ -2669,8 +2430,6 @@ dash.draw('improver-list', (ul) => {
   });
 });
 
-/* every evaluation in one card: each loop's KPI (its Good against its Floor), the fleet KPIs, health, the replay eval of
-   the monitor and the improver's hit rate. What has no data yet says not measured rather than hiding. */
 dash.draw('evals', (box) => {
   const l = dash.data('loops'); box.replaceChildren();
   if (l.status !== 'ok') return failed(box, 'evaluations', l.status);
@@ -2697,9 +2456,6 @@ dash.draw('evals', (box) => {
   }
 });
 
-/* feeds: everything said in the window, newest first, under a small label per day. The same line from two sources (a
-   commit seen in two repos) shows once. Chips above it pick what to see, by what a post means for you: Asks want an
-   answer, Orders steer a loop, Messages were sent, Updates are for information. The choice is remembered in this browser */
 const FEED_FIRST = 40, FEED_VIEW = 'fx-feed-types';
 const FEED_TYPES = [
   {id: 'asks', label: 'Asks', kinds: ['escalation', 'request'], help: 'Escalations and Orders requests: something wants an answer'},
@@ -2709,7 +2465,7 @@ const FEED_TYPES = [
 ];
 const feedType = (k) => (FEED_TYPES.find((g) => g.kinds.includes(k)) || FEED_TYPES[3]).id;
 if (!FX.feedOff) {
-  let v = null; try { v = JSON.parse(localStorage.getItem(FEED_VIEW)); } catch (e) { /* storage blocked: everything shows */ }
+  let v = null; try { v = JSON.parse(localStorage.getItem(FEED_VIEW)); } catch (e) {}
   FX.feedOff = new Set(Array.isArray(v) ? v.filter((id) => FEED_TYPES.some((g) => g.id === id)) : []);
 }
 const feedFilters = (rows) => {
@@ -2718,13 +2474,12 @@ const feedFilters = (rows) => {
     const b = el('button', 'fx-ltog'), on = !FX.feedOff.has(g.id); b.type = 'button'; b.title = g.help; b.dataset.feed = g.id;
     b.setAttribute('aria-pressed', String(on));
     b.append(kindDot(g.kinds[0]), g.label, el('span', 'n', String(rows.filter((e) => feedType(e.kind) === g.id).length)));
-    b.onclick = () => { FX.feedOff[on ? 'add' : 'delete'](g.id); try { localStorage.setItem(FEED_VIEW, JSON.stringify([...FX.feedOff])); } catch (e) { /* not remembered */ }
+    b.onclick = () => { FX.feedOff[on ? 'add' : 'delete'](g.id); try { localStorage.setItem(FEED_VIEW, JSON.stringify([...FX.feedOff])); } catch (e) {}
       dash.draw('feed'); document.querySelector('[data-feed="' + g.id + '"]')?.focus(); };
     bar.append(b);
   });
   return bar;
 };
-/* Feeds' note box, at its top: pick a loop, write, Leave note. Only where a note can be saved; a note the sync couldn't leave says so */
 const feedNote = (box) => {
   const l = dash.data('loops'), loops = l.status === 'ok' ? scoped(l.data).filter(registered) : [];
   if (!canNote() || !loops.length) return;
@@ -2736,15 +2491,9 @@ const feedNote = (box) => {
     'A note on ' + shortName(a.key) + (a.status === 'stale' ? ' wasn\u2019t left: that loop has left the registry.' : ' couldn\u2019t be read, so it was dropped.'))));
   box.append(noteForm(() => FX.noteLoop, 'feed', 'fx-note', pick));
 };
-/* everything said in the window, the same line from two sources once; and what the chips let through */
 const feedSaid = () => { const t = dash.data('talk'), seen = new Set();
   return t.status !== 'ok' ? [] : scoped(feedTalk([...notesNow(), ...t.data])).filter((e) => { const k = e.at && e.at.slice(0, 10) + '\n' + e.text + '\n' + e.link; return e.at && !seen.has(k) && seen.add(k); }); };
 const feedShown = () => feedSaid().filter((e) => !FX.feedOff.has(feedType(e.kind)));
-/* the grid above the feed: a row a project (a loop once a project is picked), a column a day of the window, a cell what
-   was said there and what waits on you from then. Its colour is the type of its loudest item, as on the chips (what waits
-   on you is an Ask), and how strong it is says what that item asks of you, one meaning a step: Needs you, an item waiting
-   on you, on the day it was raised (one raised before the window at its left edge), so the grid counts what the glance
-   does; Worth a look, an Ask a loop is handling or a word sent to you; News, the rest */
 const ATTN = ['News', 'Worth a look', 'Needs you'], ATTN_P = ['30%', '62%', '100%'];
 const attention = (e) => e.wait ? 2 : feedType(e.kind) === 'asks' || names(e.to).includes('you') ? 1 : 0;
 const loudest = (a, b) => attention(b) - attention(a) || (a.at < b.at) - (a.at > b.at);
@@ -2752,14 +2501,11 @@ const gridType = (e) => e.wait ? 'asks' : feedType(e.kind);
 const typeColor = (id) => { const t = KIND_TONE[FEED_TYPES.find((g) => g.id === id).kinds[0]]; return t === 'warn' ? 'var(--color-warn)' : 'var(--fx-' + t + ')'; };
 const gridRow = (e) => !dash.params().project ? e.scope : e.wait ? 'Waiting on you' : shortName(e.loop || e.from || 'unknown');
 const gridDays = () => { const meta = dash.data('talk').meta || [], n = parseInt(meta.find((m) => m.label === 'Window')?.value, 10) || 14;
-  return Array.from({length: n}, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (n - 1 - i)); return localDay(d); }); }; /* by calendar day, so a clock change neither repeats nor skips one */
-const gridItems = (posts, days) => [...posts.filter((e) => days.includes(e.at.slice(0, 10))),
-  ...(waitingNow() || []).map((r) => { const s = String(r.since || '').slice(0, 10); /* undated, or dated after the reader's today (a UTC date west of it), shows today */
-    return {wait: r, text: r.title, scope: r.scope, at: !s || s > days.at(-1) ? days.at(-1) : s < days[0] ? days[0] : s}; })];
+  return Array.from({length: n}, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (n - 1 - i)); return localDay(d); }); };const gridItems = (posts, days) => [...posts.filter((e) => days.includes(e.at.slice(0, 10))),
+  ...(waitingNow() || []).map((r) => { const s = String(r.since || '').slice(0, 10); return {wait: r, text: r.title, scope: r.scope, at: !s || s > days.at(-1) ? days.at(-1) : s < days[0] ? days[0] : s}; })];
 const gridCell = (row, day) => gridItems(feedShown(), gridDays()).filter((e) => gridRow(e) === row && e.at.slice(0, 10) === day).sort(loudest);
 const cellCount = (items) => { const w = items.filter((e) => e.wait).length, p = items.length - w;
   return [p && p + (p === 1 ? ' post' : ' posts'), w && w + ' waiting on you'].filter(Boolean).join(', '); };
-/* a mouse resting on a cell shows its loudest items, as on a loop card; a click or a tap opens them all in the drawer */
 const gridTip = (cell, row, day, items) => {
   clearTimeout(tipWait); tip.hidden = true;
   if (!cell) return;
@@ -2809,7 +2555,6 @@ dash.draw('feed', (box) => {
   feedNote(box);
   const said = feedSaid(), rows = feedShown();
   if (said.length) box.append(feedFilters(said));
-  /* the grid shows what waits on you even with no post to show, and a cell focused before the redraw keeps focus */
   const grid = feedGrid(rows); if (grid) box.append(grid);
   if (held) backTo(box, held)?.focus({preventScroll: true});
   if (!said.length) { box.append(el('div', 'fx-empty', 'Nothing said in this window.')); return; }
@@ -2825,9 +2570,6 @@ dash.draw('feed', (box) => {
 });
 
 
-/* Needs you: what is failing or needs a look, then everything waiting on you by when it's due */
-/* the cost window: the week against the one before and the 30 days, a bar a day, what's worth a look (a run over 3 times
-   its usual, money spent on failed runs), then the spend by loop, project and model over 7 or 30 days */
 const costRanked = (title, groups, cap, key) => {
   const s = section('cost', title), ul = el('ul', 'fx-cl'), all = total(groups), top = Math.max(...groups.map((g) => g.cost));
   capped(ul, groups, cap, 'cost:' + key, (g) => {
@@ -2882,8 +2624,7 @@ const costsBody = (box) => {
     box.append(costRanked('By loop', groups((r) => r.loop, shortName, runsText).map((g) => ({...g, open: anyRow(g.key) && g.key})), 8, 'loop'));
     const projects = groups((r) => r.project || 'General', String, runsText);
     if (projects.length > 1) box.append(costRanked('By project', projects, 8, 'project'));
-    const models = groups((r) => r.model, modelName, () => null); /* a run counts once, on its costliest model, so a run count here would mislead */
-    const byModel = costRanked('By Claude model', models, 8, 'model');
+    const models = groups((r) => r.model, modelName, () => null);    const byModel = costRanked('By Claude model', models, 8, 'model');
     if (models.some((g) => g.key === 'unknown')) byModel.append(el('p', 'fx-cnote', 'Model unknown: runs logged before claude-run recorded which model each run used.'));
     box.append(byModel);
   }
@@ -2943,14 +2684,12 @@ const needsBody = (box) => {
   });
 };
 
-/* a redraw (a press, the store's echo) puts focus back on the control that now stands where the focused one was */
 const KEEP_FOCUS = ['data-undo', 'data-extend-row', 'data-dismiss-row', 'data-extend', 'data-dismiss', 'data-confirm'];
 dash.draw('needs', (box) => {
   const f = box.contains(document.activeElement) && document.activeElement, a = f && KEEP_FOCUS.find((k) => f.hasAttribute(k));
   box.replaceChildren(el('h2', '', 'Needs you')); needsBody(box);
   if (a) focusOn(box, '[' + a + '="' + CSS.escape(f.getAttribute(a)) + '"]');
 });
-/* the drawer's pages: a loop, any other node in the graph, a day of the feed grid, the cost window and the loop form */
 const anyRow = (id) => { const l = dash.data('loops'); return l.status === 'ok' ? l.data.find((x) => x.loop === id) : null; };
 const SHEETS = {
   loop: ({id}) => {
@@ -2968,8 +2707,7 @@ const SHEETS = {
     return {title: fname(n), sub: n.kind === 'you' ? 'Every path that can reach you' : n.kind === 'nobody' ? 'Loops nobody reads' : n.service ? 'Service' : 'Not in the registry', fill: (box) => box.append(...nodeParas(g, id))};
   },
   cell: ({id}) => {
-    const [row, day] = id.split('\n'), items = gridCell(row, day); /* emptied from inside, by a dismiss, it stays open and says so */
-    return {title: row, sub: dayMonth(day) + (items.length ? ' · ' + cellCount(items) : ''), fill: (box) => { if (!items.length) { box.append(el('div', 'fx-empty', 'Nothing left on this day.')); return; }
+    const [row, day] = id.split('\n'), items = gridCell(row, day);    return {title: row, sub: dayMonth(day) + (items.length ? ' · ' + cellCount(items) : ''), fill: (box) => { if (!items.length) { box.append(el('div', 'fx-empty', 'Nothing left on this day.')); return; }
       const ul = el('ul', 'fx-list'); items.forEach((e) => ul.append(e.wait ? waitRow(e.wait, 'g:') : feedRow(e))); box.append(ul); }};
   },
   costs: () => ({title: 'Cost', sub: 'Claude, API-equivalent' + (dash.params().project ? ' · ' + dash.params().project : ''), fill: costsBody}),
@@ -2979,14 +2717,11 @@ dash.draw('sheet', (box) => {
   const cur = FX.stack[FX.stack.length - 1], prev = box.querySelector('.fx-sheet');
   if (prev && FX.drawn) FX.drawn.top = prev.scrollTop;
   const fresh = !box.firstChild, held = box.contains(document.activeElement);
-  /* a redraw while someone types puts them back in the same field, caret and all: a field is its id, else its label,
-     and the how-many-th of those */
   const typed = (root) => [...root.querySelectorAll('textarea, input')], keyOf = (e) => e.id || e.getAttribute('aria-label') || e.placeholder;
   const was = held && document.activeElement, field = was && /^(TEXTAREA|INPUT)$/.test(was.tagName) && keyOf(was);
   const nth = field && typed(box).filter((e) => keyOf(e) === field).indexOf(was), caret = field && [was.selectionStart, was.selectionEnd];
   box.replaceChildren();
-  const page = cur && SHEETS[cur.kind](cur), opening = FX.drawn !== cur; /* only a page newly shown slides in, not a redraw */
-  FX.drawn = page ? cur : null;
+  const page = cur && SHEETS[cur.kind](cur), opening = FX.drawn !== cur;  FX.drawn = page ? cur : null;
   if (!page) return;
   const bg = el('div', 'fx-sheet-bg'), sheet = el('div', 'fx-sheet'), head = el('header'), title = el('div'), h = el('h2', '', page.title), x = el('button', 'fx-icon fx-close');
   h.id = 'sheet-title'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'sheet-title');
@@ -2995,7 +2730,6 @@ dash.draw('sheet', (box) => {
     back.onclick = () => { FX.stack.pop(); dash.draw('sheet'); }; head.append(back); }
   else head.append(page.tone ? dot(page.tone, LABEL[page.tone]) : el('span'));
   if (page.face) h.prepend(face(page.face, 26));
-  /* the loop's face, big enough to see who it is and how it feels */
   const hero = page.face && el('div', 'fx-hero');
   if (hero) { const f = mood(page.face); hero.append(face(page.face, 112), el('span', 'fx-mood', MOODS[f] || LABEL[page.face.status])); hero.dataset.mood = f; }
   if (page.handle) { const id = el('abbr', 'fx-id', page.handle.toUpperCase()); if (page.stands) id.title = page.stands; h.append(id); }
@@ -3004,10 +2738,7 @@ dash.draw('sheet', (box) => {
   const more = el('div', 'fx-more'); if (hero) more.append(hero); page.fill(more);
   if (opening) sheet.classList.add('fx-opening');
   sheet.append(head, more); bg.append(sheet); box.append(bg);
-  bg.onclick = (e) => { if (e.target === bg && e.detail < 2) closeSheet(); }; /* a double tap's second half lands here: it isn't a close */
-  /* the backdrop covers the visible area (see seen) and scrolling through it is stopped; the drawer fills the backdrop's
-     height and scrolls on its own. The container is never hidden: the runtime doesn't
-     draw under a hidden attribute. */
+  bg.onclick = (e) => { if (e.target === bg && e.detail < 2) closeSheet(); };
   const v = seen(box), b = box.getBoundingClientRect();
   Object.assign(bg.style, {left: v.x - b.left + 'px', top: v.y - b.top + 'px', width: v.w + 'px', height: v.h + 'px'});
   for (const ev of ['wheel', 'touchmove']) bg.addEventListener(ev, (e) => { if (!sheet.contains(e.target)) e.preventDefault(); }, {passive: false});
@@ -3016,28 +2747,23 @@ dash.draw('sheet', (box) => {
   if (back) { back.focus({preventScroll: true}); back.setSelectionRange?.(...caret); }
   else if (fresh || held) x.focus({preventScroll: true});
 });
-/* what shows at all is decided here, before the drawings: an element a drawing hid would never be drawn again */
 dash.onData(() => {
   const rows = (id) => { const d = dash.data(id); return d.status === 'ok' ? d.data : null; }, l = rows('loops'), w = rows('waiting'), c = rows('changes');
   document.querySelectorAll('#scope').forEach((e) => { e.hidden = !!l && !!w && new Set([...l, ...w].map((r) => r.scope).filter(Boolean)).size < 2 && !dash.params().project; });
   document.querySelectorAll('#improver').forEach((e) => { e.hidden = !(c && scoped(c).length) && !(l && scoped(l).some((r) => r.improver)); });
-  /* with no registry, health mode: no tabs, no graph */
   const hide = {'title-fleet': health(), 'title-health': !health(), tabs: health(), 'factory-card': health(), 'health-sec': health(),
     'foot-window': !ledger(), 'foot-registry': health()};
   Object.entries(hide).forEach(([id, off]) => { document.getElementById(id).hidden = off; });
   document.querySelectorAll('.fx-fbar, [data-draw="factory-count"]').forEach((e) => { e.hidden = health(); });
   if (health() && FX.pane !== 'today') show('today');
-  /* the legend names only lines the graph can draw */
   const g = l && factoryGraph(l);
   document.querySelectorAll('[data-sups]').forEach((e) => { e.hidden = !g || !g.sups.length; });
   showLayer();
   document.querySelectorAll('#legend-glass').forEach((e) => { e.hidden = !g || !g.glass.length; });
   peek();
-  /* what this page wrote or undid, once the store agrees */
   const a = dash.data('actions');
   if (a.status === 'ok') { const ids = new Set(a.data.map((x) => x.id)); FX.mine.forEach((x, id) => { if (!!x === ids.has(id)) FX.mine.delete(id); }); }
 });
-/* the controls show only where a press can be saved: a db this view can run, for someone who may write it */
 if (window.claude) Promise.all([claude.use('db'), claude.use('user')]).then(async ([db, user]) => {
   if (db && (await user?.canEdit()) !== false) { FX.db = db; ['sheet', 'feed', 'needs'].forEach((d) => dash.draw(d)); }
 });
