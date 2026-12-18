@@ -308,6 +308,7 @@ expect "a handle carries what it stands for, its capitalised words' initials" "b
 expect "once the registry has Stands for, --check fails on a loop with no handle, one longer than 6 letters, or one it doesn't spell" \
   "! build --check && grep -q 'none: it has no handle' \"\$O/said\" && grep -q \"off: its Stands for, Drops a Wholesome Note, doesn't spell DAWN\" \"\$O/said\" && grep -q 'long: its handle is an acronym of 3 to 6 letters' \"\$O/said\" && ! grep -q -e 'ok:' -e 'pr:' \"\$O/said\""
 expect "the dashboard draws every kit fleet.py accepts" "[ \"\$(python3 -c 'import sys; sys.path.insert(0, \"fleet\"); from fleet import KITS; print(*sorted(KITS))')\" = \"\$(grep -o '^const KIT = {.*' -A1 fleet/dashboard/index.html | grep -oE '[a-z]+: \\[' | cut -d: -f1 | sort | xargs)\" ]"
+expect "the page is under 240,000 bytes, so it stays clear of the store's 262,144-byte cap on one document" "[ \$(wc -c < fleet/dashboard/index.html) -lt 240000 ]"
 
 mk cloud; reg "$(row a)" "$(row b)" "$(row c)" > "$O/REGISTRY.md"
 echo "{\"at\":\"$(date -u +%FT%TZ)\",\"routines\":[$(routine '"a"' true null '"CANCELLED"' '"2026-11-21T06:00:00.123456789Z"'),
