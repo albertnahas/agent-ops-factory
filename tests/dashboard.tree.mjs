@@ -1,5 +1,4 @@
-// Opens a dashboard built from a registry with a Parent column and prints one JSON line: whether the page offers a
-// choice of lines, what its help says, the Parent row in a loop's drawer, and how the link after # keeps the pane and
+// Opens a dashboard built from a registry with a Parent column and prints one JSON line: the Parent row in a loop's drawer, and how the link after # keeps the pane and
 // the project through a refresh.   Usage: node tests/dashboard.tree.mjs <dashboard.html>
 const pw = await import(process.env.PLAYWRIGHT || 'playwright').catch(() => null);
 if (!pw) { console.error('playwright not found'); process.exit(2); }
@@ -14,7 +13,6 @@ const loaded = () => page.waitForFunction(() => dash.data('loops').status === 'o
 await page.goto(url + '#project=Blog'); await loaded();
 out.opened = await at();
 await page.click('#tab-factory'); await settle();
-out.lines = await page.evaluate(() => ({seg: document.querySelector('.fx-lines').hidden, help: document.getElementById('layer-help').textContent}));
 out.drawer = await page.evaluate(() => { FX.stack = [{kind: 'loop', id: 'fix'}]; dash.draw('sheet');
   return [...document.querySelectorAll('.fx-sheet .fx-rels li')].map((li) => [...li.querySelectorAll('.fx-ri')].map((b) => b.getAttribute('aria-label').split(':')[0]).join('+') + ' ' + li.lastChild.textContent); });
 await page.keyboard.press('Escape'); await settle();

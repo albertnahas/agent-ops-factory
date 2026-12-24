@@ -273,6 +273,15 @@ row() { echo "| $1 | ${3:-P} | cloud | routine:$1 | daily | | | you | ${2:-} |";
 routine() { printf '{"name":%s,"enabled":%s,"cron":"0 6 * * *","next_run_at":%s,"last_status":%s,"last_finished_at":%s}' "$1" "${2:-true}" "${3:-null}" "${4:-null}" "${5:-null}"; }
 cloud() { echo "{\"at\":\"$(date +%FT%T%z)\",\"routines\":[$1],\"tasks\":${2:-[]}}" > "$O/fleet/cloud.json"; }
 scalar() { jq -se 'all(.[].rows[][]; type != "array" and type != "object")' "$O/fleet/loops.json" "$O/fleet/waiting.json" >/dev/null; }
+# the first screen's settings: the kinds of queue line it puts first, and the one number each product shows
+mk first; printf '2026-12-01 | decision | Pick a name | You | decide | done | agent\n2026-12-01 | security | Rotate the key | You | rotate | done | agent\n2026-12-01 | reply | Answer the shop | You | write | done | agent\n' > "$O/QUEUE.md"
+printf '## Registry\n\n| Loop | Project | Runtime | Job | Read by |\n|---|---|---|---|---|\n| till | Shop | cloud | routine:till | you |\n| pen | Blog | cloud | routine:pen | you |\n| app | App | cloud | routine:app | you |\n' > "$O/REGISTRY.md"
+first() { jq -e "[.rows[] | select(.kind == \"Queue\") | [.title, .rank]] == $1" "$O/fleet/waiting.json" >/dev/null; }
+expect "security lines rank first with no setting, the rest unranked" "build && first '[[\"Pick a name\", null], [\"Rotate the key\", 0], [\"Answer the shop\", null]]'"
+jq '.waiting.first = ["reply", "security"] | .products = {Shop: {loop: "till", number: "${} a month"}, Blog: {loop: "till", number: "{} readers"}, App: {}, Shopp: {}}' "$O/fleet.json" > "$O/f" && mv "$O/f" "$O/fleet.json"
+expect "waiting.first sets which kinds rank, in its order" "build && first '[[\"Pick a name\", null], [\"Rotate the key\", 1], [\"Answer the shop\", 0]]'"
+expect "products: the loop that carries a number says it in the setting's words, the order is kept, every cell a scalar" "jq -e '([.rows[] | select(.headline) | [.loop, .headline]] == [[\"till\", \"\${} a month\"]]) and ([.meta[] | select(.label == \"Products\").value] == [\"[\\\"Shop\\\", \\\"Blog\\\", \\\"App\\\", \\\"Shopp\\\"]\"])' $O/fleet/loops.json >/dev/null && scalar"
+expect "a product number that names another project's loop waits on you as a registry issue; a product with none doesn't, unless no loop has that project" "jq -e '[.rows[] | select(.kind == \"Registry\") | .item] | any(test(\"^Blog: its product number\")) and any(test(\"^Shopp: .*no loop has that project\")) and all(test(\"^App\") | not)' $O/fleet/waiting.json >/dev/null"
 
 mk ledger; reg "$(row a)" > "$O/REGISTRY.md"; cloud "$(routine '"a"')"
 { printf '{"loop":"a","date":"%s","check":"fail","detail":"report missing\xe2\x80\xa8really <!--<script>"}\n' "$(day 2)"

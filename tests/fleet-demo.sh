@@ -8,7 +8,16 @@ cd "$(dirname "$0")/.."
 export AGENT_OPS_DIR=${1:-$(mktemp -d)}
 export AGENT_OPS_KIT="$PWD/tests/kit"  # the test copy of the kit's question spec, never the real kit
 mkdir -p "$AGENT_OPS_DIR/fleet"
-echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"tasks\": \"$AGENT_OPS_DIR/none\", \"refresh\": \"Demo data\"}" > "$AGENT_OPS_DIR/fleet.json"
+echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"tasks\": \"$AGENT_OPS_DIR/none\", \"refresh\": \"Demo data\",
+  \"waiting\": {\"queue\": {\"path\": \"$AGENT_OPS_DIR/QUEUE.md\", \"owner\": \"You\"}, \"first\": [\"security\", \"deadline\", \"reply\"]},
+  \"products\": {\"Shop\": {\"loop\": \"shop-daily-ops\", \"number\": \"{} orders a week\"}, \"Blog\": {\"loop\": \"blog-daily-ops\", \"number\": \"\${} from readers a month\"}, \"Mobile app\": {}}}" > "$AGENT_OPS_DIR/fleet.json"
+due() { date -v+"$1"d +%F 2>/dev/null || date -d "$1 days" +%F; }
+# What waits on you: the first screen puts a pressing kind before a nearer date, and a decision before a to-do of the same day.
+{ echo "$(due 1) | todo | Rename the winter collection | You | type the new name in the shop settings | renamed | agent"
+  echo "$(due 1) | decision | Free returns for gift orders | You | say yes or no | decided | agent"
+  echo "$(due 3) | reply | A stockist asks for a price list | You | approve the draft reply | answered | agent"
+  echo "$(due 6) | security | Replace the shop's old API token | You | make a new token and revoke the old one | revoked | agent"
+  echo "$(due 40) | deadline | Trade fair stand application | You | choose a stand size | sent | agent"; } > "$AGENT_OPS_DIR/QUEUE.md"
 # Most loops are cloud routines; two are desktop-app tasks, and one is a launchd job, which shows as paused (not loaded here).
 runtime() { case $1 in fleet-sync|life-review) echo app;; app-beta) echo mac;; *) echo cloud;; esac; }
 job() { case $(runtime "$1") in app) echo "task:$1";; mac) echo "com.demo.$1";; *) echo "routine:$1";; esac; }
@@ -114,6 +123,9 @@ said = {"shop-support": ("users", "answered 6 customer emails, sorted 2 refunds"
         "shop-social-morning": ("none", "no post went out: the image service was down"), "blog-seo": ("none", "no ranking change: Search Console didn't answer")}
 for c in reversed([x for x in rows if x.get("check") == "pass"]):
     if c["loop"] in said: c["impact_tier"], c["impact"] = said.pop(c["loop"])
+good = {"shop-daily-ops": 34, "blog-daily-ops": 1250.5}  # the number each product shows
+for c in reversed([x for x in rows if "check" in x]):
+    if c["loop"] in good: c.update(value=good.pop(c["loop"]), better="higher")
 rows.append({"loop": "adhoc", "date": (now - dt.timedelta(days=2)).strftime("%Y-%m-%dT21:00:00"), "subtype": "success", "cost": 1.85, "models": {"claude-sonnet-5-5": 1.85}})
 open(f, "w").write("".join(json.dumps(r) + "\n" for r in rows))
 P

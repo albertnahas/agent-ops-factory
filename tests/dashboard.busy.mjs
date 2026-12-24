@@ -1,8 +1,7 @@
 // Opens the demo fleet's dashboard with three loops marked mid-run, as fleet.py marks a launchd job that hasn't ended: one
 // within its usual length, one past it whose trust runs out a few seconds in, and one whose trust ran out before the page
-// opened. Prints one JSON line: which tiles glow at phone width, then once the second has run out, on the desktop graph
-// (zoomed in before that redraw, and still zoomed after it),
-// and with reduced motion; the motion each uses, each row's size, page errors and the page's width.
+// opened. Prints one JSON line: which loops glow at phone width with their projects open, then once the second has run out, the
+// squares of the shut projects on the desktop, and with reduced motion; the motion each uses, each row's size, page errors and the page's width.
 // Usage: node tests/dashboard.busy.mjs <dashboard.html> [video folder]   A video folder records the phone journey there.
 const pw = await import(process.env.PLAYWRIGHT || 'playwright').catch(() => null);
 if (!pw) { console.error('playwright not found'); process.exit(2); }
@@ -31,27 +30,23 @@ const read = (page) => page.evaluate(() => {
   const busy = [...document.querySelectorAll('.fx-busy')].filter((b) => b.offsetParent);
   const anim = (e) => e ? getComputedStyle(e).animationName : null;
   const first = busy[0], face = first?.querySelector('.fx-face');
-  const chip = document.querySelector('.fx-fnode.fx-busy');
-  return {pulse: anim(chip), busy: busy.map((b) => b.dataset.loop || b.getAttribute('aria-label')?.split(',')[0]).sort(), faces: document.querySelectorAll('.fx-face.busy').length,
+  return {busy: busy.map((b) => b.dataset.loop || b.getAttribute('aria-label')?.split(',')[0]).sort(), faces: document.querySelectorAll('.fx-face.busy').length,
     glow: anim(first), bob: anim(face?.querySelector('.body')), work: anim(face?.querySelector('.prop')), bars: busy.map((b) => b.querySelector('.fx-prog').className).sort(),
-    title: document.querySelector('.fx-run')?.title, size: Object.fromEntries([...document.querySelectorAll('.fx-lrow[data-loop]')].map((b) => [b.dataset.loop, b.offsetWidth + 'x' + b.offsetHeight])), width: document.documentElement.scrollWidth - innerWidth};
+    title: first?.title, size: Object.fromEntries([...document.querySelectorAll('.fx-lname[data-loop]')].map((b) => [b.dataset.loop, b.offsetWidth + 'x' + b.offsetHeight])), width: document.documentElement.scrollWidth - innerWidth};
 });
+const unfold = async (page) => { await page.$$eval('.fx-phead[aria-expanded="false"]', (bs) => bs.forEach((b) => b.click())); };
 const out = {};
 let {ctx, page} = await open({viewport: phone, ...(video && {recordVideo: {dir: video, size: phone}})});
-await page.locator('.fx-busy').first().scrollIntoViewIfNeeded();
+await unfold(page); await page.locator('.fx-busy').first().scrollIntoViewIfNeeded();
 out.phone = await read(page);
 await page.waitForTimeout(5000);
 out.later = await read(page);
 if (video) { await page.locator('.fx-busy').first().click(); await page.waitForTimeout(2500); }
 await ctx.close();
 ({ctx, page} = await open({viewport: {width: 1280, height: 900}}));
-await page.click('#tab-factory'); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-out.desktop = await read(page);
-/* the redraw when a run's trust runs out keeps the graph where the reader left it */
-await page.click('[data-cv="in"]'); const zoom = await page.evaluate(() => CV.s); await page.waitForTimeout(5000);
-out.desktop.kept = {busy: (await read(page)).busy, zoom: await page.evaluate((z) => CV.s === z, zoom)}; await ctx.close();
+out.shut = await page.evaluate(() => ({live: document.querySelectorAll('.fx-tile.live').length, pulse: getComputedStyle(document.querySelector('.fx-tile.live')).animationName})); await ctx.close();
 ({ctx, page} = await open({viewport: phone, reducedMotion: 'reduce'}));
-out.still = await read(page); await ctx.close();
+await unfold(page); out.still = await read(page); await ctx.close();
 out.errors = errors;
 await browser.close();
 console.log(JSON.stringify(out));
