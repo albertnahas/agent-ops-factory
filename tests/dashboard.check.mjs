@@ -394,7 +394,7 @@ await page.setViewportSize(phone); await page.click('#tab-today'); await frames(
 const loops = await page.evaluate(() => ({
   names: document.querySelectorAll('.fx-lname').length, want: realLoops().length, most: Math.max(...[...document.querySelectorAll('.fx-names')].map((n) => n.children.length)),
   squares: document.querySelectorAll('.fx-prow .fx-tile').length,
-  inside: [...document.querySelectorAll('.fx-prow .fx-tiles')].every((s) => { const r = s.getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth && r.left >= 0; }),
+  inside: [...document.querySelectorAll('.fx-prow .fx-tiles, .fx-prow bdi')].every((s) => { const r = s.getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth && r.left >= 0; }),
 }));
 const drawer = async (name) => {
   if (!await page.evaluate((id) => dash.data('loops').data.some((r) => r.loop === id && registered(r)), name)) return null;

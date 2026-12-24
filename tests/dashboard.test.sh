@@ -266,6 +266,7 @@ expect "panel: Next and Previous, and the right and left arrow keys, walk the pr
 expect "panel: More stays open from loop to loop, the arrows leave a text field alone, and Escape returns to the loop's name" "fs '[.desk, .phone][] | (.walk.more | . == [false, true]) and .walk.typing and .walk.focus'"
 expect "panel: it answers whether the loop works and what its number is" "fs '.desk.answers == [\"Is it working?\", \"Its number\"] and .desk.number == \"34 orders a week\"'"
 expect "first: with no products in the settings every project is a row, and the headline is what needs a look" "fs '.plain.heads == [\"Needs you\", \"Loops\"] and (.plain.lede | test(\"^[0-9]+ loops? needs? a look$\"))'"
+expect "first: the i button's panel says what the numbers cover and which registry, with nothing left blank" "fs '(.foot | test(\"cover [0-9]{4}.* to [0-9]{4}\")) and (.foot | test(\"REGISTRY.md\")) and (.foot | contains(\"—\") | not)'"
 expect "first: nothing threw" "fs '.errors == []'"
 # search on Today and the Review tab, at desktop and phone width
 perl -e 'alarm 60; exec @ARGV' node tests/dashboard.review.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/review.json"

@@ -490,11 +490,12 @@ textarea.fx-input { resize: vertical; }
 .fx-phead:hover { opacity: .8; }
 .fx-phead:focus-visible, .fx-lname:focus-visible, .fx-deep > summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 6px; }
 .fx-phead > span:first-child { display: grid; gap: 7px; justify-items: start; }
-.fx-phead bdi { font-size: 17px; font-weight: 700; }
+.fx-phead bdi { min-width: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
 .fx-phead > svg { color: var(--color-fg-muted); transition: transform 150ms; }
 .fx-phead[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .fx-prow small { color: var(--color-fg-muted); font-size: 13px; }
-.fx-prow .fx-trouble { color: var(--color-bad); }
+.fx-prow .fx-trouble { color: var(--color-warn); overflow-wrap: anywhere; }
+.fx-prow .fx-trouble[data-tone="bad"] { color: var(--color-bad); }
 .fx-pnum { display: block; }
 .fx-pnum > b { font-size: 25px; font-weight: 700; letter-spacing: -.015em; line-height: 1.15; }
 .fx-pbar { display: block; height: 8px; margin: 7px 0 5px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--color-fg) 11%, transparent); }
@@ -527,7 +528,8 @@ textarea.fx-input { resize: vertical; }
 .fx-ans dd > p { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); }
 .fx-ans [data-tone="bad"] { color: var(--color-bad); }
 .fx-ans [data-tone="warn"] { color: var(--color-warn); }
-.fx-ans .fx-hist i { width: 12px; height: 20px; }
+.fx-ans .fx-hist { height: 20px; }
+.fx-ans .fx-hist i { width: 12px; }
 .fx-deep { border-top: 1px solid var(--color-border-line); }
 .fx-deep > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: var(--cds-font-size-body); font-weight: 600; color: var(--color-fg); }
 .fx-sheet .fx-deep > .fx-more { padding: 0; }
@@ -1575,7 +1577,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault(); go('today'); find.focus(); find.select();
 });
 const about = document.getElementById('about-btn');
-about.onclick = () => { const a = document.getElementById('about'); a.hidden = !a.hidden; about.setAttribute('aria-expanded', String(!a.hidden)); };
+about.onclick = () => { const a = document.getElementById('about'); a.hidden = !a.hidden; about.setAttribute('aria-expanded', String(!a.hidden)); ['refresh', 'window', 'registry'].forEach((d) => dash.draw(d)); };
 
 dash.draw('synced', (e) => { const v = metaOf('Built'); e.textContent = v ? rel(v) : '—'; });
 dash.draw('window', (e) => { e.textContent = metaOf('Pass rate and cost window') || '—'; });
@@ -1711,7 +1713,8 @@ dash.draw('lede', (e) => {
 });
 const tiles = (rs) => { const s = el('span', 'fx-tiles'); s.setAttribute('aria-hidden', 'true');
   rs.forEach((r) => { const i = el('i', 'fx-tile' + (busyAt(r) ? ' live' : '')); i.dataset.tone = TONE[r.status]; s.append(i); }); return s; };
-const troubled = (rs) => { const bad = rs.filter((r) => URGENT.includes(r.status)); return bad.length ? el('small', 'fx-trouble', bad.length === 1 ? shortName(bad[0].loop) + ': ' + LABEL[bad[0].status].toLowerCase() : bad.length + ' need a look') : null; };
+const troubled = (rs) => { const bad = rs.filter((r) => URGENT.includes(r.status)); if (!bad.length) return null;
+  const s = el('small', 'fx-trouble', bad.length === 1 ? shortName(bad[0].loop) + ': ' + LABEL[bad[0].status].toLowerCase() : bad.length + ' need a look'); s.dataset.tone = bad.some((r) => TONE[r.status] === 'bad') ? 'bad' : 'warn'; return s; };
 const productNumber = (r) => {
   const box = el('span', 'fx-pnum'); if (!r) { box.append(el('span', 'fx-muted', 'No business number yet')); return box; }
   if (!measured(r)) { box.append(el('span', 'fx-muted', 'Its number isn’t measured yet')); return box; }

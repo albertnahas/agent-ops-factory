@@ -35,6 +35,7 @@ for (const [name, viewport] of [['desk', {width: 1280, height: 900}], ['phone', 
   Object.assign(o, await page.evaluate(() => ({answers: [...document.querySelectorAll('.fx-ans dt')].map((e) => e.textContent), number: document.querySelectorAll('.fx-ans dd > b')[1].textContent})));
   if (name === 'desk') {
     await page.keyboard.press('Escape');
+    await page.click('#about-btn'); await settle(page); out.foot = await page.textContent('#foot'); await page.click('#about-btn');
     out.plain = await page.evaluate(() => { dash.data('loops').meta.find((m) => m.label === 'Products').value = '[]'; ['lede', 'products', 'behind-scenes'].forEach((d) => dash.draw(d));
       return {lede: document.querySelector('.fx-lede').textContent, heads: [...document.querySelectorAll('#first h2:not(.fx-lede)')].map((h) => h.textContent)}; });
   }

@@ -17,10 +17,7 @@
   "budgets": {"charter_kb": 32, "reports": 30, "index_lines": 150, "index_kb": 20},
   "refresh": "Rebuilt every 30 minutes by fleet.py",
   "general": ["Ops", "Personal"],
-  "products": {
-    "Shop": {"loop": "shop-strategy", "number": "${} in 30 days"},
-    "App": {}
-  },
+  "products": {},
   "talk": {
     "days": 14,
     "logs": [{"path": "~/.agent-ops/logs/sent.jsonl", "to": "you", "link": null}],
