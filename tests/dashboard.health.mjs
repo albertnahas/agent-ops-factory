@@ -8,6 +8,6 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto('file://' + process.argv[2]); await page.waitForFunction(() => dash.data('loops').status === 'ok');
 await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 console.log(JSON.stringify(await page.evaluate(() => ({title: document.querySelector('h1').innerText, tabs: !document.getElementById('tabs').hidden,
-  today: !document.getElementById('today').hidden, loops: document.querySelectorAll('#loop-groups .fx-row[data-loop]').length,
+  today: !document.getElementById('today').hidden, loops: document.querySelectorAll('.fx-lname').length, want: realLoops().length,
   newLoop: document.querySelectorAll('[data-draw="new-loop"] button').length, sideways: document.documentElement.scrollWidth - innerWidth})).then((o) => ({...o, errors}))));
 await browser.close();

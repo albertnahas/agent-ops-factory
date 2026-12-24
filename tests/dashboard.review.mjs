@@ -6,10 +6,8 @@ const browser = await pw.chromium.launch(), out = {errors: []};
 const frames = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 const today = (p) => p.evaluate(() => ({
   pane: document.querySelector('.fx-tab[aria-selected="true"]').dataset.pane, focused: document.activeElement.id, q: document.getElementById('find').value,
-  loops: [...document.querySelectorAll('#loop-groups .fx-row[data-loop]')].map((b) => b.dataset.loop),
-  attn: [...document.querySelectorAll('#needs [data-attn] .fx-lrow')].map((b) => b.dataset.loop),
-  empty: [...document.querySelectorAll('#loop-groups .fx-empty, #needs .fx-empty, #needs > p.fx-muted')].map((e) => e.textContent),
-  glance: document.querySelector('.fx-gl').textContent, sideways: document.documentElement.scrollWidth - innerWidth}));
+  loops: [...document.querySelectorAll('#found .fx-row[data-loop]')].map((b) => b.dataset.loop), items: document.querySelectorAll('#found .fx-list > li:not(:has([data-loop]))').length,
+  empty: [...document.querySelectorAll('#found .fx-empty')].map((e) => e.textContent), first: document.getElementById('first').checkVisibility(), sideways: document.documentElement.scrollWidth - innerWidth}));
 const review = (p) => p.evaluate(() => ({
   badge: document.querySelector('[data-draw="review-count"]').textContent, days: [...document.querySelectorAll('#review-list > h3')].map((h) => h.textContent),
   rows: document.querySelectorAll('#review-list [data-review="ok"]').length, read: document.querySelectorAll('#review-list [data-review="undo"]').length,
@@ -25,9 +23,10 @@ for (const [name, viewport] of [['desk', {width: 1280, height: 900}], ['phone', 
   await page.click('#tab-factory'); await frames(page);
   await page.keyboard.press('ControlOrMeta+k'); await frames(page); o.key = await today(page);
   await page.keyboard.type('growth'); await frames(page); o.growth = await today(page);
+  await page.fill('#find', 'price list'); await frames(page); o.item = await today(page);
   await page.fill('#find', 'zzzz'); await frames(page); o.none = await today(page);
   await page.keyboard.press('Escape'); await frames(page); o.cleared = await today(page);
-  await page.click('#loop-groups .fx-row[data-loop]'); await frames(page);
+  await page.locator('.fx-phead').first().click(); await page.locator('.fx-lname').first().click(); await frames(page);
   await page.keyboard.press('/'); await frames(page); o.drawer = await page.evaluate(() => ({sheet: !!document.querySelector('.fx-sheet'), focused: document.activeElement.id}));
   await page.keyboard.press('Escape'); await frames(page);
   await page.click('#tab-review'); await frames(page); o.first = await review(page);
@@ -38,11 +37,6 @@ for (const [name, viewport] of [['desk', {width: 1280, height: 900}], ['phone', 
   const back = await page.getAttribute('#review-list [data-review="undo"]', 'data-key');
   await page.click('#review-list [data-review="undo"]'); await frames(page); o.undone = {...await review(page), want: back};
   o.feeds = await page.evaluate(() => { const r = feedTalk(dash.data('talk').data).filter((e) => e.kind === 'report'); return r.length === new Set(r.map((e) => e.loop)).size; });
-  if (name === 'desk') {  /* the expanded graph lets Cmd+K through to Today */
-    await page.click('#tab-factory'); await frames(page); await page.evaluate(() => expand(true)); await frames(page);
-    await page.keyboard.press('ControlOrMeta+k'); await frames(page);
-    o.big = await page.evaluate(() => ({pane: FX.pane, focused: document.activeElement.id, inert: !!document.getElementById('find').closest('[inert]')}));
-  }
   await ctx.close();
 }
 /* a browser that keeps nothing still clears for the page's life; a reader behind the builder's time zone sees today's reports as Today */

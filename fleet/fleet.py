@@ -1168,13 +1168,19 @@ def build():
     for r in rows:  # its latest 1% line, the run's own word on what slowed it down
         f = rubs.get(r["loop"], [None])[0]
         r.update(friction=f and f["text"], friction_at=f and f["date"][:16])
+    products, lost = C.get("products", {}), []  # what the first screen leads with, in your order: each project's one number, `{}` in its words
+    for p, say in products.items():
+        if not say: continue
+        r = next((r for r in rows if r["loop"] == say.get("loop") and r["project"] == p), None)
+        if r and say.get("number", "").count("{}") == 1: r["headline"] = say["number"]
+        else: lost.append(f"{p}: its product number in fleet.json needs a loop of that project and words with one {{}}")
     said = talk(rows, now)
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",
             "next_due", "next_runs", "took", "usual_secs", "running_since", "running_until", "pass_rate", "checks", "cost", "spike_cost", "usual_cost", "history", "runs_day", "read_by", "supervisor", "supervisor_issue",
             "role", "parent", "delivers_to", "escalates_to", "escalates_default", "break_glass", "escalation_issue", "improver", "moves", "branch", "handle", "stands", "name", "avatar", "look",
             "charter", "orders", "prompt", "runner", "report", "log", "mission", "floor", "target", "next_check", "friction", "friction_at",
-            "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", "impact", "impact_tier", "impact_at", "impact_link", "impact_since", "missed", "missed_at", "impact_known", *KPI.values()]
+            "quality", "quality_bar", "quality_failed", "quality_advisory", "quality_as_of", "quality_rubric", "impact", "impact_tier", "impact_at", "impact_link", "impact_since", "missed", "missed_at", "impact_known", "headline", *KPI.values()]
     rows = [{k: r.get(k) for k in keys} for r in rows]
     for r in rows:  # and each as a line, newest first, `checkpoint | target | Good`, since cells are scalars
         r["achievements"] = "\n".join(f"{a['checkpoint']} | {a['target']} | {a['value']}" for a in reversed(met.get(r["loop"], []))) or None
@@ -1187,8 +1193,9 @@ def build():
             {"label": "Refresh", "value": C["refresh"]},
             {"label": "Registry", "value": None if health else str(C["registry"]).replace(str(Path.home()), "~")},
             {"label": "Builder", "value": str(Path(__file__).resolve()).replace(str(Path.home()), "~")},
-            {"label": "uid", "value": str(os.getuid())}, {"label": "Notes to", "value": (C.get("notes") or {}).get("to")}, *evals()]
-    items = waiting(now, of, loose + warn)
+            {"label": "uid", "value": str(os.getuid())}, {"label": "Notes to", "value": (C.get("notes") or {}).get("to")},
+            {"label": "Products", "value": json.dumps(list(products))}, *evals()]
+    items = waiting(now, of, loose + warn + lost)
     write("loops", rows, meta)
     write("waiting", items, meta[:1])
     write("changes", changes, meta[:1])
@@ -1438,7 +1445,7 @@ def waiting(now, of, issues=()):
     cfg = C["waiting"]
     items = [{"kind": "Registry", "source": "Registry", "tag": "To do", "item": i, "action": "fix the registry", "where": "registry",
               "due": None} for i in issues]
-    q = cfg.get("queue")
+    q, first = cfg.get("queue"), cfg.get("first", ["security"])  # the queue kinds the first screen puts before the rest, most pressing first
     for line in lines(Path(q["path"]).expanduser()) if q else []:
         f = queue_cells(line)
         if f is None: continue
@@ -1450,7 +1457,8 @@ def waiting(now, of, issues=()):
             items.append({"kind": "Queue", "source": "Queue", "item": f[2], "action": f[4], "where": f"queue ({f[1]})",
                           "tag": "Decision" if f[1] == "decision" or f[4].lower().startswith(("decide", "pick")) else "To do",
                           "link": q.get("link"), "due": f[0], "key": line_key(line), "acts": " ".join(ACTS),
-                          "since": added(Path(q["path"]).expanduser().parent, Path(q["path"]).name, f[2])})
+                          "since": added(Path(q["path"]).expanduser().parent, Path(q["path"]).name, f[2]),
+                          "rank": first.index(f[1]) if f[1] in first else None})
     gh = cfg.get("github")
     if gh and GH:
         res = subprocess.run([GH, "search", "prs", "--owner", gh["owner"], "--label", gh.get("label", "founder"), "--state", "open",
@@ -1464,7 +1472,7 @@ def waiting(now, of, issues=()):
         if gh.get("memo_roots"):
             for repo, paths in sorted(checkouts(gh["owner"], tuple(gh["memo_roots"])).items()):
                 items += memo_items(gh["owner"], repo, paths[0], gh)
-    keys = ["title", "tag", "source", "kind", "item", "action", "where", "link", "due", "since", "key", "acts"]
+    keys = ["title", "tag", "source", "kind", "item", "action", "where", "link", "due", "since", "key", "acts", "rank"]
     return sorted(({**{k: i.get(k) for k in keys}, "title": i.get("title") or short(i["item"]),
                     **dict(zip(("project", "scope"), of(i.get("repo"))))} for i in items),
                   key=lambda i: (i["due"] or "9999", i["kind"]))

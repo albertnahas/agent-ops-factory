@@ -41,14 +41,16 @@ for (const [name, motion] of [['moving', 'no-preference'], ['still', 'reduce']])
     return Array.from({length: 20}, () => { const m = dress(r.loop).next(r, 'writer', 1 + Math.floor(Math.random() * 999)); return worn.has(shirtOf(m, len)[0]); }).every((x) => !x); });
   o.wins = await page.evaluate(() => ['healthy', 'chronic', 'stale', 'missing'].map((status) => mood({loop: 'w', status, history: 'ppfp'})));
   if (name === 'moving') {
+    await page.$$eval('.fx-phead[aria-expanded="false"]', (bs) => bs.forEach((b) => b.click()));
+    await frames(page);
     Object.assign(o, await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('#loop-groups .fx-row[data-loop]')], faces = rows.map((b) => b.querySelector('.fx-face'));
+      const rows = [...document.querySelectorAll('.fx-lname[data-loop]')], faces = rows.map((b) => b.querySelector('.fx-face'));
       const byLoop = new Map(dash.data('loops').data.map((r) => [r.loop, r]));
       return {rows: rows.length, distinct: new Set(faces.map((f) => f.innerHTML)).size, times: new Set(faces.map((f) => f.style.getPropertyValue('--fx-d'))).size,
         failing: rows.filter((b) => ['failing', 'silent'].includes(byLoop.get(b.dataset.loop).status)).every((b) => b.querySelector('.fx-face').classList.contains('fail')),
         sideways: document.documentElement.scrollWidth - innerWidth};
     }));
-    await page.click('#needs [data-attn] .fx-lrow'); await frames(page);
+    await page.click('.fx-lname[data-tone="bad"]'); await frames(page);
     o.hero = await page.evaluate(() => { const h = document.querySelector('.fx-sheet .fx-more > .fx-hero'); return h && {first: h === h.parentNode.firstElementChild, size: h.querySelector('.fx-face').getAttribute('width'), mood: h.querySelector('.fx-mood').textContent, sideways: document.documentElement.scrollWidth - innerWidth}; });
   }
   await ctx.close();

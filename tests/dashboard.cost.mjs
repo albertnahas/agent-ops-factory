@@ -1,4 +1,4 @@
-// Opens the demo fleet's dashboard at phone width and prints one JSON line about the cost window: the status line's
+// Opens the demo fleet's dashboard at phone width and prints one JSON line about the cost window: the first screen's
 // figure, what the window says, its lists for 7 and 30 days, a loop opened from it and back, and the page's width.
 // Usage: node tests/dashboard.cost.mjs <dashboard.html> [video folder]   A video folder records the journey there.
 const pw = await import(process.env.PLAYWRIGHT || 'playwright').catch(() => null);
@@ -21,8 +21,8 @@ const read = () => page.evaluate(() => {
     width: document.documentElement.scrollWidth - innerWidth};
 });
 await page.goto('file://' + file); await page.waitForFunction(() => dash.data('costs').status === 'ok'); await settle(pause);
-const out = {pill: await page.textContent('.fx-gl[aria-label^="This week"]')};
-await page.click('.fx-gl[aria-label^="This week"]'); await settle(pause);
+const out = {pill: await page.textContent('.fx-pcost')};
+await page.click('.fx-pcost'); await settle(pause);
 out.week = await read();
 const scroll = (top) => page.evaluate(([top, smooth]) => document.querySelector('.fx-sheet').scrollTo({top, behavior: smooth ? 'smooth' : 'auto'}), [top, !!video]);
 await scroll(99999); await settle(pause * 2);
@@ -36,6 +36,7 @@ await page.click('.fx-back'); await settle(pause);
 out.back = await page.textContent('#sheet-title');
 await page.keyboard.press('Escape'); await settle(pause);
 out.closed = await page.evaluate(() => !document.querySelector('.fx-sheet'));
+await page.click('#tab-factory'); await settle(pause);
 out.health = await page.textContent('[data-draw="health-sum"]');
 out.errors = errors;
 await ctx.close(); await browser.close();

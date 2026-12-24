@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Checks the dashboard page itself in headless Chromium: the Feeds grid shades each day by what it asks of you, the Factory graph stays fast on dense check graphs, the phone's
-# route list shows its first rows and a See all, a big fleet's Factory asks for a project, one drawer serves every loop, and rows the
+# Checks the dashboard page itself in headless Chromium: the Feeds grid shades each day by what it asks of you, the first screen leads with the products and three things that need you, the
+# Factory stays fast on dense check graphs and in a big fleet, one drawer serves every loop, and rows the
 # builder may let through (a name that isn't a string, a loop named you or nobody, a due that isn't a date, a right-to-left
-# or very long project) still draw both tabs, and a loop mid-run glows and stops glowing on its own.
+# or very long project) still draw every tab, and a loop mid-run glows and stops glowing on its own.
 # Usage: tests/dashboard.test.sh   Needs bash, python3, node and Playwright (PLAYWRIGHT=<path to its index.mjs> if node
 # can't find it). Without Playwright it fails, unless DASHBOARD_TEST=skip. Writes only to a temp folder.
 set -uo pipefail
@@ -108,27 +108,16 @@ fi
 check ladder Shop; check odd Shop; check big; check acts; check readonly
 q() { jq -e "$2" "$AGENT_OPS_DIR/$1.json" >/dev/null 2>&1; }
 for f in clique ladder; do
-  expect "$f: the Factory tab draws, scopes and shows its lines in under 3 s" "q $f '.ms.factory + .ms.checks + .ms.scope < 3000 and .factory.lines > 0'"
-  expect "$f: picking Read by draws its help and its lines only" "q $f '(.factory.help | startswith(\"Read by: \")) and (.factory.graph | test(\"hide-esc\")) and (.factory.graph | test(\"hide-check\") | not)'"
+  expect "$f: the Factory tab draws and scopes in under 3 s" "q $f '.ms.factory + .ms.scope < 3000 and .factory.lanes > 0'"
   expect "$f: no page errors" "q $f '.errors == []'"
 done
 expect "the header's recent chips toggle between the last projects picked; the one showing goes back to All" "q clique '(.recent.before | length) == 2 and (.recent.before | index(\"Shop*\")) != null and .recent.before == (.recent.before | sort_by(rtrimstr(\"*\"))) and .recent.all == \"\" and .recent.back == \"Shop\"'"
-expect "Fleet health: doing best is what a loop delivered outside the fleet, as text; furthest behind is what one missed; both drawn after opening Today from another tab" "q odd '.board.wins == [[\"shop1 · 21 Nov\", \"Sent <script>window.won = 1</script> 12 events\"]] and .board.far == [[\"nobody · 22 Nov\", \"Missed: no reply went out: <b>the inbox</b> was locked\"]]'"
-expect "Needs you lists a project's loops below their Floor, the biggest shortfall for the bar first, with Good, Floor and since when" "q odd '.board.behind == [[\"nobody\", \"Good 1, Floor at least 2 · since 20 Nov\"], [\"shop1\", \"Good 50, Floor at least 62% · since 15 Nov\"]]'"
+expect "Fleet health: doing best is what a loop delivered outside the fleet, as text; furthest behind is what one missed; both in the Factory" "q odd '.board.wins == [[\"shop1 · 21 Nov\", \"Sent <script>window.won = 1</script> 12 events\"]] and .board.far == [[\"nobody · 22 Nov\", \"Missed: no reply went out: <b>the inbox</b> was locked\"]]'"
 expect "odd rows: no page errors on either tab"      "q odd '.errors == []'"
-expect "odd rows: the phone lists loops by who reads them, no graph, no canvas" "q odd '.loops.sections >= 3 and .loops.rows > 0 and .loops.graph == 0 and (.loops.canvas | not)'"
-expect "a desktop node opens its loop's drawer"     "q odd '.factory.drawer'"
-for f in clique odd; do
-  expect "$f: scrolling over the graph moves it, not the page; Ctrl-scroll zooms" "q $f '.canvas.wheel and .canvas.zoom != \"100%\"'"
-  expect "$f: zoomed and redrawn, every line starts on its chip" "q $f '.canvas.onChips'"
-  expect "$f: a drag moves the graph and opens nothing; Fit shows all of it" "q $f '.canvas.drag and .canvas.fit'"
-  expect "$f: another tab and back keeps the view; a double click opens one drawer" "q $f '.canvas.tabKeeps and .canvas.once'"
-  expect "$f: Expand fills the view with the whole graph, modal, a drawer opens over it, Escape twice comes back to the view before" "q $f '.canvas.big and .canvas.bigFits and .canvas.bigModal and .canvas.drawerOver and .canvas.back'"
-done
-expect "a loop named you or nobody leaves one You and one Nobody" "q odd '.factory.you == 1 and .factory.nobody == 1'"
-expect "the scoped count counts the loops it draws"  "q odd '.factory as \$f | \$f.count | startswith(\"\(\$f.loops) loops\")'"
-expect "a right-to-left name keeps its count after it" "q odd '.loops.countsAfterNames'"
-expect "every waiting item is listed, dated or not"  "q odd '.waiting.badge == 7 and .waiting.rows == 7 and (.waiting.invalid | not)'"
+expect "odd rows: every loop has a square and, its project opened, a name" "q odd '.loops.names == .loops.want and .loops.squares == .loops.want and .loops.want > 5'"
+expect "a lane opens its loop's drawer"             "q odd '.factory.drawer'"
+expect "the scoped count counts the lanes it draws; Problems keeps fewer" "q odd '.factory as \$f | (\$f.count | startswith(\"\(\$f.lanes) loops\")) and \$f.problems < \$f.lanes'"
+expect "every waiting item is listed, dated or not"  "q odd '.waiting.all == 7 and .waiting.top == 3 and (.waiting.more | startswith(\"4 more waiting\")) and .waiting.rows == 7 and .waiting.sub == \"7 items\" and (.waiting.invalid or .waiting.sheetInvalid | not)'"
 expect "a loop's drawer groups its changes under Testing, Confirmed and Reverted, closed ones left out" "q odd '.loops.changes == 4 and .loops.groups == [\"Testing\", \"Confirmed, oldest first\", \"Reverted\"]'"
 expect "a loop's drawer shows its latest 1% line as text, and its confirmed changes over time beside its pass rate and Good" "q odd '(.loops.onePct | (.line | test(\"^1%: the <script>window.rubbed = 1</script> fetch timed out twice; cache the page · [0-9]+d ago$\")) and .rubbed == false and .tags == [\"B\"]) and .loops.compound == \"2 confirmed since 1 Nov · now checks 80% · Good 50\" and .loops.moved == [\"Change 1 to shop1\", \"checks 100% · Good 30 → 45\", \"Change 7 to shop1\", \"checks 50% → 100% · Good 40 → 50\"]'"
 expect "a 1% line shows with no changes, and a loop with neither has no Changes box" "q odd '.loops.offPct == \"1%: nothing slowed it down\" and .loops.offChanges == 0 and .loops.lonelyChanges == null'"
@@ -178,7 +167,7 @@ expect "Feeds: a chip turned off hides its posts and keeps focus" "q odd '.talk.
 expect "Feeds: the choice survives a reload" "q odd '.talk.filters.reloaded.rows == 2 and .talk.filters.reloaded.chips[2] == \"Messages1:false\"'"
 expect "Feeds: with every kind off it says how to get posts back" "q odd '.talk.filters.none.rows == 0 and (.talk.filters.none.empty | test(\"Turn one back on\"))'"
 expect "Feeds: turned back on, every post returns" "q odd '.talk.filters.back.rows == 3'"
-expect "Feeds grid: a row a project, the one with something waiting on you first; what waits on you is full, an Ask or a word to you medium, news pale; Needs you counts what the glance's Waiting on you does" "q odd '.talk.grid.rows == [\"General\", \"Shop\"] and (.talk.grid.cells | sort) == [\"General: 1 post, 7 waiting on you 100%\", \"Shop: 1 post 30%\", \"Shop: 1 post 62%\"] and .talk.grid.key == \"News1Worth a look2Needs you\\(.waiting.badge)\"'"
+expect "Feeds grid: a row a project, the one with something waiting on you first; what waits on you is full, an Ask or a word to you medium, news pale; Needs you counts every waiting item" "q odd '.talk.grid.rows == [\"General\", \"Shop\"] and (.talk.grid.cells | sort) == [\"General: 1 post, 7 waiting on you 100%\", \"Shop: 1 post 30%\", \"Shop: 1 post 62%\"] and .talk.grid.key == \"News1Worth a look2Needs you\\(.waiting.all)\"'"
 expect "Feeds grid: a mouse on a cell shows it; a click opens that day's posts and waiting items in the drawer, Escape returns to the cell, and a redraw before or after keeps focus on it" "q odd '(.talk.grid.tip | startswith(\"General · \")) and .talk.grid.sheet.title == \"General\" and .talk.grid.sheet.posts == 1 and .talk.grid.sheet.items == 8 and .talk.grid.sheet.focus == \"Close\" and .talk.grid.back and .talk.grid.afterRedraw and .talk.grid.redrawThenClose'"
 expect "Feeds: a name opens the loop's drawer: its Mission, latest impact, health, goal, who it works with, Orders now, then the Conversation, focus on Close, as wide as the phone" "q odd '.talk.sheet == \"shop1\" and .talk.sections == [\"Mission\", \"Latest impact\", \"Health\", \"Goal\", \"Works with\", \"Orders now\", \"Conversation\"] and .talk.bubbles > 0 and .talk.focus == \"Close\" and .talk.overflow <= 0 and .talk.inView'"
 expect "Feeds: the drawer is modal: the page behind it is inert, Tab stays inside, a redraw keeps focus and scroll" "q odd '.talk.inert and .talk.trapped and .talk.redraw.focus and .talk.redraw.top > 0'"
@@ -188,17 +177,13 @@ expect "Feeds: the composer turns a message into a prompt to copy" "q odd '.talk
 expect "every loop's drawer and row expansion draw, an unregistered one with no detail too" "q odd '.every == [] and .everyCount > 10'"
 expect "Feeds: Escape hides a relation tip shown by keyboard focus or hover first, then closes the drawer, with no page error" "q odd '.talk.tip.shown and .talk.tip.hidden and .talk.tip.open and .talk.tip.hover and .talk.tip.hoverHidden and .talk.tip.hoverOpen and .errors == []'"
 expect "Feeds: a fleet that said nothing says so" "q clique '.talk.rows == 0'"
-expect "a long name keeps its loop count in view" "q odd '.loops.countsVisible'"
-expect "a route shows 25 loops, then See all opens the rest in place" "q big '.loops.firstCard == 25 and .loops.firstCardAll == 30'"
-expect "Needs you shows 20 to look at"              "q big '.attention == 20'"
+expect "a long or right-to-left name keeps its squares in view" "q odd '.loops.inside'"
+expect "a big project opens to every loop by name" "q big '.loops.most == 40 and .loops.names == 70'"
 # the loop-health page, no registry: Today alone, every job listed, no New loop, nothing thrown
 P=$(tests/health-demo.sh "$AGENT_OPS_DIR/health") && perl -e 'alarm 30; exec @ARGV' node tests/dashboard.health.mjs "$P" > "$AGENT_OPS_DIR/health.json"
-expect "health: Today alone lists every job, offers no New loop, throws nothing and fits the phone" "jq -e '.title == \"Loop health\" and (.tabs | not) and .today and .loops > 0 and .newLoop == 0 and .sideways == 0 and .errors == []' \"$AGENT_OPS_DIR/health.json\" >/dev/null"
-expect "each loop that needs a look has a Fix that copies a prompt" "q big '.waiting.fix == 20'"
-expect "the glance counts loops and what waits, then the week's cost and who runs next" "q big '.waiting.glance[0:2] == [\"Loops\", \"Waiting on you\"]'"
-expect "a loop opened from Needs you opens its drawer, and Escape closes it" "q big '.back.loop != null and .back.closed'"
-expect "a big fleet's Factory on All projects offers its projects, most problems first, and draws the one picked" \
-  "q big '.factory.loops == 0 and .factory.note and .factory.picks == [\"Shop · 22 with a problem\", \"Blog · 40 loops\"] and .factory.picked == 30 and .errors == []'"
+expect "health: Today alone lists every job by what runs it, already open, offers no New loop, throws nothing and fits the phone" "jq -e '.title == \"Loop health\" and (.tabs | not) and .today and .loops > 0 and .loops == .want and .newLoop == 0 and .sideways == 0 and .errors == []' \"$AGENT_OPS_DIR/health.json\" >/dev/null"
+expect "a failing loop opens from its project's row and says so, with a Fix that copies a prompt; Escape closes it" "q big '.back.loop != null and (.back.working | startswith(\"No\")) and .back.fix and .back.closed'"
+expect "a big fleet's Factory draws every loop, and Problems only the failing ones" "q big '.factory.lanes == 70 and .factory.problems == 22 and .errors == []'"
 expect "acts: an item the page can act on offers 1, 3, 7 and 14 days, 1 picked, beside Extend and Dismiss; a PR offers none" \
   "q acts '.acts.opened.chips == [\"1d:true\", \"3d:false\", \"7d:false\", \"14d:false\"] and (.acts.opened.label | startswith(\"Extend to \")) and .errors == []'"
 expect "acts: Extend shows the new date at once, before the store has it, and writes {key, action, to, at}" \
@@ -208,7 +193,7 @@ expect "acts: Undo takes it back at once and deletes the row" "q acts '.acts.und
 expect "acts: a picked 3 days extends by 3" "q acts '.acts.three.store[0].to == .acts.want3'"
 expect "acts: a shut row has its own +1d and Dismiss; +1d extends at once and leaves an Undo" \
   "q acts '(.acts.first.side | length) == 2 and (.acts.first.side[0] | startswith(\"+1d, extend to \")) and .acts.first.side[1] == \"Dismiss\" and .acts.rowExtend.store[0].action == \"extend\" and .acts.rowExtend.side == [\"Undo\"]'"
-expect "acts: after +1d focus is on the row's own Undo, and its Undo puts focus back on +1d; the glance counts at once" "q acts '.acts.rowFocus == \"undo\" and .acts.rowUndoFocus == \"extend\" and .acts.rowExtend.badge == .acts.rowExtendAt'"
+expect "acts: after +1d focus is on the row's own Undo, and its Undo puts focus back on +1d; the count changes at once" "q acts '.acts.rowFocus == \"undo\" and .acts.rowUndoFocus == \"extend\" and .acts.rowExtend.badge == .acts.rowExtendAt'"
 expect "acts: a decision's Dismiss on its row opens it to ask once more" "q acts '.acts.rowAsk.confirm == \"Drops it with no decision taken.\"'"
 expect "acts: a decision's Dismiss asks once more, inline, and keeps it until Drop it" \
   "q acts '.acts.asked.confirm == \"Drops it with no decision taken.\" and (.acts.asked.titles | index(\"Pick a price\")) != null and .acts.askFocus and .acts.dropped.store[0].action == \"dismiss\" and (.acts.dropped.titles | index(\"Pick a price\")) == null'"
@@ -247,12 +232,11 @@ expect "note: the loop's drawer shows it in its conversation with an Undo, its o
 expect "note: a viewer who can't write gets no note box" "q readonly '.notes.readonly == 0'"
 expect "a plain local page offers no actions" "q odd '.acts.offered == false'"
 
-# a registry with a Parent column: one kind of line, one Parent row in a drawer, and a link that keeps pane and project
+# a registry with a Parent column: one Parent row in a drawer, and a link that keeps pane and project
 printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Parent | Delivers to | Role |\n|---|---|---|---|---|---|---|---|---|---|\n| boss | Ops | cloud | routine:boss | daily | | | you | | chief |\n| ops | Shop | cloud | routine:ops | daily | | | boss | | manager |\n| fix | Shop | cloud | routine:fix | daily | | | ops | | |\n| digest | Blog | cloud | routine:digest | daily | | | boss | you | |\n' > "$AGENT_OPS_DIR/REGISTRY.md"
 python3 fleet/fleet.py >/dev/null && cp "$AGENT_OPS_DIR/fleet/dashboard.html" "$AGENT_OPS_DIR/tree.html"
 perl -e 'alarm 30; exec @ARGV' node tests/dashboard.tree.mjs "$AGENT_OPS_DIR/tree.html" > "$AGENT_OPS_DIR/tree.json"
 t() { jq -e "$1" "$AGENT_OPS_DIR/tree.json" >/dev/null; }
-expect "tree: no choice of lines, and the help names Parent" "t '.lines.seg == true and (.lines.help | startswith(\"Parent: \"))'"
 expect "tree: a loop's drawer names its parent once, one icon, not three" "t '.drawer == [\"Parent ops\"]'"
 expect "link: #project=Blog opens Blog" "t '.opened.project == \"Blog\" and .opened.feeds == false'"
 expect "link: a picked project and pane go after the #, and a refresh keeps both" "t '.picked.hash == \"#feeds&project=Shop\" and .reloaded == .picked'"
@@ -269,31 +253,41 @@ expect "faces: fine blinks, glances and fidgets; working bobs and works its prop
 expect "faces: with reduced motion nothing moves and every pose holds" "fc '[.still.poses[] | .eye, .glance, .body, .work, .wave, .drift, .hop] | map(select(. != null)) | all(. == \"none\")' && fc '.still.poses.fail.flag and .still.poses.pause.zz and .still.poses.win.sparks == 2'"
 expect "faces: every demo loop looks different, no two loops of a project share a shirt (or once all are worn, a shirt and hat; past 56, no face repeats), Shuffle picks a free one, each keeps its own time, a failing loop's face is down, every pose stays on its grid and only a healthy loop's comeback is a win" "fc '.moving.big == {shirts: 8, pairs: 56, faces: 70} and .moving.shuffle and .moving.clash == [] and .moving.fits == [] and .moving.wins == [\"win\", \"ok\", \"ok\", \"ok\"] and .moving.distinct == .moving.rows and .moving.times > (.moving.rows / 2) and .moving.failing and .moving.sideways == 0'"
 expect "faces: a loop's drawer opens on its face, big, with its mood in a word; nothing threw" "fc '.moving.hero == {first: true, size: \"112\", mood: \"Down\", sideways: 0} and .errors == []'"
+# the first screen: the headline, the products, what needs you, and moving between loops
+perl -e 'alarm 60; exec @ARGV' node tests/dashboard.first.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/first.json"
+fs() { jq -e "$1" "$AGENT_OPS_DIR/first.json" >/dev/null; }
+expect "first: the headline is how far the first product with a goal is from it" "fs '[.desk, .phone][] | .lede == \"Shop is 6 from your goal of 40\"'"
+expect "first: the products in the settings' order, each with its number, its goal and floor, or that it has none" "fs '[.desk, .phone][] | .products == [[\"Shop\", \"34 orders a week\", \"Goal 40. Holding its 30 floor\"], [\"Blog\", \"\$1,251 from readers a month\", \"No goal set\"], [\"Mobile app\", \"No business number yet\", null]]'"
+expect "first: every other project is behind the scenes, trouble first, and the week's cost last" "fs '.desk.behind[-1] == \"Claude cost this week\" and (.desk.behind | index(\"Ops\")) != null and (.desk.behind | index(\"Shop\")) == null'"
+expect "first: three things need you: a pressing kind within a week, then the nearest date, a decision before a to-do" "fs '[.desk, .phone][] | .top == [\"Replace the shop'\"'\"'s old API token\", \"A stockist asks for a price list\", \"Free returns for gift orders\"] and .rest == \"3 more waiting, 1 due by tomorrow\"'"
+expect "first: an item opens on your move, before its background" "fs '.desk.move | startswith(\"Your move: \")'"
+expect "first: on a phone what needs you comes before the products; nothing is wider than the screen" "fs '.phone.needsFirst and (.desk.needsFirst | not) and .desk.sideways == 0 and .phone.sideways == 0'"
+expect "panel: Next and Previous, and the right and left arrow keys, walk the project's loops in the order of its squares, round the end" "fs '[.desk, .phone][] | .walk.names[0:3] == .walk.seen and .walk.back == .walk.names[1] and .walk.round == .walk.names[-1]'"
+expect "panel: More stays open from loop to loop, the arrows leave a text field alone, and Escape returns to the loop's name" "fs '[.desk, .phone][] | (.walk.more | . == [false, true]) and .walk.typing and .walk.focus'"
+expect "panel: it answers whether the loop works and what its number is" "fs '.desk.answers == [\"Is it working?\", \"Its number\"] and .desk.number == \"34 orders a week\"'"
+expect "first: with no products in the settings every project is a row, and the headline is what needs a look" "fs '.plain.heads == [\"Needs you\", \"Loops\"] and (.plain.lede | test(\"^[0-9]+ loops? needs? a look$\"))'"
+expect "first: nothing threw" "fs '.errors == []'"
 # search on Today and the Review tab, at desktop and phone width
 perl -e 'alarm 60; exec @ARGV' node tests/dashboard.review.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/review.json"
 rv() { jq -e "$1" "$AGENT_OPS_DIR/review.json" >/dev/null; }
 expect "search: Cmd or Ctrl+K from another tab opens Today with the search focused" "rv '[.desk, .phone][] | .key.pane == \"today\" and .key.focused == \"find\"'"
-expect "search: a query keeps only the loops and Needs you rows it matches; the glance stays whole" "rv '[.desk, .phone][] | .growth.loops == [\"shop-growth\"] and .growth.attn == [\"shop-growth\"] and .growth.glance == .all.glance'"
-expect "search: with no match each list says so" "rv '.desk.none.empty == [\"No loop that needs a look matches.\", \"Nothing waiting on you matches.\", \"No loop matches “zzzz”.\"]'"
-expect "search: Escape clears it and every loop comes back; with a drawer open, / leaves the keyboard to the drawer" "rv '[.desk, .phone][] | .cleared.q == \"\" and (.cleared.loops | length) == (.all.loops | length) and .drawer.sheet and .drawer.focused != \"find\"'"
+expect "search: a query shows the loops and waiting items it matches in place of the first screen" "rv '[.desk, .phone][] | .growth.loops == [\"shop-growth\"] and .growth.items == 0 and (.growth.first | not) and .item.items == 1 and .all.first'"
+expect "search: with no match it says so" "rv '.desk.none.empty == [\"Nothing matches “zzzz”.\"]'"
+expect "search: Escape clears it and the first screen comes back; with a drawer open, / leaves the keyboard to the drawer" "rv '[.desk, .phone][] | .cleared.q == \"\" and (.cleared.loops | length) == 0 and .cleared.first and .drawer.sheet and .drawer.focused != \"find\"'"
 expect "review: the last 7 days of reports, newest first by day, each with its 3-line gist, counted on the tab" "rv '[.desk, .phone][] | .first.badge == \"12\" and .first.rows == 12 and .first.days[0:2] == [\"Today\", \"Yesterday\"] and (.first.days | length) == 6 and .first.gist and (.first.label | startswith(\"Looks good, \")) and .first.sideways == 0'"
 expect "review: Looks good clears one, counts it out and moves focus to the next; a reload keeps it and the link opens Review" "rv '[.desk, .phone][] | .one.badge == \"11\" and .one.rows == 11 and .one.focus == \"ok\" and .one.more == \"Show 1 read\" and .kept.badge == \"11\" and .hash == \"#review\"'"
 expect "review: a report two loops share is one item naming both; Mark unread puts focus on the one put back; Feeds keeps a loop's newest report only" "rv '[.desk, .phone][] | .first.shared > 0 and .undone.focusKey == .undone.want and .feeds'"
 expect "review: blocked storage still clears for the page's life, and a reader behind the builder's time zone sees today's reports as Today" "rv '.odd.first.days[0] == \"Today\" and (.odd.first.days | map(select(. == \"Today\")) | length) == 1 and .odd.one.badge == ((.odd.first.badge | tonumber) - 1 | tostring)'"
-expect "search: Cmd+K from the expanded graph closes it and focuses the search" "rv '.desk.big.pane == \"today\" and .desk.big.focused == \"find\" and (.desk.big.inert | not)'"
 expect "review: the read ones show on request, and Mark unread puts one back; nothing threw" "rv '[.desk, .phone][] | .shown.read == 1 and .undone.badge == \"12\" and .undone.read == 0' && rv '.errors == []'"
-# the Factory's three views: Graph, List and Timeline, at desktop and phone width
+# the Factory's timeline, at desktop and phone width
 perl -e 'alarm 60; exec @ARGV' node tests/dashboard.views.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/views.json"
 v() { jq -e "$1" "$AGENT_OPS_DIR/views.json" >/dev/null; }
-expect "views: the Factory opens on the Graph with its lines; on a phone, on the List, with no Graph to pick" "v '.desk.first.views == [\"Graph:true\", \"List:false\", \"Timeline:false\"] and .desk.first.graph and .desk.first.lines and .phone.first.views == [\"List:true\", \"Timeline:false\"] and .phone.first.routes > 0'"
-expect "views: the Timeline has a lane for every loop, each named with what it shows, a now line and a key; no lines to pick" "v '[.desk, .phone][] | .timeline.lanes == .loops and .timeline.named and .timeline.now and .timeline.key == [\"Passed\", \"Failed\", \"Next run\", \"Due, not run\"] and (.timeline.lines | not) and .timeline.sideways == 0'"
-expect "views: a lane opens its loop's drawer, Escape gives focus back to the lane after a minute's redraw, the next keeps it there, and the view survives a reload" "v '[.desk, .phone][] | .opened != null and .focus and .minute and .kept'"
+expect "views: the Timeline has a lane for every loop, each named with what it shows, a now line and a key" "v '[.desk, .phone][] | .timeline.lanes == .loops and .timeline.named and .timeline.now and .timeline.key == [\"Passed\", \"Failed\", \"Next run\", \"Due, not run\"] and .timeline.sideways == 0'"
+expect "views: a lane opens its loop's drawer, Escape gives focus back to the lane after a minute's redraw, the next keeps it there" "v '[.desk, .phone][] | .opened != null and .focus and .minute' && v '.errors == []'"
 expect "views: the Timeline's hours are the viewer's own whole hours, half an hour off UTC too, and its runs an hour are named" "v '[.desk, .phone][] | .timeline.hours and (.timeline.load | test(\"^(Runs an hour, the most [0-9]+ at [0-9]{2}:00|No runs in this window)$\"))'"
 expect "views: a silent loop due before the window gets its mark at the left edge, named with the day it was due" "v '[.desk, .phone][] | .late.left == \"0%\" and .late.title == .late.want'"
-expect "views: the canvas takes keyboard focus only with a graph in it" "v '.desk.first.canvasStop == 0 and .desk.timeline.canvasStop == -1 and .desk.list.canvasStop == -1 and .phone.first.canvasStop == -1'"
-expect "views: the List shows the routes on desktop too, with no lines to pick and help on how it groups, and nothing threw" "v '.desk.list.routes > 0 and (.desk.list.graph | not) and (.desk.list.lines | not) and (.desk.list.help | startswith(\"Read by: \")) and .desk.timeline.help == null and .errors == []'"
 c() { jq -e "$1" "$AGENT_OPS_DIR/cost.json" >/dev/null; }
-expect "cost: the glance shows this week's cost, and the window opens on it with last week and 30 days" "c '(.pill | test(\"^This week\\\\\$[0-9]+Claude cost\$\")) and .week.title == \"Cost\" and (.week.vs | test(\"last week, (up|down) [0-9]+% · \\\\\$[0-9]+ in the last 30 days\$\"))'"
+expect "cost: the first screen shows this week's cost, and the window opens on it with last week and 30 days" "c '(.pill | test(\"^Claude cost this week\\\\\$[0-9]+\$\")) and .week.title == \"Cost\" and (.week.vs | test(\"last week, (up|down) [0-9]+% · \\\\\$[0-9]+ in the last 30 days\$\"))'"
 expect "cost: a bar a day for 30 days, the last 7 in colour" "c '.week.bars == 30 and .week.now == 7'"
 expect "cost: a run over 3x its usual and money on failed runs are flagged" "c '(.week.flags[0] | startswith(\"shop-daily-ops: its last run cost \$4.10, over 3 times its usual\")) and (.week.flags[1] | test(\"went on [0-9]+ failed runs? this week, most in \"))'"
 expect "cost: by loop, project and model, dearest first; the loops add up to the 30 days" "c '(.month.lists | keys) == [\"By Claude model\", \"By loop\", \"By project\"] and (.month.lists[] | map(.[1]) | . == (sort | reverse)) and ((.month.lists[\"By loop\"] | map(.[1]) | add) - (.month.vs | capture(\"(?<n>[0-9,]+) in the last 30\").n | gsub(\",\"; \"\") | tonumber) | fabs < 1)'"
@@ -302,17 +296,17 @@ expect "cost: a loop opens its drawer, Back returns to Cost, Escape closes; Flee
 expect "cost: says once what the cost is and isn't; no page errors; nothing wider than the phone" "c '(.week.note | test(\"API-equivalent.*Paid APIs\")) and .errors == [] and .week.width == 0 and .month.width == 0'"
 
 # a loop mid-run, on the same demo: its tile glows, its face bobs and blinks, a bar fills toward its usual length, and it
-# stops once the builder's trust in the run runs out, at phone width, on the desktop graph and with reduced motion
+# stops once the builder's trust in the run runs out, at phone width, on the desktop and with reduced motion
 perl -e 'alarm 90; exec @ARGV' node tests/dashboard.busy.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/busy.json"
 b() { jq -e "$1" "$AGENT_OPS_DIR/busy.json" >/dev/null; }
 expect "busy: two running loops shine green like a failing one does red, and their faces bob and work their prop, on the phone; the one whose trust ran out before the page opened doesn't" "b '.phone.busy == [\"blog-writer\", \"shop-daily-ops\"] and .phone.faces == 2 and [.phone.glow, .phone.bob, .phone.work] == [\"fx-shine\", \"fx-bob\", \"fx-work\"]'"
 expect "busy: a bar fills toward the usual length, and slides once a run is past it; the tooltip says since when and how long it usually takes" "b '.phone.bars == [\"fx-prog\", \"fx-prog over\"] and (.phone.title | test(\"^Running now, since [0-9]{2}:[0-9]{2}, usually about [0-9]+ min\$\"))'"
 expect "busy: a run stops glowing by itself once its trust runs out, with no new data, and no row changes size" "b '.later.busy == [\"shop-daily-ops\"] and .later.faces == 1 and .later.size == .phone.size'"
-expect "busy: the desktop graph's chips pulse green as failing ones pulse red, and its zoom survives the redraw; reduced motion keeps the green marks and bar, with nothing moving" "b '(.desktop.busy | length == 2) and .desktop.pulse == \"fx-pulse-ok\" and .desktop.kept == {busy: [\"shop-daily-ops\"], zoom: true}' && b '.still.busy == .phone.busy and [.still.glow, .still.bob, .still.work] == [\"none\", \"none\", \"none\"]'"
+expect "busy: a running loop's square pulses with its row shut; reduced motion keeps the green marks and bar, with nothing moving" "b '.shut == {live: 2, pulse: \"fx-live\"} and .still.busy == .phone.busy and [.still.glow, .still.bob, .still.work] == [\"none\", \"none\", \"none\"]'"
 expect "busy: no page errors; nothing wider than the phone" "b '.errors == [] and .phone.width == 0 and .still.width == 0'"
 
 # the project lens, on the demo with made-up code health for Shop: a chip a project with a codebase, its strip above its
-# loops with the loops it only reaches dimmed, numbers as written, Not measured where there's no source, at phone width and desktop
+# loops, numbers as written, Not measured where there's no source, at phone width and desktop
 python3 - "$AGENT_OPS_DIR/demo" <<'P'
 import json, os, sys
 d = sys.argv[1]; os.environ.update(AGENT_OPS_DIR=d, FLEET_CONFIG=f"{d}/fleet.json"); sys.path.insert(0, "fleet")
@@ -328,10 +322,9 @@ html(load("loops")["rows"], load("waiting")["rows"], load("loops")["meta"], "Loo
 P
 perl -e 'alarm 60; exec @ARGV' node tests/dashboard.code.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/code.json"
 k() { jq -e "$1" "$AGENT_OPS_DIR/code.json" >/dev/null; }
-expect "lens: All and each project with a codebase; All shows no strip and dims nothing" "k '.phone.chips == [\"All\", \"Shop\"] and .phone.views.All.repos == [] and .phone.views.All.dim == 0'"
+expect "lens: All and each project with a codebase; All shows no strip and every loop, a project its own" "k '.phone.chips == [\"All\", \"Shop\"] and .phone.views.All.repos == [] and .phone.views.Shop.lanes == 10 and .phone.views.All.lanes == 31'"
 expect "lens: Shop shows its repo, the four numbers as written and Not measured with no incident source" "k '.desktop.views.Shop.repos == [\"shop\"] and .desktop.views.Shop.tiles == [\"Deploys a week: 12.5\", \"Lead time: 24 min\", \"Change failure: 4.2%\", \"Time to restore: Not measured\"]'"
 expect "lens: the factory line and hotspots, the undone one flagged; the pick is in the link and the chip" "k '(.phone.views.Shop.facts | test(\"63% first-pass A of 40 graded.*2 founder PRs open, oldest 9 days.*98% CI passed on main.*1[.]25 loop cost per merged PR.*30% of merges by loops, the rest by sessions.*Sessions branched from fix/ 4\")) and .phone.views.Shop.hot == 2 and .phone.views.Shop.flagged == 1 and .phone.views.Shop.link == \"#factory&project=Shop\" and .phone.views.Shop.pressed == \"Shop\"'"
-expect "lens: loops outside Shop that its chains reach are dimmed, its own stay bright" "k '.desktop.views.Shop.dim > 0 and .desktop.views.Shop.bright > 0 and .phone.views.Shop.dim > 0'"
 expect "lens: a repo's card is folded to its title row, and a click opens it to its numbers" "k 'all(.phone.views.Shop, .desktop.views.Shop; .closed == [{open: false, rows: [\"SUMMARY\"]}] and .opened[0].open and (.opened[0].rows | index(\"DIV\")))'"
 expect "lens: no page errors; nothing wider than the phone" "k '.errors == [] and all(.phone.views[]; .sideways == 0)'"
 

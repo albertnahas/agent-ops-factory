@@ -1,5 +1,5 @@
 // Opens a dashboard, picks each project in the lens at phone width and on the desktop, and prints one JSON line: the
-// lens chips, for each pick the code strip's repos and its tiles' numbers, the loops dimmed and bright, the hotspots,
+// lens chips, for each pick the code strip's repos and its tiles' numbers, the loops drawn, the hotspots,
 // page errors and how far the page scrolls sideways. Usage: node tests/dashboard.code.mjs <dashboard.html> [shots folder]
 // A shots folder gets a screenshot of each view and the phone journey's video.
 const pw = await import(process.env.PLAYWRIGHT || 'playwright').catch(() => null);
@@ -28,7 +28,7 @@ for (const [name, viewport] of [['phone', {width: 390, height: 844}], ['desktop'
       tiles: [...document.querySelectorAll('.fx-dora > div')].slice(0, 4).map((t) => t.children[0].textContent + ': ' + t.children[1].textContent),
       facts: [...document.querySelectorAll('.fx-cfacts > span')].map((x) => x.textContent).join(' | '),
       hot: document.querySelectorAll('.fx-hot li').length, flagged: document.querySelectorAll('.fx-hot .bad').length,
-      dim: document.querySelectorAll('.fx-fnode.dim, .fx-lrow.dim').length, bright: document.querySelectorAll('.fx-fnode:not(.dim)[data-tone], .fx-lrow:not(.dim)').length,
+      lanes: document.querySelectorAll('.fx-tl-row').length,
       link: location.hash, sideways: document.documentElement.scrollWidth - innerWidth}));
     Object.assign(views[chip], {closed, opened});
   }

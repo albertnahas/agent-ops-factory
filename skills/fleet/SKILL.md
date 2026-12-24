@@ -16,7 +16,8 @@ Observe, don't change: never edit, reload or unload a job the user already runs 
 3. Draft `OPS/REGISTRY.md` from `FACTORY/fleet/REGISTRY.example.md`: one row per loop, from each job's plist or crontab line, its log files and the script it runs. A job with no model in it that runs all the time or only watches goes under Services. Fill **Parent** from `FACTORY/docs/LOOP_CATALOG.md` and what the job's script reads. Leave a cell empty rather than guess, and say which ones you couldn't fill. Leave Role blank: "Budgets" in `FACTORY/docs/FACTORY_PLAYBOOK.md` says when a fleet names a chief of staff.
 4. Show the user the table and get their yes before you write it.
 5. Keep it fresh: offer a launchd job (macOS) or crontab line running `python3 FACTORY/fleet/fleet.py` every 30 minutes, and on their yes add it and its Services row.
-6. Build and open: `python3 FACTORY/fleet/fleet.py && open OPS/fleet/dashboard.html` (`xdg-open` on Linux).
+6. Ask which projects are products and which loop's Good is each one's number, and write `products` in `OPS/fleet.json` (`FACTORY/fleet/README.md`, Factory): the page leads with them.
+7. Build and open: `python3 FACTORY/fleet/fleet.py && open OPS/fleet/dashboard.html` (`xdg-open` on Linux).
 
 To give loops a ledger, their runners call `KIT/bin/claude-run` instead of `claude -p`, end with `KIT/bin/ops-check -- <check>`, and export `OPS_LOOP=<registry name>`. Offer this per loop; don't rewrite runners on your own.
 
