@@ -52,7 +52,7 @@ for (const [name, viewport] of [['desk', {width: 1280, height: 900}], ['phone', 
     await page.click('#about-btn'); await settle(page); out.foot = await page.textContent('#foot'); await page.click('#about-btn');
     out.plain = await page.evaluate(() => { dash.data('loops').meta.find((m) => m.label === 'Products').value = '[]'; ['lede', 'products', 'behind-scenes'].forEach((d) => dash.draw(d));
       const rows = dash.data('loops').data, was = rows.map((r) => [r.status, r.kpi]), say = (f) => { rows.forEach((r) => { if (!NOT_LOOP.includes(r.project)) r.status = 'healthy'; r.kpi = null; }); f(); dash.draw('lede'); return document.querySelector('.fx-lede').textContent; };
-      const fine = [say(() => { rows.find((r) => r.project === 'Service').status = 'failing'; }), say(() => { rows.forEach((r) => { if (r.project === 'Service') r.status = 'service'; }); realLoops()[0].kpi = 'below'; }), say(() => {})];
+      const fine = [say(() => { rows.find((r) => r.project === 'Service').status = 'silent'; }), say(() => { rows.forEach((r) => { if (r.project === 'Service') r.status = 'service'; }); realLoops()[0].kpi = 'below'; }), say(() => {})];
       rows.forEach((r, i) => { [r.status, r.kpi] = was[i]; }); dash.draw('lede');
       return {fine, lede: document.querySelector('.fx-lede').textContent, heads: [...document.querySelectorAll('#first h2:not(.fx-lede)')].map((h) => h.textContent)}; });
   }

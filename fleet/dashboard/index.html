@@ -1705,7 +1705,7 @@ dash.draw('lede', (e) => {
   const l = dash.data('loops'); e.textContent = ''; if (l.status !== 'ok') return;
   const rows = products().map((p) => [p, headline(p)]).filter(([, r]) => measured(r)), aim = rows.find(([, r]) => typeof r.target_value === 'number'), low = rows.find(([, r]) => r.kpi === 'below');
   const real = realLoops(), several = (n, one, many) => n && n + (n === 1 ? one : many), n = several(real.filter((r) => URGENT.includes(r.status)).length, ' loop needs a look', ' loops need a look')
-    || several(scoped(l.data).filter((r) => r.project === 'Service' && r.status === 'failing').length, ' service needs a look', ' services need a look')
+    || several(scoped(l.data).filter((r) => r.project === 'Service' && URGENT.includes(r.status)).length, ' service needs a look', ' services need a look')
     || several(real.filter((r) => r.kpi === 'below').length, ' loop is below its floor', ' loops are below their floor');
   if (aim) { const [p, r] = aim, goal = 'your goal of ' + amount(r, r.target_value);
     e.textContent = p + (r.target_state === 'met' ? ' reached ' + goal : ' is ' + amount(r, Math.abs(r.target_value - r.kpi_value)) + (lower(r) ? ' over ' : ' from ') + goal);
@@ -1753,7 +1753,7 @@ dash.draw('behind-scenes', (box) => keepFocus(box, () => {
   const l = dash.data('loops'); box.replaceChildren(); if (l.status !== 'ok') return;
   const names = products(), rest = groupBy(realLoops().filter((r) => !names.includes(r.project)), groupOf), urgent = (rs) => rs.filter((r) => URGENT.includes(r.status)).length;
   const rows = [...rest].sort(([a, ra], [b, rb]) => urgent(rb) - urgent(ra) || rb.length - ra.length || a.localeCompare(b)).map(([p]) => groupRow(p, inGroup(p, rest.get(p))));
-  const jobs = inGroup('Services and one-off jobs', scoped(l.data)), down = jobs.filter((r) => r.status === 'failing');
+  const jobs = inGroup('Services and one-off jobs', scoped(l.data)), down = jobs.filter((r) => URGENT.includes(r.status));
   if (health() && jobs.length) rows.push(groupRow('Services and one-off jobs', jobs)); else if (down.length) rows.unshift(groupRow('Services', down));
   const c = dash.data('costs');
   if (c.status === 'ok' && c.data.length) { const b = el('button', 'fx-phead fx-pcost'); b.type = 'button'; b.dataset.back = 'costs:'; b.append(el('span', '', 'Claude cost this week'), el('b', '', dollars(total(scoped(c.data).filter(thisWeek)))), icon('right', 16, 'chev'));
@@ -1774,7 +1774,7 @@ const WORKING = {healthy: 'Yes', ran: 'It ran, but nothing checks the result', p
   'no check': 'Unknown, nothing checks it', 'no runs yet': 'It hasn’t run yet', 'no record': 'Unknown, it leaves no run record', service: 'Yes'};
 const loopAnswers = (r) => {
   const dl = el('dl', 'fx-ans'), ask = (q, ...a) => { const dd = el('dd'); dd.append(...a.filter(Boolean)); dl.append(el('dt', '', q), dd); };
-  const bad = URGENT.includes(r.status) || (r.project === 'Service' && r.status === 'failing'), said = el('b', '', r.status === 'service' && r.result !== 'pass' ? 'Unknown, nothing checks it' : WORKING[r.status] || LABEL[r.status]);
+  const bad = URGENT.includes(r.status), said = el('b', '', r.status === 'service' && r.result !== 'pass' ? 'Unknown, nothing checks it' : WORKING[r.status] || LABEL[r.status]);
   if (bad) said.dataset.tone = TONE[r.status];
   const why = bad && reason(r), fix = bad && el('div', 'fx-acts'); if (fix) fix.append(copyBtn(fixPrompt(r), 'Fix'));
   ask('Is it working?', said, r.history && hist(r.history), why && el('p', '', why.length > 160 ? why.slice(0, 159).trimEnd() + '…' : why), fix);
@@ -1863,8 +1863,8 @@ dash.draw('svc-list', (ul) => {
 });
 dash.draw('svc-count', (e) => {
   const l = dash.data('loops'); if (l.status !== 'ok') { e.textContent = '—'; return; }
-  const s = scoped(l.data).filter((r) => NOT_LOOP.includes(r.project)), bad = s.filter((r) => r.status === 'failing').length;
-  e.textContent = s.length + (bad ? ', ' + bad + ' failing' : '');
+  const s = scoped(l.data).filter((r) => NOT_LOOP.includes(r.project)), bad = s.filter((r) => URGENT.includes(r.status)).length;
+  e.textContent = s.length + (bad ? ', ' + bad + (bad === 1 ? ' needs' : ' need') + ' a look' : '');
 });
 
 const problem = (r) => ['failing', 'silent', 'chronic', 'no check'].includes(r.status) || !r.read_by || !!(r.supervisor_issue || r.escalation_issue);

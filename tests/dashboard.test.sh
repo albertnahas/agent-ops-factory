@@ -271,7 +271,7 @@ expect "first: the i button's panel says what the numbers cover and which regist
 expect "first: a walk from the Factory gives focus back to its lane, and a project picked there is the one Today shows" "fs '.lane and .scoped == [\"Blog\"]'"
 expect "search: it finds a service, and a redraw keeps focus on the row" "fs '.service == {rows: [\"payments-watch\"], kept: true}'"
 expect "first: small numbers keep their digits, and a service nothing checks doesn't say it works" "fs '.small == \"Shop is 0.04 from your goal of 5\" and (.unchecked | startswith(\"Unknown\"))'"
-expect "first: a failing service, then a loop below its Floor, comes before every loop being fine" "fs '.plain.fine | (.[0] | test(\"^[0-9]+ services? needs? a look$\")) and .[1] == \"1 loop is below its floor\" and .[2] == \"Every loop is fine\"'"
+expect "first: a service in trouble, then a loop below its Floor, comes before every loop being fine" "fs '.plain.fine | (.[0] | test(\"^[0-9]+ services? needs? a look$\")) and .[1] == \"1 loop is below its floor\" and .[2] == \"Every loop is fine\"'"
 expect "first: nothing threw" "fs '.errors == []'"
 # search on Today and the Review tab, at desktop and phone width
 perl -e 'alarm 60; exec @ARGV' node tests/dashboard.review.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/review.json"
