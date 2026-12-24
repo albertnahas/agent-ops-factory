@@ -115,6 +115,10 @@ if (acts.offered) {
   const size = page.viewportSize(); await page.setViewportSize({width: 1280, height: 900}); await frames();
   acts.deskOverflow = await wide();
   await page.setViewportSize(size); await frames();
+  await page.locator('.fx-sheet .fx-pend [data-undo]').last().click(); await settle(1); await close();
+  await page.fill('#find', 'invoice'); await frames(); await page.click('#found .fx-row'); await page.click('#found [data-dismiss]'); await settle(2);
+  acts.search = await page.evaluate(() => ({rows: document.querySelectorAll('#found .fx-row').length, undo: [...document.querySelectorAll('#found .fx-pend li')].filter((li) => li.textContent.includes('invoice') && li.querySelector('[data-undo]')).length}));
+  await page.fill('#find', ''); await frames();
   }
   await close();
 }

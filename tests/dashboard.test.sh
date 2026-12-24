@@ -181,7 +181,7 @@ expect "a long or right-to-left name keeps its squares in view" "q odd '.loops.i
 expect "a big project opens to every loop by name" "q big '.loops.most == 40 and .loops.names == 70'"
 # the loop-health page, no registry: Today alone, every job listed, no New loop, nothing thrown
 P=$(tests/health-demo.sh "$AGENT_OPS_DIR/health") && perl -e 'alarm 30; exec @ARGV' node tests/dashboard.health.mjs "$P" > "$AGENT_OPS_DIR/health.json"
-expect "health: Today alone lists every job by what runs it, already open, offers no New loop, throws nothing and fits the phone" "jq -e '.title == \"Loop health\" and (.tabs | not) and .today and .loops > 0 and .loops == .want and .newLoop == 0 and .sideways == 0 and .errors == []' \"$AGENT_OPS_DIR/health.json\" >/dev/null"
+expect "health: Today alone lists every job by what runs it, already open, offers no New loop, throws nothing and fits the phone" "jq -e '.title == \"Loop health\" and (.tabs | not) and .today and .loops > 0 and .loops == .want and .jobs > 0 and .newLoop == 0 and .sideways == 0 and .errors == []' \"$AGENT_OPS_DIR/health.json\" >/dev/null"
 expect "a failing loop opens from its project's row and says so, with a Fix that copies a prompt; Escape closes it" "q big '.back.loop != null and (.back.working | startswith(\"No\")) and .back.fix and .back.closed'"
 expect "a big fleet's Factory draws every loop, and Problems only the failing ones" "q big '.factory.lanes == 70 and .factory.problems == 22 and .errors == []'"
 expect "acts: an item the page can act on offers 1, 3, 7 and 14 days, 1 picked, beside Extend and Dismiss; a PR offers none" \
@@ -201,6 +201,7 @@ expect "acts: a dismissed item goes, the badge counts it out, two wait" \
   "q acts '(.acts.two.titles | index(\"Send the invoice\")) == null and .acts.two.badge == \"2\" and (.acts.two.pending | startswith(\"2 actions waiting\")) and (.acts.two.store | length) == 2'"
 expect "acts: an applied dismiss stays hidden until the rebuilt data lands" "q acts '(.acts.first.titles | index(\"Already gone\")) == null and (.acts.first.titles | index(\"Renew the domain\")) != null'"
 expect "acts: a result the queue had changed under says to act again" "q acts '.acts.first.late | length == 1 and (.[0] | test(\"^Extend to [0-9]+ [A-Z][a-z]+. Changed since you acted. Act again.$\"))'"
+expect "acts: a dismiss from search shows what waits, with an Undo" "q acts '.acts.search == {rows: 0, undo: 1}'"
 expect "acts: nothing wider than the phone or the desktop, no page errors" "q acts '.acts.overflow <= 0 and .acts.deskOverflow <= 0 and .errors == []'"
 expect "acts: a viewer who can't write sees a pending action with no Undo, Extend or Dismiss, and no page error" \
   "q readonly '.acts.readonly.controls == 0 and (.acts.readonly.pending | startswith(\"Due \")) and .errors == []'"
@@ -267,6 +268,10 @@ expect "panel: More stays open from loop to loop, the arrows leave a text field 
 expect "panel: it answers whether the loop works and what its number is" "fs '.desk.answers == [\"Is it working?\", \"Its number\"] and .desk.number == \"34 orders a week\"'"
 expect "first: with no products in the settings every project is a row, and the headline is what needs a look" "fs '.plain.heads == [\"Needs you\", \"Loops\"] and (.plain.lede | test(\"^[0-9]+ loops? needs? a look$\"))'"
 expect "first: the i button's panel says what the numbers cover and which registry, with nothing left blank" "fs '(.foot | test(\"cover [0-9]{4}.* to [0-9]{4}\")) and (.foot | test(\"REGISTRY.md\")) and (.foot | contains(\"—\") | not)'"
+expect "first: a walk from the Factory gives focus back to its lane, and a project picked there is the one Today shows" "fs '.lane and .scoped == [\"Blog\"]'"
+expect "search: it finds a service, and a redraw keeps focus on the row" "fs '.service == {rows: [\"payments-watch\"], kept: true}'"
+expect "first: small numbers keep their digits, and a service nothing checks doesn't say it works" "fs '.small == \"Shop is 0.04 from your goal of 5\" and (.unchecked | startswith(\"Unknown\"))'"
+expect "first: a failing service, then a loop below its Floor, comes before every loop being fine" "fs '.plain.fine | (.[0] | test(\"^[0-9]+ services? needs? a look$\")) and .[1] == \"1 loop is below its floor\" and .[2] == \"Every loop is fine\"'"
 expect "first: nothing threw" "fs '.errors == []'"
 # search on Today and the Review tab, at desktop and phone width
 perl -e 'alarm 60; exec @ARGV' node tests/dashboard.review.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/review.json"
@@ -284,7 +289,7 @@ expect "review: the read ones show on request, and Mark unread puts one back; no
 perl -e 'alarm 60; exec @ARGV' node tests/dashboard.views.mjs "$AGENT_OPS_DIR/demo/fleet/dashboard.html" > "$AGENT_OPS_DIR/views.json"
 v() { jq -e "$1" "$AGENT_OPS_DIR/views.json" >/dev/null; }
 expect "views: the Timeline has a lane for every loop, each named with what it shows, a now line and a key" "v '[.desk, .phone][] | .timeline.lanes == .loops and .timeline.named and .timeline.now and .timeline.key == [\"Passed\", \"Failed\", \"Next run\", \"Due, not run\"] and .timeline.sideways == 0'"
-expect "views: a lane opens its loop's drawer, Escape gives focus back to the lane after a minute's redraw, the next keeps it there" "v '[.desk, .phone][] | .opened != null and .focus and .minute' && v '.errors == []'"
+expect "views: a lane opens its loop's drawer, Escape gives focus back to the lane after a minute's redraw, the next keeps it there" "v '[.desk, .phone][] | .opened != null and .focus and .minute and .stays' && v '.errors == []'"
 expect "views: the Timeline's hours are the viewer's own whole hours, half an hour off UTC too, and its runs an hour are named" "v '[.desk, .phone][] | .timeline.hours and (.timeline.load | test(\"^(Runs an hour, the most [0-9]+ at [0-9]{2}:00|No runs in this window)$\"))'"
 expect "views: a silent loop due before the window gets its mark at the left edge, named with the day it was due" "v '[.desk, .phone][] | .late.left == \"0%\" and .late.title == .late.want'"
 c() { jq -e "$1" "$AGENT_OPS_DIR/cost.json" >/dev/null; }

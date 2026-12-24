@@ -279,15 +279,12 @@ button.fx-gcell:focus-visible { outline: 2px solid var(--color-fg); outline-offs
 .fx-list > li.fx-all { grid-column: 1 / -1; }
 .fx-group > span + span { flex: none; }
 .fx-group small { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--color-fg-muted); margin-left: 8px; }
-#factory-card { --sec: var(--fx-c0, var(--color-fg-muted)); overflow: clip; }
 .fx-factory { position: relative; min-height: 120px; }
 .fx-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fx-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--color-fg) 7%, transparent); }
 .fx-seg .fx-ltog { border: 0; border-radius: 6px; }
 .fx-seg .fx-ltog[aria-pressed="true"] { background: var(--fx-card); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
 .fx-plain { padding: 0; }
-#factory-card { padding: 0; overflow: clip; position: relative; }
-#factory-card.cv-big { overflow: visible; }
 .fx-disc details + details { border-top: 1px solid var(--color-border-line); }
 .fx-disc summary { list-style: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 13px 14px; cursor: pointer; font-weight: var(--cds-font-weight-medium); }
 .fx-disc summary::-webkit-details-marker { display: none; }
@@ -473,7 +470,7 @@ textarea.fx-input { resize: vertical; }
 .fx-lede { grid-column: 1 / -1; margin: 12px 0 0; max-width: 20ch; font-size: clamp(28px, 4.4vw, 44px); line-height: 1.08; letter-spacing: -.025em; font-weight: 700; text-wrap: balance; }
 .fx-lede:empty { min-height: 1.08em; }
 .fx-rows { grid-column: 1; }
-.fx-you { grid-column: 2; grid-row: 2 / span 2; outline: none; }
+.fx-you { grid-column: 2; grid-row: 2 / span 2; }
 .fx-you:empty, .fx-rows:empty { display: none; }
 .fx-first:has(.fx-you:empty) .fx-rows { grid-column: 1 / -1; }
 .fx-first h2:not(.fx-lede), #found h2 { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
@@ -573,7 +570,7 @@ textarea.fx-input { resize: vertical; }
   <section class="fx-pane" id="today" role="tabpanel" aria-labelledby="tab-today">
     <div id="first" class="fx-first">
       <h2 class="fx-lede" data-draw="lede" data-source="loops"></h2>
-      <section class="fx-you" id="needs" tabindex="-1" aria-label="Needs you" data-draw="needs" data-source="waiting actions applied"></section>
+      <section class="fx-you" id="needs" aria-label="Needs you" data-draw="needs" data-source="waiting actions applied"></section>
       <section class="fx-rows" data-draw="products" data-source="loops"></section>
       <section class="fx-rows fx-back-rows" data-draw="behind-scenes" data-source="loops costs"></section>
     </div>
@@ -922,7 +919,7 @@ const capped = (ul, rows, cap, key, row) => {
 };
 const expandRow = (key, cells, buildMore, tone) => {
   const li = el('li');
-  const btn = el('button', 'fx-row'); btn.type = 'button';
+  const btn = el('button', 'fx-row'); btn.type = 'button'; btn.dataset.row = key;
   if (tone) btn.dataset.tone = tone;
   const open = FX.open.has(key);
   btn.setAttribute('aria-expanded', String(open));
@@ -1550,7 +1547,7 @@ const show = (pane) => {
   document.querySelectorAll('.fx-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.pane === pane)));
   FX.pane = pane; link(pane);
 };
-const go = (pane) => { show(pane); document.querySelectorAll('#' + pane + ' [data-draw]').forEach((e) => { if (!e.clientWidth) dash.draw(e.dataset.draw); }); };
+const go = (pane) => { show(pane); document.querySelectorAll('#' + pane + ' [data-draw]').forEach((e) => dash.draw(e.dataset.draw)); };
 const fxRoot = document.querySelector('.fx');
 [0, 1, 2, 3, 4, 5].forEach((i) => fxRoot.style.setProperty('--fx-c' + i, dash.colors[i]));
 document.querySelectorAll('.fx-tab').forEach((t) => t.addEventListener('click', () => go(t.dataset.pane)));
@@ -1686,7 +1683,7 @@ dash.draw('code', (box) => {
   });
 });
 const realLoops = () => { const l = dash.data('loops'); return l.status === 'ok' ? scoped(l.data).filter((r) => !NOT_LOOP.includes(r.project)) : []; };
-const groupOf = (r) => health() ? (runtimeOf(r) || [, , 'Run ledger'])[2] : r.project || 'General';
+const groupOf = (r) => NOT_LOOP.includes(r.project) ? 'Services and one-off jobs' : health() ? (runtimeOf(r) || [, , 'Run ledger'])[2] : r.project || 'General';
 const ORDER = [...URGENT, ...GAPS, 'healthy', 'ran', 'paused', 'service', 'one-off'];
 const inGroup = (name, rows) => rows.filter((r) => groupOf(r) === name).sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || shortName(a.loop).localeCompare(shortName(b.loop)));
 const siblings = (r) => inGroup(groupOf(r), dash.data('loops').data || []);
@@ -1694,22 +1691,25 @@ const step = (n) => {
   const cur = FX.stack.at(-1), rows = siblings(anyRow(cur.id)); if (rows.length < 2) return;
   const id = rows.at((rows.findIndex((r) => r.loop === cur.id) + n) % rows.length).loop;
   FX.stack[FX.stack.length - 1] = FX.drawn = {kind: 'loop', id};
-  const from = document.querySelector('.fx-names [data-back="' + CSS.escape('loop:' + id) + '"]'); if (from && FX.stack.length === 1) FX.back = from;
+  const from = document.querySelector('.fx-names [data-back="' + CSS.escape('loop:' + id) + '"]'); if (from?.checkVisibility() && FX.stack.length === 1) FX.back = from;
   dash.draw('sheet'); document.querySelector('.fx-sheet').scrollTop = 0; document.querySelector('[data-step="' + n + '"]').focus({preventScroll: true});
 };
 const products = () => { const {project} = dash.params(), all = JSON.parse(metaOf('Products') || '[]'); return project ? all.filter((p) => p === project) : all; };
 const headline = (p) => (dash.data('loops').data || []).find((r) => r.headline && r.project === p);
-const figure = (r, v = r.kpi_value) => { const [pre, post] = r.headline.split('{}'), [, tight, unit] = post.match(/^(\S*)\s*(.*)$/); return [pre + v.toLocaleString('en', {maximumFractionDigits: Math.abs(v) < 100 ? 1 : 0}) + tight, unit]; };
+const number = (v) => v.toLocaleString('en', Math.abs(v) < 100 ? {maximumSignificantDigits: 3} : {maximumFractionDigits: 0});
+const figure = (r, v = r.kpi_value) => { const [pre, post] = r.headline.split('{}'), [, tight, unit] = post.match(/^(\S*)\s*(.*)$/); return [pre + number(v) + tight, unit]; };
 const amount = (r, v) => figure(r, v)[0];
 const measured = (r) => r && typeof r.kpi_value === 'number';
 const lower = (r) => r.kpi_better === 'lower';
 dash.draw('lede', (e) => {
   const l = dash.data('loops'); e.textContent = ''; if (l.status !== 'ok') return;
   const rows = products().map((p) => [p, headline(p)]).filter(([, r]) => measured(r)), aim = rows.find(([, r]) => typeof r.target_value === 'number'), low = rows.find(([, r]) => r.kpi === 'below');
-  const real = realLoops(), n = real.filter((r) => URGENT.includes(r.status)).length;
+  const real = realLoops(), several = (n, one, many) => n && n + (n === 1 ? one : many), n = several(real.filter((r) => URGENT.includes(r.status)).length, ' loop needs a look', ' loops need a look')
+    || several(scoped(l.data).filter((r) => r.project === 'Service' && r.status === 'failing').length, ' service needs a look', ' services need a look')
+    || several(real.filter((r) => r.kpi === 'below').length, ' loop is below its floor', ' loops are below their floor');
   if (aim) { const [p, r] = aim, goal = 'your goal of ' + amount(r, r.target_value);
     e.textContent = p + (r.target_state === 'met' ? ' reached ' + goal : ' is ' + amount(r, Math.abs(r.target_value - r.kpi_value)) + (lower(r) ? ' over ' : ' from ') + goal);
-  } else e.textContent = low ? low[0] + ' is below its floor' : n ? n + (n === 1 ? ' loop needs' : ' loops need') + ' a look' : real.length ? 'Every loop is fine' : 'No loops yet';
+  } else e.textContent = low ? low[0] + ' is below its floor' : n ? n : real.length ? 'Every loop is fine' : 'No loops yet';
 });
 const tiles = (rs) => { const s = el('span', 'fx-tiles'); s.setAttribute('aria-hidden', 'true');
   rs.forEach((r) => { const i = el('i', 'fx-tile' + (busyAt(r) ? ' live' : '')); i.dataset.tone = TONE[r.status]; s.append(i); }); return s; };
@@ -1731,7 +1731,7 @@ const groupRow = (name, rs, right) => {
   const row = el('div', 'fx-prow'), b = el('button', 'fx-phead'), left = el('span'), key = 'p:' + name, open = health() !== FX.open.has(key), names = el('div', 'fx-names');
   b.type = 'button'; b.dataset.back = 'group:' + name; b.setAttribute('aria-expanded', String(open));
   left.append(el('bdi', '', name)); const bad = troubled(rs);
-  if (right) left.append(tiles(rs)); if (bad) left.append(bad); else if (!right) left.append(el('small', '', rs.length + (rs.length === 1 ? ' loop' : ' loops')));
+  if (right) left.append(tiles(rs)); if (bad) left.append(bad); else if (!right) left.append(el('small', '', rs.length + (NOT_LOOP.includes(rs[0].project) ? ' job' : ' loop') + (rs.length === 1 ? '' : 's')));
   b.append(left, right || tiles(rs), icon('chev', 16, 'chev'));
   const fill = () => names.replaceChildren(...rs.map((r) => {
     const x = el('button', 'fx-lname'); x.type = 'button'; x.dataset.loop = r.loop; x.dataset.back = 'loop:' + r.loop; x.dataset.tone = TONE[r.status];
@@ -1742,7 +1742,8 @@ const groupRow = (name, rs, right) => {
   b.onclick = () => { const on = names.hidden; names.hidden = !on; b.setAttribute('aria-expanded', String(on)); FX.open[on !== health() ? 'add' : 'delete'](key); if (on) fill(); };
   row.append(b, names); return row;
 };
-const keepFocus = (box, draw) => { const back = box.contains(document.activeElement) && document.activeElement.dataset.back; draw(); if (back) backTo(box, back)?.focus({preventScroll: true}); };
+const keepFocus = (box, draw) => { const f = box.contains(document.activeElement) && document.activeElement, a = f && KEEP_FOCUS.find((k) => f.hasAttribute(k)), v = a && f.getAttribute(a);
+  draw(); if (a) focusOn(box, '[' + a + '="' + CSS.escape(v) + '"]'); };
 dash.draw('products', (box) => keepFocus(box, () => {
   const l = dash.data('loops'), rows = realLoops(), names = products(); box.replaceChildren();
   if (l.status !== 'ok') return failed(box, 'loop list', l.status);
@@ -1752,31 +1753,33 @@ dash.draw('behind-scenes', (box) => keepFocus(box, () => {
   const l = dash.data('loops'); box.replaceChildren(); if (l.status !== 'ok') return;
   const names = products(), rest = groupBy(realLoops().filter((r) => !names.includes(r.project)), groupOf), urgent = (rs) => rs.filter((r) => URGENT.includes(r.status)).length;
   const rows = [...rest].sort(([a, ra], [b, rb]) => urgent(rb) - urgent(ra) || rb.length - ra.length || a.localeCompare(b)).map(([p]) => groupRow(p, inGroup(p, rest.get(p))));
-  const down = scoped(l.data).filter((r) => r.project === 'Service' && r.status === 'failing'); if (down.length) rows.unshift(groupRow('Services', down));
+  const jobs = inGroup('Services and one-off jobs', scoped(l.data)), down = jobs.filter((r) => r.status === 'failing');
+  if (health() && jobs.length) rows.push(groupRow('Services and one-off jobs', jobs)); else if (down.length) rows.unshift(groupRow('Services', down));
   const c = dash.data('costs');
   if (c.status === 'ok' && c.data.length) { const b = el('button', 'fx-phead fx-pcost'); b.type = 'button'; b.dataset.back = 'costs:'; b.append(el('span', '', 'Claude cost this week'), el('b', '', dollars(total(scoped(c.data).filter(thisWeek)))), icon('right', 16, 'chev'));
     b.onclick = () => openSheet({kind: 'costs'}, b); const row = el('div', 'fx-prow'); row.append(b); rows.push(row); }
   if (rows.length) box.append(el('h2', '', names.length ? 'Behind the scenes' : 'Loops'), ...rows);
 }));
-dash.draw('found', (box) => {
+dash.draw('found', (box) => keepFocus(box, () => {
   box.replaceChildren(); if (!FX.q) return;
-  const loops = realLoops().filter(loopHit), mine = (waitingNow() || []).filter(itemHit);
+  const l = dash.data('loops'), w = dash.data('waiting'), loops = l.status === 'ok' ? scoped(l.data).filter(loopHit) : [], mine = (waitingNow() || []).filter(itemHit);
+  if (w.status === 'ok') pendingBox(box, scoped(w.data));
   if (!loops.length && !mine.length) { box.append(el('p', 'fx-empty', 'Nothing matches “' + find.value.trim() + '”.')); return; }
   [['Loops', loops, (r) => loopRow(r)], ['Waiting on you', mine, (r) => waitRow(r, 'q:')]].forEach(([title, rows, row]) => {
     if (!rows.length) return; const ul = el('ul', 'fx-list fx-inset'); capped(ul, rows, 25, 'found:' + title, row); box.append(el('h2', '', title), ul);
   });
-});
+}));
 const firstClause = (t) => String(t).split(/ \(|[.;:,] /)[0];
 const WORKING = {healthy: 'Yes', ran: 'It ran, but nothing checks the result', paused: 'Paused', failing: 'No, its last check failed', silent: 'No, it missed its run', chronic: 'Sometimes. It often fails its check',
   'no check': 'Unknown, nothing checks it', 'no runs yet': 'It hasn’t run yet', 'no record': 'Unknown, it leaves no run record', service: 'Yes'};
 const loopAnswers = (r) => {
   const dl = el('dl', 'fx-ans'), ask = (q, ...a) => { const dd = el('dd'); dd.append(...a.filter(Boolean)); dl.append(el('dt', '', q), dd); };
-  const bad = URGENT.includes(r.status) || (r.project === 'Service' && r.status === 'failing'), said = el('b', '', WORKING[r.status] || LABEL[r.status]);
+  const bad = URGENT.includes(r.status) || (r.project === 'Service' && r.status === 'failing'), said = el('b', '', r.status === 'service' && r.result !== 'pass' ? 'Unknown, nothing checks it' : WORKING[r.status] || LABEL[r.status]);
   if (bad) said.dataset.tone = TONE[r.status];
   const why = bad && reason(r), fix = bad && el('div', 'fx-acts'); if (fix) fix.append(copyBtn(fixPrompt(r), 'Fix'));
   ask('Is it working?', said, r.history && hist(r.history), why && el('p', '', why.length > 160 ? why.slice(0, 159).trimEnd() + '…' : why), fix);
   if (registered(r)) {
-    const of = r.headline && measured(r) ? figure(r).join(' ') : measured(r) ? r.kpi_value.toLocaleString('en', {maximumFractionDigits: 1}) : 'No number yet';
+    const of = r.headline && measured(r) ? figure(r).join(' ') : measured(r) ? number(r.kpi_value) : 'No number yet';
     const v = el('b', '', of); if (r.kpi === 'below') v.dataset.tone = 'bad';
     const unset = !r.floor || /^`?unmeasured/.test(r.floor);
     ask('Its number', v, (!unset || measured(r)) && el('p', '', unset ? 'No floor set' : 'Floor: ' + firstClause(r.floor)), r.target && el('p', '', 'Goal: ' + firstClause(r.target)));
@@ -2010,8 +2013,8 @@ const timeline = (box, all) => {
 };
 dash.draw('factory', (box) => {
   const l = dash.data('loops');
-  box.replaceChildren();
   if (!box.clientWidth) return;
+  box.replaceChildren();
   if (l.status !== 'ok') return failed(box, 'loop list', l.status);
   timeline(box, l.data);
 });
@@ -2261,12 +2264,8 @@ const waitingBody = (box) => {
   });
 };
 
-const KEEP_FOCUS = ['data-undo', 'data-extend-row', 'data-dismiss-row', 'data-extend', 'data-dismiss', 'data-confirm'];
-dash.draw('needs', (box) => {
-  const f = box.contains(document.activeElement) && document.activeElement, a = f && KEEP_FOCUS.find((k) => f.hasAttribute(k));
-  box.replaceChildren(); needsYou(box);
-  if (a) focusOn(box, '[' + a + '="' + CSS.escape(f.getAttribute(a)) + '"]');
-});
+const KEEP_FOCUS = ['data-undo', 'data-extend-row', 'data-dismiss-row', 'data-extend', 'data-dismiss', 'data-confirm', 'data-row', 'data-back', 'data-loop'];
+dash.draw('needs', (box) => keepFocus(box, () => { box.replaceChildren(); needsYou(box); }));
 const anyRow = (id) => { const l = dash.data('loops'); return l.status === 'ok' ? l.data.find((x) => x.loop === id) : null; };
 const SHEETS = {
   loop: ({id}) => {

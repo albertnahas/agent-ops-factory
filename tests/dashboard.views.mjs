@@ -25,6 +25,7 @@ for (const [name, viewport, timezoneId] of [['desk', {width: 1280, height: 900},
   const lane = await page.evaluate(() => document.activeElement.dataset.loop);
   await page.clock.fastForward(61e3); await frames(page);  /* and keeps focus on its lane */
   o.minute = await page.evaluate((l) => document.activeElement.classList.contains('fx-tl-row') && document.activeElement.dataset.loop === l, lane);
+  o.stays = await page.evaluate(() => { const s = document.scrollingElement.scrollHeight > innerHeight ? document.scrollingElement : document.body; s.scrollTop = 200; const at = s.scrollTop; dash.draw('factory'); return at > 0 && s.scrollTop === at; });
   /* a silent loop due two days ago: its mark pins to the window's edge and names the day it was due */
   o.late = await page.evaluate(() => { const r = dash.data('loops').data.find((x) => x.loop === 'blog-seo'), d = new Date(Date.now() - 2 * 864e5);
     Object.assign(r, {status: 'silent', next_due: d.toISOString()}); dash.draw('factory');

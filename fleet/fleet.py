@@ -1170,10 +1170,11 @@ def build():
         r.update(friction=f and f["text"], friction_at=f and f["date"][:16])
     products, lost = C.get("products", {}), []  # what the first screen leads with, in your order: each project's one number, `{}` in its words
     for p, say in products.items():
-        if not say: continue
-        r = next((r for r in rows if r["loop"] == say.get("loop") and r["project"] == p), None)
+        mine = [r for r in rows if r["project"] == p]
+        r = say and next((r for r in mine if r["loop"] == say.get("loop")), None)
         if r and say.get("number", "").count("{}") == 1: r["headline"] = say["number"]
-        else: lost.append(f"{p}: its product number in fleet.json needs a loop of that project and words with one {{}}")
+        elif not mine: lost.append(f"{p}: a product in fleet.json, but no loop has that project")
+        elif say: lost.append(f"{p}: its product number in fleet.json needs a loop of that project and words with one {{}}")
     said = talk(rows, now)
     heavy = weight(rows)
     keys = ["loop", "project", "scope", "runtime", "job", "schedule", "cadence", "status", "last_run", "result", "detail",

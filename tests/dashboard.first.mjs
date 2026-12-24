@@ -35,9 +35,26 @@ for (const [name, viewport] of [['desk', {width: 1280, height: 900}], ['phone', 
   Object.assign(o, await page.evaluate(() => ({answers: [...document.querySelectorAll('.fx-ans dt')].map((e) => e.textContent), number: document.querySelectorAll('.fx-ans dd > b')[1].textContent})));
   if (name === 'desk') {
     await page.keyboard.press('Escape');
+    /* a walk that starts on another tab gives focus back there, and a project picked there shows on Today */
+    await page.click('#tab-factory'); await settle(page); await page.locator('.fx-tl-row').first().click(); await settle(page);
+    await page.keyboard.press('ArrowRight'); await settle(page); await page.keyboard.press('Escape'); await settle(page);
+    out.lane = await page.evaluate(() => document.activeElement.classList.contains('fx-tl-row'));
+    await page.selectOption('#scope', 'Blog'); await page.click('#tab-today'); await settle(page);
+    out.scoped = await page.$$eval('[data-draw="products"] .fx-phead bdi', (bs) => bs.map((b) => b.textContent));
+    await page.selectOption('#scope', ''); await settle(page);
+    /* search finds a service, and a redraw keeps focus on its row */
+    await page.fill('#find', 'payments'); await settle(page); await page.focus('#found .fx-row');
+    out.service = await page.evaluate(() => { dash.draw('found'); return {rows: [...document.querySelectorAll('#found .fx-row bdi')].map((b) => b.textContent), kept: document.activeElement.matches('#found .fx-row')}; });
+    await page.fill('#find', ''); await settle(page);
+    /* small numbers keep their digits; a service nothing checks doesn't claim to work */
+    out.small = await page.evaluate(() => { const r = headline('Shop'), was = {...r}; Object.assign(r, {kpi_value: 4.96, target_value: 5}); dash.draw('lede'); const t = document.querySelector('.fx-lede').textContent; Object.assign(r, was); return t; });
+    out.unchecked = await page.evaluate(() => loopAnswers({loop: 'x', project: 'Service', status: 'service', result: null}).querySelector('b').textContent);
     await page.click('#about-btn'); await settle(page); out.foot = await page.textContent('#foot'); await page.click('#about-btn');
     out.plain = await page.evaluate(() => { dash.data('loops').meta.find((m) => m.label === 'Products').value = '[]'; ['lede', 'products', 'behind-scenes'].forEach((d) => dash.draw(d));
-      return {lede: document.querySelector('.fx-lede').textContent, heads: [...document.querySelectorAll('#first h2:not(.fx-lede)')].map((h) => h.textContent)}; });
+      const rows = dash.data('loops').data, was = rows.map((r) => [r.status, r.kpi]), say = (f) => { rows.forEach((r) => { if (!NOT_LOOP.includes(r.project)) r.status = 'healthy'; r.kpi = null; }); f(); dash.draw('lede'); return document.querySelector('.fx-lede').textContent; };
+      const fine = [say(() => { rows.find((r) => r.project === 'Service').status = 'failing'; }), say(() => { rows.forEach((r) => { if (r.project === 'Service') r.status = 'service'; }); realLoops()[0].kpi = 'below'; }), say(() => {})];
+      rows.forEach((r, i) => { [r.status, r.kpi] = was[i]; }); dash.draw('lede');
+      return {fine, lede: document.querySelector('.fx-lede').textContent, heads: [...document.querySelectorAll('#first h2:not(.fx-lede)')].map((h) => h.textContent)}; });
   }
   await ctx.close();
 }
