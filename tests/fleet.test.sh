@@ -49,6 +49,7 @@ cat > "$AGENT_OPS_DIR/REGISTRY.md" <<EOF
 | Gone | routine:gone | deleted on claude.ai |
 | Poster | routine:poster | posts, then a check proves it |
 EOF
+touch -t 202001010000 "$AGENT_OPS_DIR/REGISTRY.md"  # older than every run, so a name with no row is new, not retired
 {
   echo "{\"loop\":\"good\",\"date\":\"$(day 1)\",\"subtype\":\"success\",\"cost\":2,\"secs\":90}"
   echo "{\"loop\":\"good\",\"date\":\"$(day 1)\",\"check\":\"pass\",\"detail\":\"report landed\"}"
@@ -283,7 +284,7 @@ expect "waiting.first sets which kinds rank, in its order" "build && first '[[\"
 expect "products: the loop that carries a number says it in the setting's words, the order is kept, every cell a scalar" "jq -e '([.rows[] | select(.headline) | [.loop, .headline]] == [[\"till\", \"\${} a month\"]]) and ([.meta[] | select(.label == \"Products\").value] == [\"[\\\"Shop\\\", \\\"Blog\\\", \\\"App\\\", \\\"Shopp\\\"]\"])' $O/fleet/loops.json >/dev/null && scalar"
 expect "a product number that names another project's loop waits on you as a registry issue; a product with none doesn't, unless no loop has that project" "jq -e '[.rows[] | select(.kind == \"Registry\") | .item] | any(test(\"^Blog: its product number\")) and any(test(\"^Shopp: .*no loop has that project\")) and all(test(\"^App\") | not)' $O/fleet/waiting.json >/dev/null"
 
-mk ledger; reg "$(row a)" > "$O/REGISTRY.md"; cloud "$(routine '"a"')"
+mk ledger; reg "$(row a)" > "$O/REGISTRY.md"; touch -t 202001010000 "$O/REGISTRY.md"; cloud "$(routine '"a"')"
 { printf '{"loop":"a","date":"%s","check":"fail","detail":"report missing\xe2\x80\xa8really <!--<script>"}\n' "$(day 2)"
   printf '{"loop":"b\xc3\xa9","detail":"x\xc3\n{"loop":["l"],"date":"%s"}\n{"loop":"a","date":20261121}\n' "$(day 1)"
   printf '{"loop":"a","date":"%s","subtype":"success","cost":"1.5","detail":{"x":1}}\n{"loop":12345,"date":"%s","subtype":"success","cost":[1]}\n' "$(day 1)" "$(day 1)"
@@ -296,6 +297,7 @@ expect "a failing check with a U+2028 in its output is still failing" "[ \"\$(ge
 expect "the latest date is the last run, wherever its line sits" "[ \"\$(get a .last_run)\" = \"\$(day 1 | cut -c1-16)\" ]"
 expect "a cost that isn't a finite number counts as 0" "[ \"\$(get a .cost)\" = 0 ]"
 expect "a numeric loop name is a string"       "[ \"\$(get 12345 .status)\" = unregistered ] && jq -e 'all(.rows[]; .loop | type == \"string\")' $O/fleet/loops.json >/dev/null"
+touch "$O/REGISTRY.md"; expect "a loop whose last run is older than the registry's last edit is retired, not unregistered" "build && [ -z \"\$(get 12345 .status)\" ] && [ -n \"\$(get a .status)\" ]"
 expect "no text in the data can end the page's script" "grep 'window.FLEET' $O/fleet/dashboard.html | grep -v '<!--' | grep -q 'u003c!--'"
 
 mk tz; reg "$(row a)" > "$O/REGISTRY.md"; cloud "$(routine '"a"')"
