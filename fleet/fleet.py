@@ -563,10 +563,11 @@ def spike(claude):
     else:
         try: advisor = json.loads((Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json").read_text()).get("advisorModel")
         except (OSError, ValueError, AttributeError): advisor = None
+        if not isinstance(advisor, str): advisor = None
     def own(r):
         ms = r.get("models") if isinstance(r.get("models"), dict) else {}
-        mine = [m for m in ms if not (advisor and advisor in m)]
-        return r["cost"] - sum(finite(ms[m]) or 0 for m in ms if m not in mine) if mine else r["cost"]
+        rest = r["cost"] - sum(v for m, v in ms.items() if advisor and advisor in m and type(v) in (int, float) and 0 <= v <= r["cost"])
+        return rest if rest >= r["cost"] / 10 else r["cost"]
     prior = [own(r) for r in claude[:-1] if r["cost"]][-14:]
     if len(prior) < 5 or not claude[-1]["cost"]: return None
     usual = sorted(prior)[len(prior) // 2]
