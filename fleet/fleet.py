@@ -558,20 +558,19 @@ def ledger(now):
 def spike(claude):
     """(the last run's cost, its usual) when the last run is one the heartbeat's cost alert names: over 3x the median of the
     up to 14 runs before it that cost anything, at least 5 of them, and more than any of those. Both leave out the advisor's
-    share, by the kit's own rule and setting (bin/heartbeat.py, own_cost)."""
+    share, unless every run used its model, by the kit's own rule and setting (bin/heartbeat.py, own_costs)."""
     if "AGENT_OPS_ADVISOR" in os.environ: advisor = os.environ["AGENT_OPS_ADVISOR"]
     else:
         try: advisor = json.loads((Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json").read_text()).get("advisorModel")
         except (OSError, ValueError, AttributeError): advisor = None
         if not isinstance(advisor, str): advisor = None
-    def own(r):
-        ms = r.get("models") if isinstance(r.get("models"), dict) else {}
-        rest = r["cost"] - sum(v for m, v in ms.items() if advisor and advisor in m and type(v) in (int, float) and 0 <= v <= r["cost"])
-        return rest if rest >= r["cost"] / 10 else r["cost"]
-    prior = [own(r) for r in claude[:-1] if r["cost"]][-14:]
-    if len(prior) < 5 or not claude[-1]["cost"]: return None
+    runs = [r for r in claude if r["cost"]][-15:]
+    if len(runs) < 6 or not claude[-1]["cost"]: return None
+    shares = [{m: v for m, v in ms.items() if advisor and advisor in m} if isinstance(ms := r.get("models"), dict) else None for r in runs]
+    if all(s for s in shares if s is not None): shares = [None] * len(runs)  # in every run, so the loop's own model
+    *prior, last = [r["cost"] - sum(v for v in (s or {}).values() if type(v) in (int, float) and 0 <= v <= r["cost"]) for r, s in zip(runs, shares)]
     usual = sorted(prior)[len(prior) // 2]
-    return (round(own(claude[-1]), 2), usual) if own(claude[-1]) > max(3 * usual, *prior) else None
+    return (round(last, 2), usual) if last > max(3 * usual, *prior) else None
 
 def spend(by, now, place):
     """Every Claude run of the last WINDOW days, summed into rows by loop, day, model and week, so the page can add them up
