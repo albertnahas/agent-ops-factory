@@ -770,7 +770,7 @@ EOF"
 
 # Cost: the costs rows sum to COSTS.md's numbers, by week, model and failure; a run over 3x its usual is flagged. Made-up loops
 K=$AGENT_OPS_DIR/cost; mkdir -p "$K"
-printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by |\n|---|---|---|---|---|---|---|---|\n| alpha | Shop | cloud | routine:alpha | daily | | | you |\n| beta | Blog | cloud | routine:beta | daily | | | you |\n' > "$K/REGISTRY.md"
+printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by |\n|---|---|---|---|---|---|---|---|\n| alpha | Shop | cloud | routine:alpha | daily | | | you |\n| beta | Blog | cloud | routine:beta | daily | | | you |\n| gamma | Blog | cloud | routine:gamma | daily | | | you |\n' > "$K/REGISTRY.md"
 echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"home\": \"$K\"}" > "$K/fleet.json"
 python3 - "$K/runs.jsonl" <<'P'
 import datetime as dt, json, sys
@@ -780,10 +780,11 @@ run = lambda loop, days, cost, **k: {"loop": loop, "date": at(days), "subtype": 
 rows = [run("alpha", 1, 0.4, models={"claude-opus-5-5": 0.3, "claude-haiku-5-5": 0.1}), {"loop": "alpha", "date": at(1), "check": "pass"},
         run("alpha", 2, 1.0, exit=1), run("alpha", 8.5, 2), run("alpha", 20, 3), run("alpha", 40, 9),
         *[run("beta", d, 1) for d in (12, 11, 10, 9, 8)], run("beta", 0.5, 5, models={"claude-sonnet-5-5": 2, "odd": "x"}),
+        *[run("gamma", d, 1, models={"claude-opus-5-6": 1}) for d in (12, 11, 10, 9, 8)], run("gamma", 0.5, 5, models={"claude-opus-5-6": 1.5, "claude-fable-5-2": 3.5}),
         run("adhoc", 3, 0.5), {"loop": "heartbeat", "date": at(0.1), "check": "pass", "detail": "0 alert(s)"}]
 open(sys.argv[1], "w").write("".join(json.dumps(r) + "\n" for r in rows))
 P
-FLEET_CONFIG=$K/fleet.json python3 fleet/fleet.py >/dev/null
+AGENT_OPS_ADVISOR=fable FLEET_CONFIG=$K/fleet.json python3 fleet/fleet.py >/dev/null
 KC=$K/fleet/costs.json
 sum() { jq "[.rows[] | select($1) | .$2] | add // 0 | . * 100 | round / 100" "$KC"; }
 expect "a week's cost splits by model as claude-run logged it, an older run is model unknown" \
@@ -797,6 +798,8 @@ expect "rows carry their loop's project and scope; a run by hand is One-off; the
   "jq -e '([.rows[] | select(.loop == \"alpha\")][0] | .project == \"Shop\" and .scope == \"Shop\") and ([.rows[] | select(.loop == \"adhoc\")][0].project == \"One-off\") and all(.rows[]; .loop != \"heartbeat\")' $KC >/dev/null"
 expect "a last run over 3x its usual carries both costs; others carry none" \
   "jq -e '[.rows[] | select(.loop == \"beta\" or .loop == \"alpha\") | [.loop, .spike_cost, .usual_cost]] | sort == [[\"alpha\", null, null], [\"beta\", 5, 1]]' $K/fleet/loops.json >/dev/null"
+expect "a last run over 3x its usual only through its advisor isn't flagged" \
+  "jq -e '.rows[] | select(.loop == \"gamma\") | .spike_cost == null' $K/fleet/loops.json >/dev/null"
 expect "the dashboard carries the costs rows" "grep -q '\"costs\": {\"rows\": \[{\"loop\"' $K/fleet/dashboard.html"
 HB=${KIT_HEARTBEAT:-$HOME/.agent-ops/kit/bin/heartbeat.py}
 if [ -f "$HB" ]; then

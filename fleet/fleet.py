@@ -556,11 +556,21 @@ def ledger(now):
     return out, first, by
 
 def spike(claude):
-    """(last run's cost, its usual) when the last run cost over 3x the median of the runs before it that cost anything, at
-    least 5 of them: the heartbeat's cost alert, its median included."""
-    prior = sorted(r["cost"] for r in claude[:-1] if r["cost"])
-    usual = prior[len(prior) // 2] if len(prior) >= 5 else None
-    return (claude[-1]["cost"], usual) if usual is not None and claude[-1]["cost"] > 3 * usual else None
+    """(the last run's cost, its usual) when the last run is one the heartbeat's cost alert names: over 3x the median of the
+    up to 14 runs before it that cost anything, at least 5 of them, and more than any of those. Both leave out the advisor's
+    share, by the kit's own rule and setting (bin/heartbeat.py, own_cost)."""
+    if "AGENT_OPS_ADVISOR" in os.environ: advisor = os.environ["AGENT_OPS_ADVISOR"]
+    else:
+        try: advisor = json.loads((Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json").read_text()).get("advisorModel")
+        except (OSError, ValueError, AttributeError): advisor = None
+    def own(r):
+        ms = r.get("models") if isinstance(r.get("models"), dict) else {}
+        mine = [m for m in ms if not (advisor and advisor in m)]
+        return r["cost"] - sum(finite(ms[m]) or 0 for m in ms if m not in mine) if mine else r["cost"]
+    prior = [own(r) for r in claude[:-1] if r["cost"]][-14:]
+    if len(prior) < 5 or not claude[-1]["cost"]: return None
+    usual = sorted(prior)[len(prior) // 2]
+    return (round(own(claude[-1]), 2), usual) if own(claude[-1]) > max(3 * usual, *prior) else None
 
 def spend(by, now, place):
     """Every Claude run of the last WINDOW days, summed into rows by loop, day, model and week, so the page can add them up
