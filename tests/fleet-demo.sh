@@ -134,5 +134,6 @@ routines=$(for l in "${loops[@]}"; do IFS='|' read -r name _ _ _ _ <<< "$l"; [ "
 tasks=$(for l in "${loops[@]}"; do IFS='|' read -r name _ _ _ _ <<< "$l"; [ "$(runtime "$name")" = app ] || continue
   printf '{"id":"%s","enabled":true,"cron":"0 6 * * *","next_run_at":null,"last_finished_at":null},' "$name"; done)
 echo "{\"at\":\"$(date +%FT%T%z | sed 's/\(..\)$/:\1/')\",\"routines\":[${routines%,}],\"tasks\":[${tasks%,}]}" > "$AGENT_OPS_DIR/fleet/cloud.json"
+touch -t 202001010000 "$AGENT_OPS_DIR/REGISTRY.md"  # older than every run, so the loop with no row is new, not retired
 python3 fleet/fleet.py >/dev/null
 echo "$AGENT_OPS_DIR/fleet/dashboard.html"

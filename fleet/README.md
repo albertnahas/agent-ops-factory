@@ -12,7 +12,7 @@ It works with nothing set up. With no registry it lists every job it finds with 
 
 | Source | Gives | Needed |
 |---|---|---|
-| `REGISTRY.md` | the loops, their project, schedule, charter, check and who checks their output; the services | no: without it every job shows its own health; with it, a job with no row shows as Unregistered |
+| `REGISTRY.md` | the loops, their project, schedule, charter, check and who checks their output; the services | no: without it every job shows its own health; with it, a job with no row shows as Unregistered, and a loop with no row that hasn't run since the file's last edit is retired and not shown |
 | launchd (`~/Library/LaunchAgents`) and your crontab | what is actually scheduled, last exit, next run; for cron, the time the file a line writes its output to last changed (cron keeps no exit codes) | found on its own |
 | `runs.jsonl` | last run, pass rate, cost (and its split by Claude model, from the `models` claude-run logs), the last 10 outcomes | once loops run through `claude-run` and `ops-check` |
 | `checks/<loop>.py` | an outcome for loops that write no ledger line, like cloud routines, and their Good when the check prints a `good:` line | per loop |
@@ -34,7 +34,7 @@ Without a ledger, a launchd loop's last exit and the time its log file last chan
 - **Failing:** the last outcome check failed (or, with no check, the last run exited non-zero).
 - **Silent:** no run for one scheduled period plus 12 hours, or for a launchd interval job three intervals and at least an hour, or 1.5 times the median gap between its last 10 ledger lines if that is longer (a job that checks often and logs rarely); a scheduled job that steadily logs less than half as often as it fires (at least 4 ledger lines, no gap over 1.5 times the median) waits twice its median gap; or a cloud routine whose next run claude.ai still had due an hour before the snapshot. With no registry, a log file that stopped changing isn't enough, since many scripts log somewhere else. Such a job shows as No run record and its detail gives the log's date. With a registry it still counts, so a registered loop that stops still alerts.
 - **Flaky:** the last check passed but 3 of the last 7 failed.
-- **Unregistered:** running, with no registry row.
+- **Unregistered:** running, with no registry row. A loop known only from the ledger counts if it ran after the registry's last edit; before that it's retired.
 - **Stale data:** the cloud snapshot is over 36 hours old.
 - **Missing:** a registered routine or task the claude.ai snapshot doesn't list, so it was deleted or renamed there.
 - A routine whose last run was cancelled or timed out is Failing; one still running isn't.

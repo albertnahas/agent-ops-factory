@@ -297,6 +297,7 @@ expect "a failing check with a U+2028 in its output is still failing" "[ \"\$(ge
 expect "the latest date is the last run, wherever its line sits" "[ \"\$(get a .last_run)\" = \"\$(day 1 | cut -c1-16)\" ]"
 expect "a cost that isn't a finite number counts as 0" "[ \"\$(get a .cost)\" = 0 ]"
 expect "a numeric loop name is a string"       "[ \"\$(get 12345 .status)\" = unregistered ] && jq -e 'all(.rows[]; .loop | type == \"string\")' $O/fleet/loops.json >/dev/null"
+printf '{"loop":"A","date":"%s","check":"pass"}\n' "$(day 1)" >> "$O/runs.jsonl"; expect "a registry row matches its loop in any case" "build && [ -z \"\$(get A .status)\" ]"
 touch "$O/REGISTRY.md"; expect "a loop whose last run is older than the registry's last edit is retired, not unregistered" "build && [ -z \"\$(get 12345 .status)\" ] && [ -n \"\$(get a .status)\" ]"
 expect "no text in the data can end the page's script" "grep 'window.FLEET' $O/fleet/dashboard.html | grep -v '<!--' | grep -q 'u003c!--'"
 
