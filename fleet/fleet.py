@@ -1140,7 +1140,7 @@ def build():
         if f"task:{tid}" not in claimed and t.get("enabled"):
             rows.append({"loop": tid, "project": "Unregistered", "runtime": "app", "job": f"task:{tid}",
                          "status": "unregistered", "schedule": t.get("cron") or ""})
-    names = {r["loop"].lower() for r in rows}
+    names = {r["loop"] for r in rows}
     week = (now - dt.timedelta(days=7)).isoformat()
     # a loop that last ran before the registry's last edit is retired, as the heartbeat reads it
     edited = dt.datetime.fromtimestamp(C["registry"].stat().st_mtime).isoformat() if C["registry"].is_file() else ""
@@ -1148,7 +1148,7 @@ def build():
         if loop == "adhoc" and l["last"] >= week:  # the kit's name for a run with no loop name: a run by hand, not a loop
             rows.append({"loop": loop, "project": "One-off", "runtime": "?", "job": loop, "status": "one-off", "cadence": "one-off",
                          "last_run": l["last"][:16], "cost": l["cost"], "schedule": "runs by hand, logged with no loop name"})
-        elif loop.lower() not in names and l["last"] >= max(week, edited):
+        elif loop not in names and l["last"] >= max(week, edited):
             rows.append({"loop": loop, "project": "Unregistered", "runtime": "?", "job": "", "status": "unregistered",
                          "last_run": l["last"][:16], "schedule": "logs to the ledger with no registry row"})
     of = scoping(registry)
