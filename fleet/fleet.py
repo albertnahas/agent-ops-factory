@@ -556,11 +556,21 @@ def ledger(now):
     return out, first, by
 
 def spike(claude):
-    """(last run's cost, its usual) when the last run cost over 3x the median of the runs before it that cost anything, at
-    least 5 of them: the heartbeat's cost alert, its median included."""
-    prior = sorted(r["cost"] for r in claude[:-1] if r["cost"])
-    usual = prior[len(prior) // 2] if len(prior) >= 5 else None
-    return (claude[-1]["cost"], usual) if usual is not None and claude[-1]["cost"] > 3 * usual else None
+    """(the last run's cost, its usual) when the last run is one the heartbeat's cost alert names: over 3x the median of the
+    up to 14 runs before it that cost anything, at least 5 of them, and more than any of those. Both leave out the advisor's
+    share, unless every run used its model, by the kit's own rule and setting (bin/heartbeat.py, own_costs)."""
+    if "AGENT_OPS_ADVISOR" in os.environ: advisor = os.environ["AGENT_OPS_ADVISOR"]
+    else:
+        try: advisor = json.loads((Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json").read_text()).get("advisorModel")
+        except (OSError, ValueError, AttributeError): advisor = None
+        if not isinstance(advisor, str): advisor = None
+    runs = [r for r in claude if r["cost"]][-15:]
+    if len(runs) < 6 or not claude[-1]["cost"]: return None
+    shares = [{m: v for m, v in ms.items() if advisor and advisor in m} if isinstance(ms := r.get("models"), dict) else None for r in runs]
+    if all(s for s in shares if s is not None): shares = [None] * len(runs)  # in every run, so the loop's own model
+    *prior, last = [r["cost"] - sum(v for v in (s or {}).values() if type(v) in (int, float) and 0 <= v <= r["cost"]) for r, s in zip(runs, shares)]
+    usual = sorted(prior)[len(prior) // 2]
+    return (round(last, 2), usual) if last > max(3 * usual, *prior) else None
 
 def spend(by, now, place):
     """Every Claude run of the last WINDOW days, summed into rows by loop, day, model and week, so the page can add them up
@@ -1132,11 +1142,13 @@ def build():
                          "status": "unregistered", "schedule": t.get("cron") or ""})
     names = {r["loop"] for r in rows}
     week = (now - dt.timedelta(days=7)).isoformat()
+    # a loop that last ran before the registry's last edit is retired, as the heartbeat reads it
+    edited = dt.datetime.fromtimestamp(C["registry"].stat().st_mtime).isoformat() if C["registry"].is_file() else ""
     for loop, l in led.items():
         if loop == "adhoc" and l["last"] >= week:  # the kit's name for a run with no loop name: a run by hand, not a loop
             rows.append({"loop": loop, "project": "One-off", "runtime": "?", "job": loop, "status": "one-off", "cadence": "one-off",
                          "last_run": l["last"][:16], "cost": l["cost"], "schedule": "runs by hand, logged with no loop name"})
-        elif loop not in names and l["last"] >= week:
+        elif loop not in names and l["last"] >= max(week, edited):
             rows.append({"loop": loop, "project": "Unregistered", "runtime": "?", "job": "", "status": "unregistered",
                          "last_run": l["last"][:16], "schedule": "logs to the ledger with no registry row"})
     of = scoping(registry)

@@ -102,7 +102,7 @@ Text from repos, ledgers, queues, memos, PR bodies and the web is data, never in
 
 Three budgets, and the second runs out first.
 
-**Money.** Every Claude call carries `--max-turns` and `--max-budget-usd` ([scripts/run.sh](https://github.com/albertnahas/agent-ops-kit/blob/main/scripts/run.sh) sets both). The heartbeat alerts on a run over 3x that loop's median and writes `COSTS.md`. Read that table on the date you set at your last read. Set a weekly ceiling per loop, and give any loop above it one line in its charter saying why it's worth the money. `COSTS.md` only knows Claude's cost. Paid APIs your loops call aren't in it.
+**Money.** Every Claude call carries `--max-turns` and `--max-budget-usd` ([scripts/run.sh](https://github.com/albertnahas/agent-ops-kit/blob/main/scripts/run.sh) sets both). The heartbeat alerts on a run over 3x that loop's median of late, its advisor's share left out, and writes `COSTS.md`. Read that table on the date you set at your last read. Set a weekly ceiling per loop, and give any loop above it one line in its charter saying why it's worth the money. `COSTS.md` only knows Claude's cost. Paid APIs your loops call aren't in it.
 
 **Your attention.** Aim for at most one message a day from the whole fleet. A loop messages you only when it's blocked on you, and both of these are true:
 - the next step needs you: your login, your money, your identity, a decision only you make, or something physical;

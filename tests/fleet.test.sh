@@ -49,6 +49,7 @@ cat > "$AGENT_OPS_DIR/REGISTRY.md" <<EOF
 | Gone | routine:gone | deleted on claude.ai |
 | Poster | routine:poster | posts, then a check proves it |
 EOF
+touch -t 202001010000 "$AGENT_OPS_DIR/REGISTRY.md"  # older than every run, so a name with no row is new, not retired
 {
   echo "{\"loop\":\"good\",\"date\":\"$(day 1)\",\"subtype\":\"success\",\"cost\":2,\"secs\":90}"
   echo "{\"loop\":\"good\",\"date\":\"$(day 1)\",\"check\":\"pass\",\"detail\":\"report landed\"}"
@@ -283,7 +284,7 @@ expect "waiting.first sets which kinds rank, in its order" "build && first '[[\"
 expect "products: the loop that carries a number says it in the setting's words, the order is kept, every cell a scalar" "jq -e '([.rows[] | select(.headline) | [.loop, .headline]] == [[\"till\", \"\${} a month\"]]) and ([.meta[] | select(.label == \"Products\").value] == [\"[\\\"Shop\\\", \\\"Blog\\\", \\\"App\\\", \\\"Shopp\\\"]\"])' $O/fleet/loops.json >/dev/null && scalar"
 expect "a product number that names another project's loop waits on you as a registry issue; a product with none doesn't, unless no loop has that project" "jq -e '[.rows[] | select(.kind == \"Registry\") | .item] | any(test(\"^Blog: its product number\")) and any(test(\"^Shopp: .*no loop has that project\")) and all(test(\"^App\") | not)' $O/fleet/waiting.json >/dev/null"
 
-mk ledger; reg "$(row a)" > "$O/REGISTRY.md"; cloud "$(routine '"a"')"
+mk ledger; reg "$(row a)" > "$O/REGISTRY.md"; touch -t 202001010000 "$O/REGISTRY.md"; cloud "$(routine '"a"')"
 { printf '{"loop":"a","date":"%s","check":"fail","detail":"report missing\xe2\x80\xa8really <!--<script>"}\n' "$(day 2)"
   printf '{"loop":"b\xc3\xa9","detail":"x\xc3\n{"loop":["l"],"date":"%s"}\n{"loop":"a","date":20261121}\n' "$(day 1)"
   printf '{"loop":"a","date":"%s","subtype":"success","cost":"1.5","detail":{"x":1}}\n{"loop":12345,"date":"%s","subtype":"success","cost":[1]}\n' "$(day 1)" "$(day 1)"
@@ -296,6 +297,7 @@ expect "a failing check with a U+2028 in its output is still failing" "[ \"\$(ge
 expect "the latest date is the last run, wherever its line sits" "[ \"\$(get a .last_run)\" = \"\$(day 1 | cut -c1-16)\" ]"
 expect "a cost that isn't a finite number counts as 0" "[ \"\$(get a .cost)\" = 0 ]"
 expect "a numeric loop name is a string"       "[ \"\$(get 12345 .status)\" = unregistered ] && jq -e 'all(.rows[]; .loop | type == \"string\")' $O/fleet/loops.json >/dev/null"
+touch "$O/REGISTRY.md"; expect "a loop whose last run is older than the registry's last edit is retired, not unregistered" "build && [ -z \"\$(get 12345 .status)\" ] && [ -n \"\$(get a .status)\" ]"
 expect "no text in the data can end the page's script" "grep 'window.FLEET' $O/fleet/dashboard.html | grep -v '<!--' | grep -q 'u003c!--'"
 
 mk tz; reg "$(row a)" > "$O/REGISTRY.md"; cloud "$(routine '"a"')"
@@ -770,7 +772,7 @@ EOF"
 
 # Cost: the costs rows sum to COSTS.md's numbers, by week, model and failure; a run over 3x its usual is flagged. Made-up loops
 K=$AGENT_OPS_DIR/cost; mkdir -p "$K"
-printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by |\n|---|---|---|---|---|---|---|---|\n| alpha | Shop | cloud | routine:alpha | daily | | | you |\n| beta | Blog | cloud | routine:beta | daily | | | you |\n' > "$K/REGISTRY.md"
+printf '## Registry\n\n| Loop | Project | Runtime | Job | Schedule | Charter | Outcome check | Read by |\n|---|---|---|---|---|---|---|---|\n| alpha | Shop | cloud | routine:alpha | daily | | | you |\n| beta | Blog | cloud | routine:beta | daily | | | you |\n| gamma | Blog | cloud | routine:gamma | daily | | | you |\n| delta | Blog | cloud | routine:delta | daily | | | you |\n| omega | Blog | cloud | routine:omega | daily | | | you |\n| theta | Blog | cloud | routine:theta | daily | | | you |\n' > "$K/REGISTRY.md"
 echo "{\"launch_agents\": \"$AGENT_OPS_DIR/none\", \"home\": \"$K\"}" > "$K/fleet.json"
 python3 - "$K/runs.jsonl" <<'P'
 import datetime as dt, json, sys
@@ -780,10 +782,14 @@ run = lambda loop, days, cost, **k: {"loop": loop, "date": at(days), "subtype": 
 rows = [run("alpha", 1, 0.4, models={"claude-opus-5-5": 0.3, "claude-haiku-5-5": 0.1}), {"loop": "alpha", "date": at(1), "check": "pass"},
         run("alpha", 2, 1.0, exit=1), run("alpha", 8.5, 2), run("alpha", 20, 3), run("alpha", 40, 9),
         *[run("beta", d, 1) for d in (12, 11, 10, 9, 8)], run("beta", 0.5, 5, models={"claude-sonnet-5-5": 2, "odd": "x"}),
+        *[run("gamma", d, 1, models={"claude-opus-5-6": 1}) for d in (12, 11, 10, 9, 8)], run("gamma", 0.5, 5, models={"claude-opus-5-6": 1.5, "claude-fable-5-2": 3.5}),
+        *[run("delta", d + .5, 1) for d in range(40, 15, -1)], *[run("delta", d + .5, 4) for d in range(15, 1, -1)], run("delta", 0.5, 5),
+        *[run("omega", d + .5, 6 if d == 9 else 1) for d in (12, 11, 10, 9, 8, 7)], run("omega", 0.5, 5),
+        *[run("theta", d, 13, models={"claude-fable-5-2": 10, "claude-sonnet-5-5": 3}) for d in (12, 11, 10, 9, 8)], run("theta", 0.5, 56, models={"claude-fable-5-2": 50, "claude-sonnet-5-5": 6}),
         run("adhoc", 3, 0.5), {"loop": "heartbeat", "date": at(0.1), "check": "pass", "detail": "0 alert(s)"}]
 open(sys.argv[1], "w").write("".join(json.dumps(r) + "\n" for r in rows))
 P
-FLEET_CONFIG=$K/fleet.json python3 fleet/fleet.py >/dev/null
+AGENT_OPS_ADVISOR=fable FLEET_CONFIG=$K/fleet.json python3 fleet/fleet.py >/dev/null
 KC=$K/fleet/costs.json
 sum() { jq "[.rows[] | select($1) | .$2] | add // 0 | . * 100 | round / 100" "$KC"; }
 expect "a week's cost splits by model as claude-run logged it, an older run is model unknown" \
@@ -797,6 +803,9 @@ expect "rows carry their loop's project and scope; a run by hand is One-off; the
   "jq -e '([.rows[] | select(.loop == \"alpha\")][0] | .project == \"Shop\" and .scope == \"Shop\") and ([.rows[] | select(.loop == \"adhoc\")][0].project == \"One-off\") and all(.rows[]; .loop != \"heartbeat\")' $KC >/dev/null"
 expect "a last run over 3x its usual carries both costs; others carry none" \
   "jq -e '[.rows[] | select(.loop == \"beta\" or .loop == \"alpha\") | [.loop, .spike_cost, .usual_cost]] | sort == [[\"alpha\", null, null], [\"beta\", 5, 1]]' $K/fleet/loops.json >/dev/null"
+expect "a last run isn't flagged when only its advisor cost more, on a level held for 14 runs or on one reached lately" \
+  "jq -e '[.rows[] | select(.loop == (\"gamma\", \"delta\", \"omega\")) | .spike_cost] == [null, null, null]' $K/fleet/loops.json >/dev/null"
+expect "a model every run used counts in full, the advisor's too" "jq -e '.rows[] | select(.loop == \"theta\") | [.spike_cost, .usual_cost] == [56, 13]' $K/fleet/loops.json >/dev/null"
 expect "the dashboard carries the costs rows" "grep -q '\"costs\": {\"rows\": \[{\"loop\"' $K/fleet/dashboard.html"
 HB=${KIT_HEARTBEAT:-$HOME/.agent-ops/kit/bin/heartbeat.py}
 if [ -f "$HB" ]; then

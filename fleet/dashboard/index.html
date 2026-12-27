@@ -1319,7 +1319,7 @@ const loopHealth = (r) => {
   box.append(fact('clock', whenText(r)));
   const cost = r.cost != null ? money(r.cost) + ' in the last 30 days' : ledger() && /cloud|db|app/.test(r.runtime || '') ? 'Cost not metered: it runs outside this machine' : null;
   if (cost) box.append(fact('wallet', cost));
-  if (r.spike_cost != null) box.append(fact('alert', 'Its last run cost ' + money(r.spike_cost) + ', over 3 times its usual ' + money(r.usual_cost)));
+  if (r.spike_cost != null) box.append(fact('alert', 'Its last run cost ' + money(r.spike_cost) + ' of its own work, over 3 times its usual ' + money(r.usual_cost)));
   return box;
 };
 const goalState = (r) => r.kpi === 'met' ? (r.target_state === 'met' ? ['ok', 'Target met', null]
@@ -2208,7 +2208,7 @@ const costsBody = (box) => {
   const l = dash.data('loops'), spikes = l.status === 'ok' ? scoped(l.data).filter((r) => r.spike_cost != null) : [];
   const lost = rows.filter((r) => thisWeek(r) && r.wasted > 0), wasted = total(lost, 'wasted'), runs = total(rows.filter(thisWeek), 'failed');
   const flags = section('flags', 'Worth a look', spikes.length || wasted ? null : 'ok');
-  spikes.forEach((r) => flags.append(fact('zap', who(r.loop) || r.loop, ': its last run cost ' + money(r.spike_cost) + ', over 3 times its usual ' + money(r.usual_cost))));
+  spikes.forEach((r) => flags.append(fact('zap', who(r.loop) || r.loop, ': its last run cost ' + money(r.spike_cost) + ' of its own work, over 3 times its usual ' + money(r.usual_cost))));
   if (wasted) {
     const worst = [...groupBy(lost, (r) => r.loop)].map(([k, v]) => [k, total(v, 'wasted')]).sort((a, b) => b[1] - a[1])[0];
     flags.append(fact('octagon', money(wasted) + ' went on ' + runs + (runs === 1 ? ' failed run' : ' failed runs') + ' this week, most in ', who(worst[0]) || worst[0], ' (' + money(worst[1]) + ')'));
