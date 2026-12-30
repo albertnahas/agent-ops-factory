@@ -45,11 +45,17 @@ def readable(c):
     return bool(name(c.get("pr")) and name(c.get("loop")) and name(c.get("targets")) and c.get("better") in ("higher", "lower")
                 and type(c.get("runs")) is int and 1 <= c["runs"] <= 3)
 
-def outcome(c, pr, rs, qs=()):
+def unrelated(opened):
+    """Whether a change's opening line, from history()'s `first`, says why it can't move its loop's Good."""
+    why = opened.get("good_unrelated")
+    return isinstance(why, str) and bool(why.strip())
+
+def outcome(c, pr, rs, qs=(), apart=False):
     """The outcome line for a change whose PR closed, or merged with `runs` checks after it: kept when no failed check
     after it names its target and no Quality line in its window counts its target as a failed criterion, checks passed at
     least as often as over the BEFORE checks before its date, and neither a Good nor a Quality after it is worse than the
-    worst of the BEFORE before. None while it can't be read yet."""
+    worst of the BEFORE before. With `apart` (it opened as `unrelated`) a worse Good is said but reverts nothing. None
+    while it can't be read yet."""
     if pr["state"] == "CLOSED": return {"id": c["id"], "outcome": "closed", "moved": False, "result": "closed without merging"}
     if pr["state"] != "MERGED": return None
     runs, merged_at, opened, target = c["runs"], when(pr["mergedAt"]), when(str(c.get("date"))), str(c["targets"])
@@ -69,11 +75,11 @@ def outcome(c, pr, rs, qs=()):
     _, good = goods(rs)
     baseline, low = worst([g for g in good if opened and g[0] < opened][-BEFORE:]), worst([g for g in good if merged_at < g[0] <= after[-1]["at"]])
     worse = None not in (baseline, low) and ahead(baseline, low, c["better"])
-    kept = not seen and (was is None or now >= was) and not worse and not q_worse
+    kept = not seen and (was is None or now >= was) and (apart or not worse) and not q_worse
     span = f"{runs} run" + "s" * (runs > 1)
     said = [f"the failure '{target}' " + (f"came back in {seen} of {span}" if seen else f"is gone over {span}"),
             f"checks passed {now:.0%} vs " + ("no checks before" if was is None else f"{was:.0%} before")]
-    if None not in (baseline, low): said.append(f"Good fell to {low:.4g}, worse than {baseline:.4g}" if worse else f"Good no worse than {baseline:.4g}")
+    if None not in (baseline, low): said.append(f"Good fell to {low:.4g}, worse than {baseline:.4g}" + ", not counted (good_unrelated)" * apart if worse else f"Good no worse than {baseline:.4g}")
     if None not in (q_was, q_now): said.append(f"Quality fell to {q_now:.4g}, worse than {q_was:.4g}" if q_worse else f"Quality no worse than {q_was:.4g}")
     return {"id": c["id"], "outcome": "kept" if kept else "reverted", "moved": kept, "pass_rate_before": was, "pass_rate_after": now,
             "baseline": baseline, "after": low, "quality_before": q_was, "quality_after": q_now, "result": "; ".join(said)}
@@ -98,7 +104,7 @@ def read():
     outcomes, unreachable, unreadable = [], [], [c["id"] for c in unread if not readable(c)]
     for c in (c for c in unread if readable(c)):
         pr = state(c)
-        o = pr and outcome(c, pr, by.get(str(c["loop"]), []), qs.get(str(c["loop"]), []))
+        o = pr and outcome(c, pr, by.get(str(c["loop"]), []), qs.get(str(c["loop"]), []), unrelated(first[str(c["id"])]))
         if not pr: unreachable.append(c["id"])
         elif o: outcomes.append(o)
     for f, new in ((C["kpi"], kpis), (C["improvements"], outcomes)):
