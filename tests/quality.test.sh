@@ -49,7 +49,7 @@ for day in range(1, 22): runs.append({"loop": "late", "date": f"2026-11-{day:02d
 open(f"{d}/runs.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in runs))
 open(f"{d}/quality.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in quality) + "not json\n")
 open(f"{d}/improvements.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in (c("q1", "tasty", "SIGNED"), c("q2", "bland", "lacks"), c("q3", "stale", "signed"),
-    one("q4", "late", "signed"), one("q5", "plain", "signed"))))
+    one("q4", "late", "signed"), one("q5", "plain", "signed"), {**c("q6", "bland", "lacks"), "good_unrelated": "it only rewords the report"})))
 EOF
 
 python3 fleet/fleet.py >/dev/null
@@ -61,6 +61,7 @@ python3 fleet/improve_read.py --json > "$D/read.json"
 O() { jq -Rsc '[split("\n")[] | fromjson? | select(.outcome)] | map({(.id): .}) | add' "$D/improvements.jsonl" | jq -e "$1" >/dev/null; }
 expect "kept: its target criterion stopped failing (matched ignoring case) and Quality rose" "O '.q1 | .outcome == \"kept\" and .quality_before == 60 and .quality_after == 90 and (.result | endswith(\"Quality no worse than 60\"))'"
 expect "reverted: Quality fell below the worst before, with checks and Good unchanged" "O '.q2 | .outcome == \"reverted\" and .pass_rate_after == 1 and (.result | endswith(\"Quality fell to 50, worse than 80\"))'"
+expect "reverted: a lower Quality, on a change that opened with good_unrelated too" "O '.q6 | .outcome == \"reverted\" and (.result | endswith(\"Quality fell to 50, worse than 80\"))'"
 expect "reverted: its target criterion still fails in the window" "O '.q3 | .outcome == \"reverted\" and (.result | contains(\"came back in 2 of 2 runs\"))'"
 expect "--json gives each loop's Quality and how often each counted criterion failed in its last 7 runs" "jq -e '.quality == {\"tasty\":{\"quality\":90,\"bar\":80,\"as_of\":\"2026-11-21\",\"rubric\":\"pitch\",\"runs\":7,\"fails\":{}},\"bland\":{\"quality\":50,\"bar\":80,\"as_of\":\"2026-11-21\",\"rubric\":\"pitch\",\"runs\":7,\"fails\":{\"length\":7}},\"stale\":{\"quality\":70,\"bar\":80,\"as_of\":\"2026-11-21\",\"rubric\":\"pitch\",\"runs\":7,\"fails\":{\"signed\":7}}}' $D/read.json >/dev/null"
 expect "runs=1: the run's Quality, logged minutes after its check, is in the window; one scored after a pre-merge check isn't" "O '.q4 | .outcome == \"reverted\" and .quality_after == 40 and (.result | contains(\"came back in 1 of 1 run\"))'"

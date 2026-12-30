@@ -158,6 +158,27 @@ for r in 0 4 '"3"'; do
 done
 cp "$D/imp.ok" "$D/improvements.jsonl" && echo "{\"id\":\"a6\",\"loop\":\"off\",$full}" >> "$D/improvements.jsonl"
 expect "check fails a change on a loop without Improver on" "! chk && grep -q 'a6 names off' $D/said"
+
+# good_unrelated: e1, e2, e3 and e6 open with it, e4 and e7 add it on a later line, e5's is blank
+why=',"good_unrelated":"it only rewords the report"'
+{
+  c e1 2026-11-09 worse 4 ',"targets":"lacks: Published","runs":1'"$why"
+  c e2 2026-11-09 stuck 2 ',"targets":"lacks: Published","runs":2'"$why"
+  c e3 2026-11-09 swapped 3 ',"targets":"lacks: Published","runs":3'"$why"
+  c e4 2026-11-09 worse 4 ',"targets":"lacks: Published","runs":1'
+  c e5 2026-11-09 worse 4 ',"targets":"lacks: Published","runs":1,"good_unrelated":" "'
+  c e6 2026-11-09 tally 1 ',"targets":"no post","runs":2'"$why"
+  c e7 2026-11-09 tally 1 ',"targets":"no post","runs":2'
+  echo "{\"id\":\"e4\"$why}"; echo "{\"id\":\"e7\"$why}"
+} > "$D/improvements.jsonl"
+python3 fleet/improve_read.py >/dev/null
+jq -Rsc '[split("\n")[] | fromjson? | select(.outcome)] | map({(.id): .}) | add' "$D/improvements.jsonl" > "$D/out.json"
+expect "good_unrelated: a worse Good is written but doesn't revert" "O '.e1 | [.outcome, .moved, .baseline, .after] == [\"kept\", true, 10, 4] and (.result | endswith(\"Good fell to 4, worse than 10, not counted (good_unrelated)\"))'"
+expect "good_unrelated: its target coming back or a lower pass rate still reverts" "O '[.e2.outcome, .e3.outcome] == [\"reverted\", \"reverted\"]'"
+expect "good_unrelated added after the opening line, or blank, changes nothing" "O '[.e4, .e5] | all(.outcome == \"reverted\" and (.result | endswith(\"Good fell to 4, worse than 10\")))'"
+chk
+expect "good_unrelated: a kept change whose Good rose counts no lift, unless it was added later" "O '[.e6, .e7] | all(.outcome == \"kept\" and .after > .baseline)' && [ \"\$(tail -1 $D/said)\" = 'good: 1 higher' ]"
+
 cp "$D/imp.ok" "$D/improvements.jsonl" && jq -c 'select(.loop != "bare")' "$D/kpi.before" > "$K"
 expect "check fails with a KPI line missing today"        "! chk && grep -q 'no KPI line today for bare' $D/said"
 
